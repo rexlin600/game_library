@@ -1,0 +1,301 @@
+import asyncio
+import json
+import os
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Optional
+
+from sqlalchemy import select
+
+from app.core.config import settings
+from app.core.database import AsyncSessionLocal
+from app.models.game import GameRepo, GameUserRepo, Game, UserCollection
+from app.services.igdb_service import igdb_service
+from app.services.image_service import image_service
+from app.services.price_service import official_price_text_from_payload, sync_reference_price
+from app.services.sync_reconciliation import remove_stale_synced_digital_collections
+from app.core.sync_logging import log_sync_failure
+
+
+class EpicSyncService:
+    """通过 Legendary 读取 Epic 已拥有库；凭据仅保存在持久化 storage 目录。"""
+
+    platform = "PC / Epic"
+    command_timeout_seconds = 45
+
+    def __init__(self):
+        self._sync_task: Optional[asyncio.Task] = None
+        self._sync_state = self._new_state()
+
+    @staticmethod
+    def _new_state():
+        return {"status": "idle", "progress_percent": 0.0, "total_games": 0,
+                "processed": 0, "new_added": 0, "updated": 0, "unchanged": 0, "removed": 0, "current_title": "",
+                "error_msg": "", "started_at": None, "finished_at": None}
+
+    def get_sync_state(self):
+        return self._sync_state.copy()
+
+    def _env(self):
+        config_dir = Path(settings.STORAGE_DIR) / "epic"
+        config_dir.mkdir(parents=True, exist_ok=True)
+        env = os.environ.copy()
+        env["XDG_CONFIG_HOME"] = str(config_dir)
+        return env
+
+    @staticmethod
+    def _friendly_connection_error(error: str) -> Optional[str]:
+        """将 Legendary 的网络堆栈转为对用户有用的诊断信息。"""
+        value = error.lower()
+        if any(marker in value for marker in ("sslerror", "ssleoferror", "unexpected_eof", "ssl_connect", "tls")):
+            return (
+                "Epic OAuth 网络连接失败，请检查代理或网络后重试。"
+                "已入库游戏不会受影响。"
+            )
+        if "timeout" in value or "timed out" in value:
+            return "Epic OAuth 网络连接超时，请检查代理或网络后重试。已入库游戏不会受影响。"
+        return None
+
+    async def _command(self, *args: str) -> tuple[str, Optional[str]]:
+        try:
+            process = await asyncio.create_subprocess_exec(
+                "legendary", *args, stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE, env=self._env())
+        except FileNotFoundError:
+            return "", "未安装 Legendary；请重新构建服务镜像或执行 pip install -r requirements.txt。"
+        try:
+            stdout, stderr = await asyncio.wait_for(
+                process.communicate(), timeout=self.command_timeout_seconds
+            )
+        except asyncio.TimeoutError:
+            process.terminate()
+            try:
+                await asyncio.wait_for(process.communicate(), timeout=5)
+            except asyncio.TimeoutError:
+                process.kill()
+                await process.communicate()
+            return "", "Epic 授权服务响应超时，请检查网络后重新确认授权码。"
+        output = stdout.decode("utf-8", "replace")
+        error = stderr.decode("utf-8", "replace")
+        if process.returncode:
+            return "", (error or output or "Legendary 命令执行失败").strip()[-500:]
+        return output, None
+
+    async def connect(self, authorization_code: str) -> Optional[str]:
+        code = authorization_code.strip()
+        if code.startswith("{"):
+            return "请仅输入 authorizationCode 的值，不要粘贴 JSON 内容。"
+        if not code:
+            return "请输入 Epic 授权页返回的 authorizationCode。"
+        _, error = await self._command("auth", "--code", code)
+        if error:
+            log_sync_failure("EPIC", "提交授权码", error)
+            if "未安装 Legendary" in error:
+                return error
+            if friendly_error := self._friendly_connection_error(error):
+                return friendly_error
+            return "Epic 授权码无效或已过期，请返回授权页获取新的 authorizationCode 后立即确认。"
+        profile, error = await self.session_profile()
+        if error:
+            return error
+        if not profile:
+            return "Epic 授权码无效、已过期或未能保存会话，请重新获取 authorizationCode 后立即确认。"
+        return None
+
+    async def session_profile(self) -> tuple[Optional[dict[str, Any]], Optional[str]]:
+        """读取 Legendary 当前会话；不以数据库中的历史绑定记录冒充登录状态。"""
+        output, error = await self._command("status", "--json")
+        if error:
+            # Legendary 的完整输出仅保留在服务端日志，绝不回传到页面。
+            log_sync_failure("EPIC", "检查授权会话", error)
+            if friendly_error := self._friendly_connection_error(error):
+                return None, friendly_error
+            return None, "Epic 授权会话暂时无法验证，请稍后重试或重新连接账号。"
+        try:
+            payload = json.loads(output)
+        except ValueError:
+            return None, "无法读取 Epic 授权会话状态。"
+
+        account = str(payload.get("account") or "").strip()
+        if not account or account == "<not logged in>":
+            return None, None
+        return {
+            "account_id": account,
+            "nickname": account,
+            "games_available": int(payload.get("games_available") or 0),
+        }, None
+
+    async def has_valid_session(self) -> bool:
+        profile, error = await self.session_profile()
+        return bool(profile and not error)
+
+    async def disconnect(self) -> Optional[str]:
+        _, error = await self._command("auth", "--delete")
+        return error
+
+    async def _owned_games(self) -> tuple[list[dict[str, Any]], Optional[str]]:
+        # `legendary auth` 在部分失败场景仍可能以退出码 0 结束；
+        # 不做此处校验会让随后 list 的 No saved credentials 原始堆栈泄露到前端。
+        profile, session_error = await self.session_profile()
+        if session_error or not profile:
+            return [], session_error or "Epic 授权会话不存在或已失效，请重新连接 Epic 账号后再同步。"
+        # `-J` 只会格式化 JSON，并不会启用 JSON 输出；服务端在 macOS 上运行时还需明确读取 Windows 库。
+        output, error = await self._command("list", "--json", "--platform", "Windows")
+        if error:
+            log_sync_failure("EPIC", "读取已拥有游戏库", error)
+            if "No saved credentials" in error or "InvalidCredentials" in error:
+                return [], "Epic 授权会话不存在或已失效，请重新连接 Epic 账号后再同步。"
+            if friendly_error := self._friendly_connection_error(error):
+                return [], friendly_error
+            return [], "Epic 游戏库暂时无法读取，请稍后重试。"
+        try:
+            payload = json.loads(output)
+        except ValueError:
+            return [], "Legendary 返回的游戏清单无法解析。"
+        if not isinstance(payload, list):
+            return [], "Legendary 返回的游戏清单格式异常。"
+        games = []
+        for item in payload:
+            if not isinstance(item, dict) or item.get("is_dlc"):
+                continue
+            title = str(item.get("app_title") or "").strip()
+            if title:
+                games.append({
+                    "id": str(item.get("app_name") or title),
+                    "title": title,
+                    "official_price": official_price_text_from_payload(item),
+                })
+        return games, None
+
+    async def start_sync_task(self):
+        if self._sync_state["status"] == "running":
+            return {"status": "already_running", "message": "已有 Epic 同步任务正在运行"}
+        self._sync_state = self._new_state()
+        self._sync_state.update(status="running", current_title="正在读取 Epic 已拥有游戏库...", started_at=datetime.now().isoformat())
+        self._sync_task = asyncio.create_task(self._run())
+        return {"status": "started", "message": "Epic 游戏库同步已在后台启动"}
+
+    def cancel_sync(self):
+        if self._sync_task and not self._sync_task.done():
+            self._sync_task.cancel()
+
+    async def _run(self):
+        try:
+            games, error = await self._owned_games()
+            if error or not games:
+                log_sync_failure("EPIC", "读取已拥有游戏库", error or "未返回任何游戏")
+                self._sync_state.update(status="failed", error_msg=error or "Epic 账号中未读取到已拥有游戏。", finished_at=datetime.now().isoformat())
+                return
+            self._sync_state["total_games"] = len(games)
+            async with AsyncSessionLocal() as db:
+                self._sync_state["current_title"] = "正在比对 Epic 已拥有游戏库..."
+                # 逻辑删除记录仍占用唯一键，后续同步应恢复它们而不是重复插入。
+                existing_games = {
+                    game.source_id: game
+                    for game in (await db.execute(select(GameRepo).where(
+                        GameRepo.source == "EPIC"
+                    ))).scalars()
+                    if game.source_id
+                }
+                existing_collections = {
+                    collection.sync_external_id: collection
+                    for collection in (await db.execute(select(GameUserRepo).where(
+                        GameUserRepo.platform == self.platform,
+                        GameUserRepo.entry_type == "sync",
+                        GameUserRepo.media_type == "数字版",
+                    ))).scalars()
+                    if collection.sync_external_id
+                }
+                for index, item in enumerate(games, 1):
+                    title = item["title"]
+                    external_id = item["id"]
+                    self._sync_state.update(
+                        processed=index,
+                        progress_percent=round(index / len(games) * 100, 1),
+                        current_title=f"正在入库 ({index}/{len(games)}): 《{title}》"
+                    )
+
+                    # 1. Epic catalog ID 是唯一同步身份；同名 Steam/主机作品必须独立保存。
+                    game = existing_games.get(external_id)
+                    if game and game.is_deleted:
+                        game.is_deleted = 0
+
+                    # 2. Epic 官方清单决定身份和标题；IGDB/RAWG 仅补全缺失信息。
+                    if not game:
+                        metadata = await igdb_service.scrape_igdb_then_rawg(title, platform=self.platform)
+                        cover_url = metadata.cover_url if metadata else ""
+                        banner_url = metadata.banner_url if metadata else cover_url
+                        cover_local = await image_service.download_and_cache_image(
+                            cover_url, "covers", platform=self.platform, game_title=title, original_title=title
+                        )
+                        game = GameRepo(
+                            source="EPIC",
+                            source_id=external_id,
+                            title=metadata.title if metadata else title,
+                            original_title=title,
+                            summary=metadata.summary if metadata else f"Epic Games Store 已拥有游戏 ({title})。",
+                            developer=metadata.developer if metadata else "Epic Games Store",
+                            publisher=metadata.publisher if metadata else "Epic Games Store",
+                            genres=metadata.genres if metadata else "PC 游戏",
+                            release_date=metadata.release_date if metadata else None,
+                            critic_rating=metadata.critic_rating if metadata else None,
+                            official_price=metadata.official_price if metadata else item.get("official_price"),
+                            cover_url=cover_url,
+                            banner_url=banner_url,
+                            cover_local_path=cover_local,
+                            banner_local_path=None,
+                            screenshots=metadata.screenshots if metadata else None,
+                            is_deleted=0
+                        )
+                        db.add(game)
+                        await db.flush()
+                        existing_games[external_id] = game
+
+                    # 3. 处理 game_user_repo 绑定关系 (数字版, entry_type=sync)
+                    if item.get("official_price") and not game.official_price:
+                        game.official_price = item["official_price"]
+                    existing_collection = existing_collections.get(external_id)
+                    if existing_collection and existing_collection.is_deleted:
+                        existing_collection.is_deleted = 0
+                        existing_collection.game_repo_id = game.id
+                    if existing_collection:
+                        synced_price = sync_reference_price(game.official_price, existing_collection.reference_price)
+                        if synced_price is not None:
+                            existing_collection.reference_price = synced_price
+                        self._sync_state["unchanged"] += 1
+                    else:
+                        synced_price = sync_reference_price(game.official_price, None)
+                        new_collection = GameUserRepo(
+                            game_repo_id=game.id,
+                            platform=self.platform,
+                            media_type="数字版",
+                            region="全区",
+                            purchase_platform="Epic Games Store",
+                            reference_price=synced_price if synced_price is not None else 0.0,
+                            purchase_currency="CNY",
+                            purchase_date=game.release_date or datetime.now().date(),
+                            status="unplayed",
+                            play_hours=0.0,
+                            entry_type="sync",
+                            sync_external_id=external_id,
+                            is_deleted=0
+                        )
+                        db.add(new_collection)
+                        existing_collections[external_id] = new_collection
+                        self._sync_state["new_added"] += 1
+                    if index % 10 == 0:
+                        await db.commit()
+                self._sync_state["current_title"] = "正在清理 Epic 已失效的同步记录..."
+                self._sync_state["removed"] = await remove_stale_synced_digital_collections(
+                    db, remote_ids_by_platform={self.platform: (item["id"] for item in games)}
+                )
+                await db.commit()
+            self._sync_state.update(status="completed", current_title="Epic 已拥有游戏库同步完成！", finished_at=datetime.now().isoformat())
+        except asyncio.CancelledError:
+            self._sync_state.update(status="cancelled", finished_at=datetime.now().isoformat())
+        except Exception as exc:
+            log_sync_failure("EPIC", "同步任务", exc, exc_info=True)
+            self._sync_state.update(status="failed", error_msg="Epic 同步异常中断，请稍后重试。", finished_at=datetime.now().isoformat())
+
+
+epic_sync_service = EpicSyncService()

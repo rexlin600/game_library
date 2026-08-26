@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  game-library:
+    build: .
+    container_name: game_library
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./storage:/app/storage
+      - ./static/covers:/app/static/covers
+      - ./static/banners:/app/static/banners
+    environment:
+      - TWITCH_CLIENT_ID=${TWITCH_CLIENT_ID:-}
+      - TWITCH_CLIENT_SECRET=${TWITCH_CLIENT_SECRET:-}

@@ -1,0 +1,154 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.pytest_cache/
+.ruff_cache/
+.mypy_cache
+.hypothesis/
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+htmlcov/
+
+# Database & Storage
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+storage/*.db*
+storage/*.sqlite*
+storage/*.json
+# Legendary 的 Epic 授权会话与元数据缓存（可能包含刷新令牌）
+storage/epic/
+
+# 动态下载的游戏与硬件媒体缓存
+static/covers/
+static/banners/
+static/screenshots/
+static/games/
+static/hardware/
+
+# 分发 / 打包
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# PyInstaller
+*.manifest
+*.spec
+
+# 环境与密钥（严禁提交真实凭证）
+.env
+.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+*.local
+
+# Node / 前端
+node_modules/
+frontend/dist/
+
+# 打包产物
+agent/build/build/
+agent/dist/
+agent/*.spec.bak
+
+# 运行日志
+logs/
+*.log
+
+# 临时文件
+*.tmp
+*.temp
+tmp/
+
+# 操作系统
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# AI agent / coding assistant configs
+.cursor
+.cursorignore
+.cursorindexingignore
+.trae
+.agent
+.claude
+.qoder
+.codex
+.copilot
+.continue
+.aider*
+.codeium
+.windsurf
+.windsurf-rules
+.tabnine
+.codegpt
+.github-copilot
+.gemini
+.roo
+.kilo
+.specstory
+.history
+.serena
+.crineo
+.bloop
+.bolt
+.droid
+.factory
+.gptme
+.llm
+.openai
+.ploopy
+.sourcemeter
+.tako
+.vibemaster
+.warp
+.zed
+.zencoder
+.grok/
+.mistral/
+.neon/
+.perplexity/
+.qwen/
+.robin/
+.sage/
+.spark/
+.starcoder/
+.vllm/
+.xai/
+
+# 本地设计与实施记录（不纳入源码版本管理）
+docs
