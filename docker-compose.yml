@@ -1,16 +1,22 @@
-version: '3.8'
-
 services:
   game-library:
     build: .
     container_name: game_library
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "${GAME_LIBRARY_PORT:-8000}:8000"
     volumes:
       - ./storage:/app/storage
       - ./static/covers:/app/static/covers
       - ./static/banners:/app/static/banners
+      - ./static/screenshots:/app/static/screenshots
+      - ./static/hardware:/app/static/hardware
+    env_file:
+      - .env
     environment:
-      - TWITCH_CLIENT_ID=${TWITCH_CLIENT_ID:-}
-      - TWITCH_CLIENT_SECRET=${TWITCH_CLIENT_SECRET:-}
+      XDG_CONFIG_HOME: /app/storage/epic
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/stats/dashboard', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
