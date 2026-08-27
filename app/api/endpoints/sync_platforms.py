@@ -1,12 +1,13 @@
 from fastapi import APIRouter, HTTPException, Query, Body, Depends
 from typing import Optional, Dict, Any
 from datetime import datetime
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.models.game import GameUserRepo
+from app.models.game import GameRepo, GameUserRepo
+from app.services.asset_value_service import sum_reference_value_cny
 from app.services.psn_sync_service import psn_sync_service
 from app.services.xbox_sync_service import xbox_sync_service
 from app.services.nintendo_sync_service import nintendo_sync_service
@@ -87,19 +88,19 @@ async def get_platform_sync_status(platform: str = Query(..., description="平�
         raise HTTPException(status_code=400, detail="不支持的平台类型")
 
 async def _get_platform_db_aggregates(db: AsyncSession, platform_condition):
-    stmt = select(
-        func.count(GameUserRepo.id),
-        func.coalesce(func.sum(GameUserRepo.play_hours), 0.0),
-        func.coalesce(func.sum(GameUserRepo.reference_price), 0.0),
-        func.count(GameUserRepo.id).filter(GameUserRepo.status == "platinum"),
-        func.count(GameUserRepo.id).filter(GameUserRepo.status == "unplayed")
-    ).where(platform_condition, GameUserRepo.is_deleted == 0)
-    res = await db.execute(stmt)
-    row = res.first()
-    if row:
-        cnt, play_hours, price, perfect_cnt, unplayed_cnt = row
-        return int(cnt or 0), round(float(play_hours or 0.0), 1), round(float(price or 0.0), 0), int(perfect_cnt or 0), int(unplayed_cnt or 0)
-    return 0, 0.0, 0.0, 0, 0
+    stmt = (
+        select(GameUserRepo)
+        .join(GameRepo, GameUserRepo.game_repo_id == GameRepo.id)
+        .where(platform_condition, GameUserRepo.is_deleted == 0, GameRepo.is_deleted == 0)
+    )
+    collections = (await db.execute(stmt)).scalars().all()
+    return (
+        len(collections),
+        round(sum(float(item.play_hours or 0.0) for item in collections), 1),
+        round(sum_reference_value_cny(collections), 0),
+        sum(item.status == "platinum" for item in collections),
+        sum(item.status == "unplayed" for item in collections),
+    )
 
 
 @router.get("/account", summary="获取平台已授权绑定账号基础信息")

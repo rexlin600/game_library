@@ -18,7 +18,10 @@ from app.services.price_service import (
     usable_official_price,
 )
 from app.services.store_price_service import resolve_official_store_price
-from app.services.sync_reconciliation import remove_stale_synced_digital_collections
+from app.services.sync_reconciliation import (
+    index_sync_collections,
+    remove_stale_synced_digital_collections,
+)
 from app.core.sync_logging import log_sync_failure
 
 from pathlib import Path
@@ -29,6 +32,7 @@ def _title_match_key(value: Optional[str]) -> str:
     raw_value = re.sub(r"[™®©]", "", str(value or ""))
     normalized = unicodedata.normalize("NFKC", raw_value).lower()
     return re.sub(r"[^\w\u4e00-\u9fff]+", "", normalized)
+
 
 class NintendoSyncService:
     """Nintendo Switch / eShop 官方数字版游戏库一键全量同步服务 (全量覆盖)"""
@@ -432,15 +436,12 @@ class NintendoSyncService:
                     for game in (await db.execute(select(GameRepo).where(GameRepo.source == "NINTENDO"))).scalars()
                     if game.source_id
                 }
-                existing_collections = {
-                    collection.sync_external_id: collection
-                    for collection in (await db.execute(select(GameUserRepo).where(
+                existing_collections = index_sync_collections(
+                    (await db.execute(select(GameUserRepo).where(
                         GameUserRepo.platform.in_(["Nintendo Switch", "Nintendo Switch 2"]),
                         GameUserRepo.entry_type == "sync",
-                        GameUserRepo.media_type == "数字版",
-                    ))).scalars()
-                    if collection.sync_external_id
-                }
+                    ))).scalars().all()
+                )
                 # 早期导入的 Switch 游戏为手动版本，没有 Nintendo 的 titleId。
                 # 先按“同平台 + 标题（含原始标题）”精确匹配，避免同步后生成重复版本，
                 # 并将官方游玩时长回填到该已有版本。
@@ -471,102 +472,126 @@ class NintendoSyncService:
                     title = item["title"]
                     sync_id = item["sync_id"]
                     platform = item["platform"]
-                    remote_ids_by_platform[platform].append(sync_id)
+                    remote_ids_by_platform.setdefault(platform, []).append(sync_id)
                     self._sync_state.update(
                         processed=index,
                         progress_percent=round(index / len(titles) * 100, 1),
                         current_title=f"正在入库 ({index}/{len(titles)}): 《{title}》",
                     )
-                    manual_matches = manual_collections_by_title.get(
-                        (platform, _title_match_key(title)), []
-                    )
-                    if len(manual_matches) == 1:
-                        manual_collection = manual_matches[0]
-                        if item["play_hours"] > (manual_collection.play_hours or 0):
-                            manual_collection.play_hours = item["play_hours"]
-                            if manual_collection.status == "unplayed":
-                                manual_collection.status = "playing"
-                            self._sync_state["updated"] += 1
-                        else:
-                            self._sync_state["unchanged"] += 1
-                        continue
-                    game = existing_games.get(sync_id)
-                    if game and game.is_deleted:
-                        game.is_deleted = 0
-                    if not game:
-                        store_price = await resolve_official_store_price(platform, [title], None)
-                        metadata = await igdb_service.scrape_igdb_then_rawg(title, platform=platform)
-                        cover_url = item["image_url"] or (metadata.cover_url if metadata else "")
-                        cover_local = await image_service.download_and_cache_image(
-                            cover_url, "covers", platform=platform, game_title=title, original_title=title
-                        )
-                        game = GameRepo(
-                            source="NINTENDO", source_id=sync_id,
-                            title=metadata.title if metadata else title,
-                            original_title=title,
-                            summary=metadata.summary if metadata else f"Nintendo Account 游玩记录 ({title})。",
-                            developer=metadata.developer if metadata else "Nintendo",
-                            publisher=metadata.publisher if metadata else "Nintendo",
-                            genres=metadata.genres if metadata else "Nintendo Switch 游戏",
-                            release_date=metadata.release_date if metadata else None,
-                            critic_rating=metadata.critic_rating if metadata else None,
-                            official_price=(
-                                store_price
-                                or usable_official_price(metadata.official_price if metadata else None)
-                            ),
-                            cover_url=cover_url,
-                            banner_url=metadata.banner_url if metadata else cover_url,
-                            cover_local_path=cover_local,
-                            banner_local_path=None,
-                            screenshots=metadata.screenshots if metadata else None,
-                            is_deleted=0,
-                        )
-                        db.add(game)
-                        await db.flush()
-                        existing_games[sync_id] = game
-                    elif is_missing_official_price(game.official_price):
-                        store_price = await resolve_official_store_price(
-                            platform, [title, game.original_title], game.official_price
-                        )
-                        if store_price:
-                            game.official_price = store_price
+                    try:
+                        async with db.begin_nested():
+                            manual_matches = manual_collections_by_title.get(
+                                (platform, _title_match_key(title)), []
+                            )
+                            if len(manual_matches) == 1:
+                                manual_collection = manual_matches[0]
+                                if item["play_hours"] > (manual_collection.play_hours or 0):
+                                    manual_collection.play_hours = item["play_hours"]
+                                    if manual_collection.status == "unplayed":
+                                        manual_collection.status = "playing"
+                                    self._sync_state["updated"] += 1
+                                else:
+                                    self._sync_state["unchanged"] += 1
+                            else:
+                                game = existing_games.get(sync_id)
+                                if game and game.is_deleted:
+                                    game.is_deleted = 0
+                                if not game:
+                                    try:
+                                        metadata = await igdb_service.scrape_igdb_then_rawg(title, platform=platform)
+                                    except Exception as scrape_error:
+                                        log_sync_failure("NINTENDO", f"刮削《{title}》", scrape_error, exc_info=True)
+                                        metadata = None
+                                    try:
+                                        store_price = await resolve_official_store_price(
+                                            platform,
+                                            [title, metadata.title if metadata else None, metadata.original_title if metadata else None],
+                                            None,
+                                        )
+                                    except Exception as price_error:
+                                        log_sync_failure("NINTENDO", f"询价《{title}》", price_error, exc_info=True)
+                                        store_price = None
+                                    cover_url = item["image_url"] or (metadata.cover_url if metadata else "")
+                                    cover_local = await image_service.download_and_cache_image(
+                                        cover_url, "covers", platform=platform, game_title=title, original_title=title
+                                    )
+                                    game = GameRepo(
+                                        source="NINTENDO", source_id=sync_id,
+                                        title=metadata.title if metadata else title,
+                                        original_title=title,
+                                        summary=metadata.summary if metadata else f"Nintendo Account 游玩记录 ({title})。",
+                                        developer=metadata.developer if metadata else "Nintendo",
+                                        publisher=metadata.publisher if metadata else "Nintendo",
+                                        genres=metadata.genres if metadata else "Nintendo Switch 游戏",
+                                        release_date=metadata.release_date if metadata else None,
+                                        critic_rating=metadata.critic_rating if metadata else None,
+                                        official_price=(
+                                            store_price
+                                            or usable_official_price(metadata.official_price if metadata else None)
+                                        ),
+                                        cover_url=cover_url,
+                                        banner_url=metadata.banner_url if metadata else cover_url,
+                                        cover_local_path=cover_local,
+                                        banner_local_path=None,
+                                        screenshots=metadata.screenshots if metadata else None,
+                                        is_deleted=0,
+                                    )
+                                    db.add(game)
+                                    await db.flush()
+                                    existing_games[sync_id] = game
+                                elif is_missing_official_price(game.official_price):
+                                    try:
+                                        store_price = await resolve_official_store_price(
+                                            platform,
+                                            [title, game.title, game.original_title],
+                                            game.official_price,
+                                        )
+                                    except Exception as price_error:
+                                        log_sync_failure("NINTENDO", f"询价《{title}》", price_error, exc_info=True)
+                                        store_price = None
+                                    if store_price:
+                                        game.official_price = store_price
 
-                    collection = existing_collections.get(sync_id)
-                    if collection and collection.is_deleted:
-                        collection.is_deleted = 0
-                        collection.game_repo_id = game.id
-                    synced_price = sync_reference_price(
-                        game.official_price,
-                        collection.reference_price if collection else None,
-                    )
-                    if collection:
-                        if synced_price is not None:
-                            collection.reference_price = synced_price
-                        if item["play_hours"] > 0 and (not collection.play_hours or item["play_hours"] > collection.play_hours):
-                            collection.play_hours = item["play_hours"]
-                            collection.status = "playing"
-                            self._sync_state["updated"] += 1
-                        else:
-                            self._sync_state["unchanged"] += 1
-                    else:
-                        collection = GameUserRepo(
-                            game_repo_id=game.id,
-                            platform=platform,
-                            region="全区",
-                            media_type="数字版",
-                            purchase_platform="Nintendo eShop",
-                            reference_price=synced_price if synced_price is not None else 0.0,
-                            purchase_currency="CNY",
-                            purchase_date=game.release_date or datetime.now().date(),
-                            status="playing" if item["play_hours"] > 0 else "unplayed",
-                            play_hours=item["play_hours"],
-                            entry_type="sync",
-                            sync_external_id=sync_id,
-                            is_deleted=0,
-                        )
-                        db.add(collection)
-                        existing_collections[sync_id] = collection
-                        self._sync_state["new_added"] += 1
+                                collection_key = (platform, sync_id)
+                                collection = existing_collections.get(collection_key)
+                                if collection and collection.is_deleted:
+                                    collection.is_deleted = 0
+                                    collection.game_repo_id = game.id
+                                synced_price = sync_reference_price(
+                                    game.official_price,
+                                    collection.reference_price if collection else None,
+                                )
+                                if collection:
+                                    if synced_price is not None:
+                                        collection.reference_price = synced_price
+                                    if item["play_hours"] > 0 and (not collection.play_hours or item["play_hours"] > collection.play_hours):
+                                        collection.play_hours = item["play_hours"]
+                                        collection.status = "playing"
+                                        self._sync_state["updated"] += 1
+                                    else:
+                                        self._sync_state["unchanged"] += 1
+                                else:
+                                    collection = GameUserRepo(
+                                        game_repo_id=game.id,
+                                        platform=platform,
+                                        region="全区",
+                                        media_type="数字版",
+                                        purchase_platform="Nintendo eShop",
+                                        reference_price=synced_price if synced_price is not None else 0.0,
+                                        purchase_currency="CNY",
+                                        purchase_date=game.release_date or datetime.now().date(),
+                                        status="playing" if item["play_hours"] > 0 else "unplayed",
+                                        play_hours=item["play_hours"],
+                                        entry_type="sync",
+                                        sync_external_id=sync_id,
+                                        is_deleted=0,
+                                    )
+                                    db.add(collection)
+                                    existing_collections[collection_key] = collection
+                                    self._sync_state["new_added"] += 1
+                    except Exception as item_error:
+                        log_sync_failure("NINTENDO", f"入库《{title}》", item_error, exc_info=True)
+                        continue
                     if index % 10 == 0:
                         await db.commit()
 

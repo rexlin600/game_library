@@ -1,6 +1,6 @@
 """游戏平台数字版同步的安全对账工具。"""
 
-from typing import Dict, Iterable
+from typing import Dict, Iterable, Tuple
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +13,21 @@ SYNC_RESET_PLATFORMS = frozenset({
 })
 
 
+def index_sync_collections(collections: Iterable[GameUserRepo]) -> Dict[Tuple[str, str], GameUserRepo]:
+    """按 (platform, sync_external_id) 索引同步藏品，与介质无关。
+
+    唯一约束不含 media_type。用户把同步记录改成实体卡带/光盘后，该键仍被占用；
+    后续同步必须复用这条记录回填价格和时长，而不能再插一条数字版。
+    """
+    indexed: Dict[Tuple[str, str], GameUserRepo] = {}
+    for collection in collections:
+        sync_id = (collection.sync_external_id or "").strip()
+        platform = (collection.platform or "").strip()
+        if sync_id and platform:
+            indexed[(platform, sync_id)] = collection
+    return indexed
+
+
 async def remove_stale_synced_digital_collections(
     db: AsyncSession, *, remote_ids_by_platform: Dict[str, Iterable[str]], inventory_complete: bool = False
 ) -> int:
@@ -23,6 +38,7 @@ async def remove_stale_synced_digital_collections(
     2. entry_type == 'manual' 的手工藏品、实体卡带、实体光盘、典藏限定等绝对不受任何影响；
     3. 对账身份只取藏品自身的 ``sync_external_id``，绝不取 game_repo 的来源 ID 或标题；
     4. 只有调用方显式传入 ``inventory_complete=True`` 才允许删除。
+    5. 实体介质的同步记录可以回填价格和时长，但不会被本函数当作失效数字版删除。
 
     默认不执行删除。这是保守的 P0 保护：当前各平台拉取器尚未提供可审计的
     分页完整性证明，宁可保留已拥有记录，也不能因临时或部分响应丢游戏。

@@ -20,7 +20,10 @@ from app.services.price_service import (
     usable_official_price,
 )
 from app.services.store_price_service import resolve_official_store_price
-from app.services.sync_reconciliation import remove_stale_synced_digital_collections
+from app.services.sync_reconciliation import (
+    index_sync_collections,
+    remove_stale_synced_digital_collections,
+)
 from app.core.sync_logging import log_sync_failure
 
 
@@ -349,15 +352,12 @@ class EpicSyncService:
                     ))).scalars()
                     if game.source_id
                 }
-                existing_collections = {
-                    collection.sync_external_id: collection
-                    for collection in (await db.execute(select(GameUserRepo).where(
+                existing_collections = index_sync_collections(
+                    (await db.execute(select(GameUserRepo).where(
                         GameUserRepo.platform == self.platform,
                         GameUserRepo.entry_type == "sync",
-                        GameUserRepo.media_type == "数字版",
-                    ))).scalars()
-                    if collection.sync_external_id
-                }
+                    ))).scalars().all()
+                )
                 for index, item in enumerate(games, 1):
                     title = item["title"]
                     external_id = item["id"]
@@ -416,12 +416,13 @@ class EpicSyncService:
                         if store_price:
                             game.official_price = store_price
 
-                    # 3. 处理 game_user_repo 绑定关系 (数字版, entry_type=sync)
+                    # 3. 按同步身份绑定藏品；已有实体版只回填价格/时长，不改介质。新建才写数字版。
                     if item.get("official_price") and is_missing_official_price(game.official_price):
                         usable = usable_official_price(item["official_price"])
                         if usable:
                             game.official_price = usable
-                    existing_collection = existing_collections.get(external_id)
+                    collection_key = (self.platform, external_id)
+                    existing_collection = existing_collections.get(collection_key)
                     if existing_collection and existing_collection.is_deleted:
                         existing_collection.is_deleted = 0
                         existing_collection.game_repo_id = game.id
@@ -452,7 +453,7 @@ class EpicSyncService:
                             is_deleted=0
                         )
                         db.add(new_collection)
-                        existing_collections[external_id] = new_collection
+                        existing_collections[collection_key] = new_collection
                         self._sync_state["new_added"] += 1
                     if index % 10 == 0:
                         await db.commit()

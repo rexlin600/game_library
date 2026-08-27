@@ -190,12 +190,12 @@ class DashboardStatsOut(BaseModel):
     physical_count: int = 0
     digital_count: int = 0
     total_games: int = 0
-    global_total_cost_cny: float = 0.0  # 全局总投入 (所有游戏 + 硬件)
-    global_game_cost_cny: float = 0.0   # 兼容字段：全局游戏参考总价
-    global_hardware_cost_cny: float = 0.0  # 全局硬件总投入
-    total_cost_cny: float  # 全景总投入 (等于 global_total_cost_cny)
-    game_cost_cny: float = 0.0  # 兼容字段：全局/筛选游戏参考总价
-    hardware_cost_cny: float = 0.0  # 硬件设备投入
+    global_total_cost_cny: float = 0.0  # 全局参考总值 (所有游戏 + 硬件)
+    global_game_cost_cny: float = 0.0   # 全局游戏参考价值
+    global_hardware_cost_cny: float = 0.0  # 全局硬件参考价值
+    total_cost_cny: float  # 全景参考总值 (等于 global_total_cost_cny)
+    game_cost_cny: float = 0.0  # 兼容字段：全局游戏参考价值
+    hardware_cost_cny: float = 0.0  # 硬件参考价值
     total_hardware_count: int = 0  # 硬件设备款数
     total_hardware_assets: int = 0  # 硬件资产条目数
     platform_distribution: dict[str, int] = {}

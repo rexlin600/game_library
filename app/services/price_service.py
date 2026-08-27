@@ -57,6 +57,13 @@ def is_non_standard_edition_name(name: Optional[str]) -> bool:
     return bool(_NON_STANDARD_EDITION.search(name or ""))
 
 
+def is_unwanted_extra_edition(query: str, candidate: str) -> bool:
+    """候选是豪华/完整版等，但检索词本身不是该版本时才跳过。"""
+    if not is_non_standard_edition_name(candidate):
+        return False
+    return not is_non_standard_edition_name(query)
+
+
 def is_placeholder_reference_price(value: Optional[float]) -> bool:
     if value is None:
         return False

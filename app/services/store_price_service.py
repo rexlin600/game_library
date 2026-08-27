@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any, Iterable, Optional
 from urllib.parse import quote
 
@@ -13,10 +14,38 @@ from app.services.price_service import (
     format_store_price,
     is_missing_official_price,
     is_non_standard_edition_name,
+    is_unwanted_extra_edition,
 )
 
 _NAME_STRIP = re.compile(r"[《》™®]+")
 _LATIN_TITLE = re.compile(r"[A-Za-z][A-Za-z0-9:'\- ]{2,}")
+_HAS_LATIN_QUERY = re.compile(r"[A-Za-z]{3,}")
+
+# 欧服 eShop 几乎不收录中文名。按最长键匹配，避免「人中之龙0」抢在完整副标题前面。
+_NINTENDO_CN_EN_ALIASES: tuple[tuple[str, str], ...] = (
+    ("集合啦！动物森友会", "Animal Crossing: New Horizons"),
+    ("集合啦动物森友会", "Animal Crossing: New Horizons"),
+    ("动物森友会", "Animal Crossing: New Horizons"),
+    ("超级马力欧兄弟惊奇", "Super Mario Bros. Wonder"),
+    ("超级马里奥兄弟惊奇", "Super Mario Bros. Wonder"),
+    ("超级马力欧奥德赛", "Super Mario Odyssey"),
+    ("超级马里奥兄弟奥德赛", "Super Mario Odyssey"),
+    ("路易吉洋馆3", "Luigi's Mansion 3"),
+    ("路易吉洋馆", "Luigi's Mansion 3"),
+    ("路易吉鬼屋", "Luigi's Mansion 3"),
+    ("咚奇刚蕉力全开", "Donkey Kong Bananza"),
+    ("太鼓之达人咚咚雷音祭", "Taiko no Tatsujin: Rhythm Festival"),
+    ("太鼓达人咚咚雷音祭", "Taiko no Tatsujin: Rhythm Festival"),
+    ("人中之龙0誓约的场所", "Yakuza 0 Director's Cut"),
+    ("人中之龙0", "Yakuza 0 Director's Cut"),
+    ("塞尔达传说王国之泪", "The Legend of Zelda: Tears of the Kingdom"),
+    ("塞尔达传说旷野之息", "The Legend of Zelda: Breath of the Wild"),
+    ("塞尔达传说荒野之息", "The Legend of Zelda: Breath of the Wild"),
+    ("马力欧卡丁车世界", "Mario Kart World"),
+    ("马里奥卡丁车世界", "Mario Kart World"),
+    ("马力欧卡丁车8", "Mario Kart 8 Deluxe"),
+    ("马里奥赛车8", "Mario Kart 8 Deluxe"),
+)
 
 
 def _http_options() -> list[dict]:
@@ -44,6 +73,33 @@ def _normalize_title(value: Optional[str]) -> str:
     return re.sub(r"\s+", " ", _NAME_STRIP.sub(" ", value or "")).strip().lower()
 
 
+def _alias_key(value: str) -> str:
+    text = unicodedata.normalize("NFKC", value or "")
+    return re.sub(r"[^\w\u4e00-\u9fff]+", "", text).lower()
+
+
+def nintendo_english_aliases(*titles: Optional[str]) -> list[str]:
+    blob = " ".join(title for title in titles if title)
+    key = _alias_key(blob)
+    if not key:
+        return []
+    aliases: list[str] = []
+    seen = set()
+    for cn, en in sorted(_NINTENDO_CN_EN_ALIASES, key=lambda item: len(_alias_key(item[0])), reverse=True):
+        cn_key = _alias_key(cn)
+        if len(cn_key) < 4 or cn_key not in key or en in seen:
+            continue
+        seen.add(en)
+        aliases.append(en)
+        break
+    return aliases
+
+
+def expand_nintendo_search_titles(*titles: Optional[str]) -> list[str]:
+    """英文别名优先，避免用中文去撞欧服无关结果。"""
+    return search_queries_for(*nintendo_english_aliases(*titles), *titles)
+
+
 def titles_match(query: str, candidate: str) -> bool:
     q = _normalize_title(query)
     c = _normalize_title(candidate)
@@ -53,7 +109,8 @@ def titles_match(query: str, candidate: str) -> bool:
         return True
     q_tokens = set(re.findall(r"[a-z0-9]{3,}", q))
     c_tokens = set(re.findall(r"[a-z0-9]{3,}", c))
-    return bool(q_tokens) and q_tokens <= c_tokens
+    # 单个弱词（如 lies）不能当唯一匹配，否则会把 Lies of P 错配成 Telling Lies。
+    return len(q_tokens) >= 2 and q_tokens <= c_tokens
 
 
 def search_queries_for(*titles: Optional[str]) -> list[str]:
@@ -131,18 +188,37 @@ def extract_psn_standard_official_price(
     return matches[0][1]
 
 
+def _nintendo_doc_title(doc: dict[str, Any]) -> str:
+    return str(doc.get("title") or doc.get("pretty_title_s") or "")
+
+
+def _nintendo_nsuids(doc: dict[str, Any]) -> list[str]:
+    ids = doc.get("nsuid_txt") or doc.get("related_nsuids_txt") or []
+    return [str(item) for item in ids if item]
+
+
+def pick_nintendo_standard_doc(
+    docs: list[dict[str, Any]], query: str
+) -> Optional[dict[str, Any]]:
+    matched: list[dict[str, Any]] = []
+    extras: list[dict[str, Any]] = []
+    for doc in docs:
+        title = _nintendo_doc_title(doc)
+        if not titles_match(query, title):
+            continue
+        if is_unwanted_extra_edition(query, title):
+            extras.append(doc)
+        else:
+            matched.append(doc)
+    return (matched or extras or [None])[0]
+
+
 def extract_nintendo_standard_official_price(
     docs: list[dict[str, Any]],
     query: str,
     price_payload: Optional[dict[str, Any]] = None,
 ) -> Optional[str]:
-    chosen = None
-    for doc in docs:
-        title = str(doc.get("title") or doc.get("pretty_title_s") or "")
-        if not titles_match(query, title) or is_non_standard_edition_name(title):
-            continue
-        chosen = doc
-        break
+    chosen = pick_nintendo_standard_doc(docs, query)
     if not chosen:
         return None
 
@@ -266,7 +342,9 @@ async def fetch_psn_standard_official_price(*titles: Optional[str]) -> Optional[
 
 
 async def fetch_nintendo_standard_official_price(*titles: Optional[str]) -> Optional[str]:
-    for query in search_queries_for(*titles):
+    for query in expand_nintendo_search_titles(*titles):
+        if not _HAS_LATIN_QUERY.search(query):
+            continue
         payload = await _request_json(
             "GET",
             "https://searching.nintendo-europe.com/en/select",
@@ -275,24 +353,24 @@ async def fetch_nintendo_standard_official_price(*titles: Optional[str]) -> Opti
         docs = ((payload or {}).get("response") or {}).get("docs") or []
         if not docs:
             continue
-        nsuid = None
-        for doc in docs:
-            title = str(doc.get("title") or "")
-            if titles_match(query, title) and not is_non_standard_edition_name(title):
-                ids = doc.get("nsuid_txt") or doc.get("related_nsuids_txt") or []
-                if ids:
-                    nsuid = str(ids[0])
-                break
-        price_payload = None
+        chosen = pick_nintendo_standard_doc(docs, query)
+        if not chosen:
+            continue
+        nsuid = (_nintendo_nsuids(chosen) or [None])[0]
         if nsuid:
-            price_payload = await _request_json(
-                "GET",
-                "https://api.ec.nintendo.com/v1/price",
-                params={"country": "GB", "lang": "en", "ids": nsuid},
-            )
-        price = extract_nintendo_standard_official_price(docs, query, price_payload)
-        if price:
-            return price
+            for country in ("GB", "US", "JP"):
+                price_payload = await _request_json(
+                    "GET",
+                    "https://api.ec.nintendo.com/v1/price",
+                    params={"country": country, "lang": "en", "ids": nsuid},
+                )
+                price = extract_nintendo_standard_official_price(docs, query, price_payload)
+                if price:
+                    return price
+        else:
+            price = extract_nintendo_standard_official_price(docs, query, None)
+            if price:
+                return price
     return None
 
 

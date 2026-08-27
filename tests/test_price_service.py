@@ -3,6 +3,7 @@ import unittest
 from app.services.price_service import (
     extract_steam_standard_official_price,
     is_missing_official_price,
+    is_unwanted_extra_edition,
     official_price_to_cny,
     sync_reference_price,
 )
@@ -88,6 +89,16 @@ class SteamStandardPriceTests(unittest.TestCase):
         self.assertIsNone(sync_reference_price(lore, 0.0))
         self.assertIsNone(sync_reference_price(lore, 508.0))
         self.assertEqual(sync_reference_price("HK$148.00", 508.0), 136.16)
+
+    def test_complete_edition_is_kept_when_query_is_that_sku(self):
+        self.assertTrue(
+            is_unwanted_extra_edition("Lies of P", "Lies of P: Complete Edition")
+        )
+        self.assertFalse(
+            is_unwanted_extra_edition(
+                "Lies of P: Complete Edition", "Lies of P: Complete Edition"
+            )
+        )
 
 
 class OfficialPriceCnyTests(unittest.TestCase):

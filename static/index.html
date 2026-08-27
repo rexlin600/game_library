@@ -144,6 +144,25 @@
       transition: all 0.15s ease;
       cursor: pointer;
     }
+
+    /* 硬件详情使用专用网格：尽可能一行2条，长内容占满整行（含移动端与桌面端） */
+    .hardware-profile-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem 1rem;
+    }
+    .hardware-profile-wide {
+      grid-column: 1 / -1;
+    }
+
+    .hardware-profile-edit-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem 0.75rem;
+    }
+    .hardware-profile-edit-wide {
+      grid-column: 1 / -1;
+    }
     .mobile-dock-add-btn {
       width: 3.25rem;
       height: 2.15rem;
@@ -594,12 +613,12 @@
       <!-- 移动侧边栏底部: 资产统计与录入操作 -->
       <div class="p-3 border-t border-slate-200/90 space-y-2 bg-white/60">
         <div class="p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-0.5 text-xs select-none">
-          <div class="text-[10px] text-slate-500 font-medium">总投入资金</div>
+          <div class="text-[10px] text-slate-500 font-medium">参考总值</div>
           <div class="font-bold text-emerald-600 font-mono text-sm leading-tight">
             ¥{{ (stats.total_cost_cny || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
           </div>
           <div class="text-[10px] text-slate-400 flex items-center gap-1.5 font-mono pt-0.5">
-            <span>游戏投入 ¥{{ Math.round(stats.game_cost_cny || 0).toLocaleString() }}</span>
+            <span>游戏参考 ¥{{ Math.round(stats.game_cost_cny || 0).toLocaleString() }}</span>
             <span>·</span>
             <span>硬件 ¥{{ Math.round(stats.hardware_cost_cny || 0).toLocaleString() }}</span>
           </div>
@@ -733,12 +752,12 @@
     <!-- 侧边栏底部: 资产统计胶囊 + 录入操作 -->
     <div class="p-3 border-t border-slate-200/90 space-y-2 bg-white/60">
       <div class="p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs space-y-0.5 text-xs select-none">
-        <div class="text-[10px] text-slate-500 font-medium">总投入资金</div>
+        <div class="text-[10px] text-slate-500 font-medium">参考总值</div>
         <div class="font-bold text-emerald-600 font-mono text-sm leading-tight">
           ¥{{ (stats.total_cost_cny || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
         </div>
         <div class="text-[10px] text-slate-400 flex items-center gap-1.5 font-mono pt-0.5">
-          <span>游戏投入 ¥{{ Math.round(stats.game_cost_cny || 0).toLocaleString() }}</span>
+          <span>游戏参考 ¥{{ Math.round(stats.game_cost_cny || 0).toLocaleString() }}</span>
           <span>·</span>
           <span>硬件 ¥{{ Math.round(stats.hardware_cost_cny || 0).toLocaleString() }}</span>
         </div>
@@ -1658,11 +1677,11 @@
 
           <!-- 右侧操作栏 -->
           <div class="flex flex-col gap-2 shrink-0 self-start">
-            <button v-if="!inlineEditingHardwareProfile" @click="startInlineHardwareProfileEdit" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-blue-600 text-white text-xs font-bold transition flex items-center gap-1.5 border border-white/20">
+            <button v-if="!inlineEditingHardwareProfile" @click="startInlineHardwareProfileEdit" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-blue-600 text-white text-xs font-bold transition flex items-center gap-1.5 border border-white/20 cursor-pointer">
               <i data-lucide="edit-3" class="w-4 h-4"></i>
               <span>编辑硬件档案</span>
             </button>
-            <button @click="deleteHardware(activeHardware.id)" class="px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold transition flex items-center gap-1.5 border border-rose-500/30">
+            <button @click="deleteHardware(activeHardware.id)" class="px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold transition flex items-center gap-1.5 border border-rose-500/30 cursor-pointer">
               <i data-lucide="trash-2" class="w-4 h-4"></i>
               <span>删除硬件档案</span>
             </button>
@@ -1673,10 +1692,19 @@
       <!-- 4.2 公共硬件档案：所有字段均在详情页展示和编辑。 -->
       <section class="detail-collection-card p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-3">
         <div class="flex items-center justify-between gap-3 pb-2 border-b border-slate-200/70">
-          <div class="flex items-center gap-2"><i data-lucide="info" class="w-4 h-4 text-blue-600"></i><h3 class="font-bold text-sm text-slate-900">硬件档案信息</h3></div>
-          <span v-if="inlineEditingHardwareProfile" class="text-[11px] font-semibold text-blue-600">正在编辑</span>
+          <div class="flex items-center gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-blue-600"></i>
+            <h3 class="font-bold text-sm text-slate-900">硬件档案信息</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <button v-if="!inlineEditingHardwareProfile" @click="startInlineHardwareProfileEdit"
+                    class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-600 text-slate-600 hover:text-white border border-slate-200 font-bold text-xs transition cursor-pointer shadow-2xs">
+              编辑
+            </button>
+            <span v-else class="text-[11px] font-semibold text-blue-600">正在编辑</span>
+          </div>
         </div>
-        <dl v-if="!inlineEditingHardwareProfile" class="grid grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-2.5 text-xs">
+        <dl v-if="!inlineEditingHardwareProfile" class="hardware-profile-grid text-xs">
           <div class="min-w-0"><dt class="text-slate-400">设备名称</dt><dd :title="activeHardware.name" class="mt-0.5 font-bold text-blue-600 truncate">{{ activeHardware.name }}</dd></div>
           <div class="min-w-0"><dt class="text-slate-400">官方原名</dt><dd :title="activeHardware.original_name || '未记录'" class="mt-0.5 font-medium text-slate-800 truncate">{{ activeHardware.original_name || '未记录' }}</dd></div>
           <div class="min-w-0"><dt class="text-slate-400">硬件分类</dt><dd :title="activeHardware.category || '未记录'" class="mt-0.5 font-bold text-blue-600 truncate">{{ activeHardware.category || '未记录' }}</dd></div>
@@ -1686,15 +1714,15 @@
           <div class="min-w-0"><dt class="text-slate-400">官方首发日期</dt><dd :title="activeHardware.release_date || '未记录'" class="mt-0.5 font-mono text-slate-700 truncate">{{ activeHardware.release_date || '未记录' }}</dd></div>
           <div class="min-w-0"><dt class="text-slate-400">官方指导价</dt><dd :title="activeHardware.official_price || '未记录'" class="mt-0.5 font-mono font-bold text-emerald-600 truncate">{{ activeHardware.official_price || '未记录' }}</dd></div>
           <div class="min-w-0"><dt class="text-slate-400">数据来源</dt><dd :title="activeHardware.source || 'MANUAL'" class="mt-0.5 font-mono text-slate-700 truncate">{{ activeHardware.source || 'MANUAL' }}</dd></div>
-          <div class="min-w-0"><dt class="text-slate-400">核心规格 / 特性</dt><dd :title="activeHardware.specs || '未记录'" class="mt-0.5 font-bold text-amber-600 truncate">{{ activeHardware.specs || '未记录' }}</dd></div>
-          <div class="min-w-0"><dt class="text-slate-400">硬件简介</dt><dd :title="activeHardware.summary || '未记录'" class="mt-0.5 text-slate-700 truncate">{{ activeHardware.summary || '未记录' }}</dd></div>
-          <div class="min-w-0"><dt class="text-slate-400">封面 URL</dt><dd :title="activeHardware.cover_url || '未记录'" class="mt-0.5 text-slate-700 truncate">{{ activeHardware.cover_url || '未记录' }}</dd></div>
-          <div class="min-w-0"><dt class="text-slate-400">横幅 URL</dt><dd :title="activeHardware.banner_url || '未记录'" class="mt-0.5 text-slate-700 truncate">{{ activeHardware.banner_url || '未记录' }}</dd></div>
-          <div class="min-w-0"><dt class="text-slate-400">图片集合</dt><dd :title="activeHardware.photos || '未记录'" class="mt-0.5 text-slate-700 truncate">{{ activeHardware.photos || '未记录' }}</dd></div>
           <div class="min-w-0"><dt class="text-slate-400">来源 ID</dt><dd :title="activeHardware.source_id || '未记录'" class="mt-0.5 font-mono text-slate-700 truncate">{{ activeHardware.source_id || '未记录' }}</dd></div>
+          <div class="hardware-profile-wide min-w-0"><dt class="text-slate-400">核心规格 / 特性</dt><dd :title="activeHardware.specs || '未记录'" class="mt-0.5 font-bold text-amber-600 break-words">{{ activeHardware.specs || '未记录' }}</dd></div>
+          <div class="hardware-profile-wide min-w-0"><dt class="text-slate-400">硬件简介</dt><dd :title="activeHardware.summary || '未记录'" class="mt-0.5 text-slate-700 whitespace-pre-wrap break-words leading-relaxed">{{ activeHardware.summary || '未记录' }}</dd></div>
+          <div class="hardware-profile-wide min-w-0"><dt class="text-slate-400">封面 URL</dt><dd :title="activeHardware.cover_url || '未记录'" class="mt-0.5 text-slate-700 truncate font-mono text-[11px]">{{ activeHardware.cover_url || '未记录' }}</dd></div>
+          <div class="hardware-profile-wide min-w-0"><dt class="text-slate-400">横幅 URL</dt><dd :title="activeHardware.banner_url || '未记录'" class="mt-0.5 text-slate-700 truncate font-mono text-[11px]">{{ activeHardware.banner_url || '未记录' }}</dd></div>
+          <div class="hardware-profile-wide min-w-0"><dt class="text-slate-400">图片集合</dt><dd :title="activeHardware.photos || '未记录'" class="mt-0.5 text-slate-700 truncate font-mono text-[11px]">{{ activeHardware.photos || '未记录' }}</dd></div>
         </dl>
-        <form v-else @submit.prevent="saveInlineHardwareProfile" class="collection-edit-grid grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-          <label class="sm:col-span-3"><span class="text-[10px] font-bold text-blue-600">设备名称 <span class="text-rose-500">*</span></span><input v-model.trim="inlineHardwareProfileForm.name" required class="inline-hardware-input"></label>
+        <form v-else @submit.prevent="saveInlineHardwareProfile" class="hardware-profile-edit-grid text-xs">
+          <label><span class="text-[10px] font-bold text-blue-600">设备名称 <span class="text-rose-500">*</span></span><input v-model.trim="inlineHardwareProfileForm.name" required class="inline-hardware-input"></label>
           <label><span class="text-[10px] font-bold text-slate-600">官方原名</span><input v-model.trim="inlineHardwareProfileForm.original_name" class="inline-hardware-input"></label>
           <label><span class="text-[10px] font-bold text-blue-600">硬件主分类 <span class="text-rose-500">*</span></span><select v-model="inlineHardwareProfileForm.category" @pointerdown="prepareInlineSelect" required class="inline-hardware-input"><option v-for="cat in hardwareCategoryOptions" :key="cat.value" :value="cat.value">{{ cat.label }}</option></select></label>
           <label><span class="text-[10px] font-bold text-slate-600">品牌 / 厂商 <span class="text-rose-500">*</span></span><input v-model.trim="inlineHardwareProfileForm.brand" required class="inline-hardware-input"></label>
@@ -1702,14 +1730,17 @@
           <label><span class="text-[10px] font-bold text-amber-600">外观颜色</span><input v-model.trim="inlineHardwareProfileForm.color" class="inline-hardware-input"></label>
           <label><span class="text-[10px] font-bold text-slate-600">官方首发日期</span><input v-model="inlineHardwareProfileForm.release_date" type="date" class="inline-hardware-input"></label>
           <label><span class="text-[10px] font-bold text-emerald-600">官方指导价</span><input v-model.trim="inlineHardwareProfileForm.official_price" class="inline-hardware-input"></label>
-          <label class="sm:col-span-3"><span class="text-[10px] font-bold text-amber-600">核心规格 / 特性</span><input v-model.trim="inlineHardwareProfileForm.specs" class="inline-hardware-input"></label>
-          <label class="sm:col-span-3"><span class="text-[10px] font-bold text-slate-600">硬件简介</span><textarea v-model.trim="inlineHardwareProfileForm.summary" rows="3" class="inline-hardware-input resize-y"></textarea></label>
-          <label><span class="text-[10px] font-bold text-slate-600">封面 URL</span><input v-model.trim="inlineHardwareProfileForm.cover_url" class="inline-hardware-input"></label>
-          <label><span class="text-[10px] font-bold text-slate-600">横幅 URL</span><input v-model.trim="inlineHardwareProfileForm.banner_url" class="inline-hardware-input"></label>
-          <label><span class="text-[10px] font-bold text-slate-600">图片集合</span><input v-model.trim="inlineHardwareProfileForm.photos" class="inline-hardware-input"></label>
           <label><span class="text-[10px] font-bold text-slate-600">数据来源</span><input v-model.trim="inlineHardwareProfileForm.source" class="inline-hardware-input"></label>
-          <label class="min-[420px]:col-span-2 sm:col-span-2"><span class="text-[10px] font-bold text-slate-600">来源 ID</span><input v-model.trim="inlineHardwareProfileForm.source_id" class="inline-hardware-input"></label>
-          <div class="sm:col-span-3 flex justify-end gap-2"><button type="button" @click="cancelInlineHardwareProfileEdit" :disabled="savingInlineHardwareProfile" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-bold">取消</button><button type="submit" :disabled="savingInlineHardwareProfile" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">{{ savingInlineHardwareProfile ? '保存中…' : '保存档案' }}</button></div>
+          <label><span class="text-[10px] font-bold text-slate-600">来源 ID</span><input v-model.trim="inlineHardwareProfileForm.source_id" class="inline-hardware-input"></label>
+          <label class="hardware-profile-edit-wide"><span class="text-[10px] font-bold text-amber-600">核心规格 / 特性</span><input v-model.trim="inlineHardwareProfileForm.specs" class="inline-hardware-input"></label>
+          <label class="hardware-profile-edit-wide"><span class="text-[10px] font-bold text-slate-600">硬件简介</span><textarea v-model.trim="inlineHardwareProfileForm.summary" rows="3" class="inline-hardware-input resize-y"></textarea></label>
+          <label class="hardware-profile-edit-wide"><span class="text-[10px] font-bold text-slate-600">封面 URL</span><input v-model.trim="inlineHardwareProfileForm.cover_url" class="inline-hardware-input"></label>
+          <label class="hardware-profile-edit-wide"><span class="text-[10px] font-bold text-slate-600">横幅 URL</span><input v-model.trim="inlineHardwareProfileForm.banner_url" class="inline-hardware-input"></label>
+          <label class="hardware-profile-edit-wide"><span class="text-[10px] font-bold text-slate-600">图片集合</span><input v-model.trim="inlineHardwareProfileForm.photos" class="inline-hardware-input"></label>
+          <div class="hardware-profile-edit-wide flex justify-end gap-2 pt-2">
+            <button type="button" @click="cancelInlineHardwareProfileEdit" :disabled="savingInlineHardwareProfile" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold transition cursor-pointer">取消</button>
+            <button type="submit" :disabled="savingInlineHardwareProfile" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer shadow-xs">{{ savingInlineHardwareProfile ? '保存中…' : '保存档案' }}</button>
+          </div>
         </form>
       </section>
 
@@ -1731,38 +1762,45 @@
                 <span v-if="activeHardware.color" class="text-xs text-slate-500">{{ activeHardware.color }}</span>
               </div>
 
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-2">
                 <span :class="['px-2 py-0.5 rounded text-[10px] font-bold border flex items-center gap-1', getHardwareStatusBadgeClass(asset.status)]">
                   <span class="w-1.5 h-1.5 rounded-full" :class="getHardwareStatusDotClass(asset.status)"></span>
                   <span>{{ getHardwareStatusLabel(asset.status) }}</span>
                 </span>
-                <button v-if="inlineEditingHardwareAssetId !== asset.id" @click="startInlineHardwareAssetEdit(asset)" title="编辑版本" class="p-1 rounded-lg hover:bg-slate-200 text-slate-500 transition">
-                  <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                <button v-if="inlineEditingHardwareAssetId !== asset.id" @click="startInlineHardwareAssetEdit(asset)"
+                        class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-600 text-slate-600 hover:text-white border border-slate-200 font-bold text-xs transition cursor-pointer shadow-2xs">
+                  编辑
                 </button>
                 <span v-else class="text-[11px] font-semibold text-blue-600">正在编辑</span>
               </div>
             </div>
 
-            <dl v-if="inlineEditingHardwareAssetId !== asset.id" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-2.5 text-xs">
+            <dl v-if="inlineEditingHardwareAssetId !== asset.id" class="hardware-profile-grid text-xs">
               <div class="min-w-0"><dt class="text-slate-400">设备成色</dt><dd class="mt-0.5 font-bold text-amber-600 break-words">{{ asset.condition }}</dd></div>
               <div class="min-w-0"><dt class="text-slate-400">入手价格</dt><dd class="mt-0.5 font-mono font-bold text-emerald-600 break-words">{{ asset.purchase_currency || 'CNY' }} {{ asset.purchase_price }}</dd></div>
               <div class="min-w-0"><dt class="text-slate-400">入手渠道</dt><dd class="mt-0.5 font-medium text-slate-800 break-words">{{ asset.purchase_platform || '未记录' }}</dd></div>
               <div class="min-w-0"><dt class="text-slate-400">入手日期</dt><dd class="mt-0.5 font-mono text-slate-700 break-words">{{ asset.purchase_date || '未记录' }}</dd></div>
               <div class="min-w-0"><dt class="text-slate-400">摆放/收纳</dt><dd class="mt-0.5 text-slate-700 break-words">{{ asset.storage_location || '未记录' }}</dd></div>
               <div class="min-w-0"><dt class="text-slate-400">SN 序列号</dt><dd class="mt-0.5 font-mono text-slate-700 break-all">{{ asset.serial_number || '未记录' }}</dd></div>
-              <div class="col-span-2 sm:col-span-3 lg:col-span-6 min-w-0"><dt class="text-slate-400">评语/备忘</dt><dd class="mt-0.5 text-slate-700 whitespace-pre-wrap break-words">{{ asset.notes || '未记录' }}</dd></div>
+              <div class="hardware-profile-wide min-w-0"><dt class="text-slate-400">评语/备忘</dt><dd class="mt-0.5 text-slate-700 whitespace-pre-wrap break-words leading-relaxed">{{ asset.notes || '未记录' }}</dd></div>
             </dl>
-            <form v-else @submit.prevent="saveInlineHardwareAsset(asset.id)" class="collection-edit-grid grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+            <form v-else @submit.prevent="saveInlineHardwareAsset(asset.id)" class="hardware-profile-edit-grid text-xs">
               <label><span class="text-[10px] font-bold text-blue-600">服役状态 <span class="text-rose-500">*</span></span><select v-model="inlineHardwareAssetForm.status" @pointerdown="prepareInlineSelect" required class="inline-hardware-input"><option v-for="st in hardwareStatusOptions" :key="st.value" :value="st.value">{{ st.label }}</option></select></label>
               <label><span class="text-[10px] font-bold text-amber-600">设备成色 <span class="text-rose-500">*</span></span><select v-model="inlineHardwareAssetForm.condition" @pointerdown="prepareInlineSelect" required class="inline-hardware-input"><option v-for="cond in hardwareConditionOptions" :key="cond.value" :value="cond.value">{{ cond.label }}</option></select></label>
-              <label><span class="text-[10px] font-bold text-slate-600">入手渠道 <span class="text-rose-500">*</span></span><select v-model="inlineSelectedHwChannel" @pointerdown="prepareInlineSelect" required class="inline-hardware-input"><optgroup v-for="group in hardwarePurchaseChannels" :key="group.group" :label="group.group"><option v-for="option in group.options" :key="option.value" :value="option.value">{{ option.label }}</option></optgroup></select><input v-if="inlineSelectedHwChannel === '其他'" v-model.trim="inlineCustomHwChannel" placeholder="输入具体渠道名称" class="inline-hardware-input border-blue-500"></label>
+              <label><span class="text-[10px] font-bold text-slate-600">入手渠道 <span class="text-rose-500">*</span></span><select v-model="inlineSelectedHwChannel" @pointerdown="prepareInlineSelect" required class="inline-hardware-input"><optgroup v-for="group in hardwarePurchaseChannels" :key="group.group" :label="group.group"><option v-for="option in group.options" :key="option.value" :value="option.value">{{ option.label }}</option></optgroup></select><input v-if="inlineSelectedHwChannel === '其他'" v-model.trim="inlineCustomHwChannel" placeholder="输入具体渠道名称" class="inline-hardware-input border-blue-500 mt-1"></label>
               <label><span class="text-[10px] font-bold text-emerald-600">入手价格 <span class="text-rose-500">*</span></span><input v-model.number="inlineHardwareAssetForm.purchase_price" required min="0" step="0.01" type="number" class="inline-hardware-input"></label>
               <label><span class="text-[10px] font-bold text-emerald-600">交易币种 <span class="text-rose-500">*</span></span><select v-model="inlineHardwareAssetForm.purchase_currency" required class="inline-hardware-input"><option value="CNY">🇨🇳 CNY（人民币）</option><option value="HKD">🇭🇰 HKD（港币）</option><option value="JPY">🇯🇵 JPY（日元）</option><option value="USD">🇺🇸 USD（美元）</option></select></label>
               <label><span class="text-[10px] font-bold text-slate-600">入手日期</span><input v-model="inlineHardwareAssetForm.purchase_date" type="date" class="inline-hardware-input"></label>
               <label><span class="text-[10px] font-bold text-slate-600">摆放 / 收纳位置</span><input v-model.trim="inlineHardwareAssetForm.storage_location" class="inline-hardware-input"></label>
               <label><span class="text-[10px] font-bold text-slate-600">SN 序列号</span><input v-model.trim="inlineHardwareAssetForm.serial_number" class="inline-hardware-input"></label>
-              <label class="sm:col-span-3"><span class="text-[10px] font-bold text-slate-600">体验评语 / 保修备忘</span><textarea v-model.trim="inlineHardwareAssetForm.notes" rows="3" class="inline-hardware-input resize-y"></textarea></label>
-              <div class="sm:col-span-3 flex items-center justify-between gap-2"><button type="button" @click="deleteInlineHardwareAsset(asset.id)" :disabled="savingInlineHardwareAsset" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-bold">删除版本</button><div class="flex gap-2"><button type="button" @click="cancelInlineHardwareAssetEdit" :disabled="savingInlineHardwareAsset" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-bold">取消</button><button type="submit" :disabled="savingInlineHardwareAsset" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">{{ savingInlineHardwareAsset ? '保存中…' : '保存版本' }}</button></div></div>
+              <label class="hardware-profile-edit-wide"><span class="text-[10px] font-bold text-slate-600">体验评语 / 保修备忘</span><textarea v-model.trim="inlineHardwareAssetForm.notes" rows="3" class="inline-hardware-input resize-y"></textarea></label>
+              <div class="hardware-profile-edit-wide flex items-center justify-between gap-2 pt-2">
+                <button type="button" @click="deleteInlineHardwareAsset(asset.id)" :disabled="savingInlineHardwareAsset" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer transition">删除版本</button>
+                <div class="flex gap-2">
+                  <button type="button" @click="cancelInlineHardwareAssetEdit" :disabled="savingInlineHardwareAsset" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold cursor-pointer transition">取消</button>
+                  <button type="submit" :disabled="savingInlineHardwareAsset" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition shadow-xs">{{ savingInlineHardwareAsset ? '保存中…' : '保存版本' }}</button>
+                </div>
+              </div>
             </form>
           </div>
         </div>
@@ -1793,7 +1831,7 @@
       <!-- 全平台总资产高光大卡 -->
       <div class="asset-summary-card p-5 sm:p-6 rounded-3xl space-y-3 shadow-xl">
         <div class="flex items-center justify-between">
-          <div class="asset-summary-title text-xs">全平台游戏与硬件总投入 (CNY)</div>
+          <div class="asset-summary-title text-xs">全平台游戏与硬件参考总值 (CNY)</div>
           <span class="asset-summary-badge px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-black">LIVE ASSETS</span>
         </div>
         <div class="asset-summary-total text-3xl sm:text-4xl font-black font-mono drop-shadow-sm">
@@ -1801,11 +1839,11 @@
         </div>
         <div class="grid grid-cols-2 gap-3 pt-3 border-t border-white/10 text-xs font-mono">
           <div class="asset-summary-breakdown p-2.5 rounded-xl border">
-            <span class="asset-summary-breakdown-label text-[11px] block">游戏实际投入</span>
+            <span class="asset-summary-breakdown-label text-[11px] block">游戏参考价值</span>
             <span class="asset-summary-breakdown-value font-black text-sm">¥{{ Math.round(stats.game_cost_cny || 0).toLocaleString() }}</span>
           </div>
           <div class="asset-summary-breakdown p-2.5 rounded-xl border">
-            <span class="asset-summary-breakdown-label text-[11px] block">硬件设备总值</span>
+            <span class="asset-summary-breakdown-label text-[11px] block">硬件参考价值</span>
             <span class="asset-summary-breakdown-value font-black text-sm">¥{{ Math.round(stats.hardware_cost_cny || 0).toLocaleString() }}</span>
           </div>
         </div>
@@ -1943,7 +1981,7 @@
               <div style="background-color: #1a2736; border: 1px solid #233548; border-radius: 0.625rem; padding: 0.5rem; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-family: ui-monospace, SFMono-Regular, monospace;">
                 <div>
                   <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.account_value_cny || 24117 }}<span style="font-size: 9px; color: #38bdf8; vertical-align: top; margin-left: 2px;">3%</span></div>
-                  <div style="font-size: 10px; color: #6c7b88; font-family: sans-serif;">账号价值 ¥</div>
+                  <div style="font-size: 10px; color: #6c7b88; font-family: sans-serif;">账号参考价值 ¥</div>
                 </div>
                 <div>
                   <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 1642 }}<span style="font-size: 9px; color: #38bdf8; vertical-align: top; margin-left: 2px;">49%</span></div>
@@ -1993,7 +2031,7 @@
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-family: monospace; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.15);">
               <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 4px;">
                 <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff;"><template v-if="currentPlatformAccount.account_value_cny !== null && currentPlatformAccount.account_value_cny !== undefined">¥{{ currentPlatformAccount.account_value_cny }}</template><template v-else>未计算</template></div>
-                <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif; margin-top: 2px;">账号价值</div>
+                <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif; margin-top: 2px;">账号参考价值</div>
               </div>
               <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 4px;">
                 <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 124.1 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">22%</span></div>
@@ -2092,7 +2130,7 @@
             <div style="background-color: #1c070a; border: 1px solid #380f15; border-radius: 0.625rem; padding: 0.625rem; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-family: monospace;">
               <div>
                 <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.account_value_cny || 27533 }}<span style="font-size: 9px; color: #fb923c; vertical-align: top; margin-left: 2px;">2%</span></div>
-                <div style="font-size: 10px; color: #a87070; font-family: sans-serif; margin-top: 2px;">账号价值 ¥</div>
+                <div style="font-size: 10px; color: #a87070; font-family: sans-serif; margin-top: 2px;">账号参考价值 ¥</div>
               </div>
               <div>
                 <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_games_count || 335 }}<span style="font-size: 9px; color: #fb923c; vertical-align: top; margin-left: 2px;">2%</span></div>
@@ -2883,7 +2921,7 @@
             <div style="background-color: #1a2736; border: 1px solid #233548; border-radius: 0.625rem; padding: 0.5rem; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-family: ui-monospace, SFMono-Regular, monospace;">
               <div>
                 <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.account_value_cny || 24117 }}<span style="font-size: 9px; color: #38bdf8; vertical-align: top; margin-left: 2px;">3%</span></div>
-                <div style="font-size: 10px; color: #6c7b88; font-family: sans-serif;">账号价值 ¥</div>
+                <div style="font-size: 10px; color: #6c7b88; font-family: sans-serif;">账号参考价值 ¥</div>
               </div>
               <div>
                 <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 1642 }}<span style="font-size: 9px; color: #38bdf8; vertical-align: top; margin-left: 2px;">49%</span></div>
@@ -2931,7 +2969,7 @@
           <div style="background-color: #550000; border: 1px solid #770000; border-radius: 0.625rem; padding: 0.75rem 0.5rem; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-family: ui-monospace, SFMono-Regular, monospace;">
             <div style="border-right: 1px solid rgba(255,255,255,0.15);">
               <div style="font-size: 1.1rem; font-weight: 700; color: #ffffff;"><template v-if="currentPlatformAccount.account_value_cny !== null && currentPlatformAccount.account_value_cny !== undefined">¥{{ currentPlatformAccount.account_value_cny }}</template><template v-else>未计算</template></div>
-              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">账号价值</div>
+              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">账号参考价值</div>
             </div>
             <div style="border-right: 1px solid rgba(255,255,255,0.15);">
               <div style="font-size: 1.1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 124.1 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">22%</span></div>
@@ -3032,7 +3070,7 @@
           <div style="background-color: #380d12; border: 1px solid #55141b; border-radius: 0.625rem; padding: 0.75rem 0.375rem; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-family: ui-monospace, SFMono-Regular, monospace;">
             <div>
               <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.account_value_cny || 27533 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">9%</span></div>
-              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">账号价值 ¥</div>
+              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">账号参考价值 ¥</div>
             </div>
             <div>
               <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_games_count || 335 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">7%</span></div>
@@ -3332,17 +3370,17 @@
       
       <!-- 总资产大卡 -->
       <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white space-y-2 shadow-sm">
-        <div class="text-xs text-slate-400 font-medium">全平台游戏与硬件总投入 (CNY)</div>
+        <div class="text-xs text-slate-400 font-medium">全平台游戏与硬件参考总值 (CNY)</div>
         <div class="text-2xl font-black font-mono text-emerald-400">
           ¥{{ (stats.total_cost_cny || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
         </div>
         <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/10 text-xs font-mono">
           <div>
-            <span class="text-slate-400 text-[11px]">🎮 游戏投入:</span>
+            <span class="text-slate-400 text-[11px]">🎮 游戏参考:</span>
             <span class="font-bold text-white ml-1">¥{{ Math.round(stats.game_cost_cny || 0).toLocaleString() }}</span>
           </div>
           <div>
-            <span class="text-slate-400 text-[11px]">📺 硬件设备:</span>
+            <span class="text-slate-400 text-[11px]">📺 硬件参考:</span>
             <span class="font-bold text-white ml-1">¥{{ Math.round(stats.hardware_cost_cny || 0).toLocaleString() }}</span>
           </div>
         </div>
@@ -4333,12 +4371,16 @@ createApp({
 
     const openHardwareDetail = (hw) => {
       activeHardware.value = hw;
+      inlineEditingHardwareProfile.value = false;
+      inlineEditingHardwareAssetId.value = null;
       currentView.value = 'hardware_detail';
       syncRouteHash();
       refreshIcons();
     };
 
     const backToHardwareHome = () => {
+      inlineEditingHardwareProfile.value = false;
+      inlineEditingHardwareAssetId.value = null;
       currentView.value = 'hardware_home';
       activeHardware.value = null;
       syncRouteHash();
@@ -4538,6 +4580,7 @@ createApp({
     const cancelInlineHardwareProfileEdit = () => {
       inlineEditingHardwareProfile.value = false;
       inlineHardwareProfileForm.value = null;
+      refreshIcons();
     };
 
     const saveInlineHardwareProfile = async () => {
@@ -4576,6 +4619,7 @@ createApp({
       inlineEditingHardwareAssetId.value = null;
       inlineHardwareAssetForm.value = null;
       inlineCustomHwChannel.value = '';
+      refreshIcons();
     };
 
     const saveInlineHardwareAsset = async (assetId) => {

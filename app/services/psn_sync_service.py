@@ -18,7 +18,10 @@ from app.services.price_service import (
     usable_official_price,
 )
 from app.services.store_price_service import resolve_official_store_price
-from app.services.sync_reconciliation import remove_stale_synced_digital_collections
+from app.services.sync_reconciliation import (
+    index_sync_collections,
+    remove_stale_synced_digital_collections,
+)
 from app.core.sync_logging import log_sync_failure
 
 class PSNSyncService:
@@ -468,14 +471,12 @@ class PSNSyncService:
                 }
                 # PSN 可同时返回 PS4 与 PS5 条目，索引必须带 platform，避免
                 # 旧格式外部 ID 在不同平台间错误复用。
-                existing_collections = {
-                    (collection.platform, collection.sync_external_id): collection
-                    for collection in (await db.execute(select(GameUserRepo).where(
+                existing_collections = index_sync_collections(
+                    (await db.execute(select(GameUserRepo).where(
+                        GameUserRepo.platform.in_(["PlayStation 4", "PlayStation 5"]),
                         GameUserRepo.entry_type == "sync",
-                        GameUserRepo.media_type == "数字版",
-                    ))).scalars()
-                    if collection.sync_external_id
-                }
+                    ))).scalars().all()
+                )
 
                 async def process_one_title(item: dict):
                     nonlocal processed_count
@@ -561,7 +562,7 @@ class PSNSyncService:
                         if store_price:
                             existing_game.official_price = store_price
 
-                    # 3. 处理 game_user_repo 绑定关系 (数字版, entry_type=sync)
+                    # 3. 按同步身份绑定藏品；已有实体版只回填价格/时长，不改介质。新建才写数字版。
                     is_ps_plus = item.get("is_ps_plus", False)
                     col_channel = "PlayStation Plus" if is_ps_plus else "PlayStation Store"
 

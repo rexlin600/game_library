@@ -17,7 +17,10 @@ from app.services.price_service import (
     usable_official_price,
 )
 from app.services.store_price_service import resolve_official_store_price
-from app.services.sync_reconciliation import remove_stale_synced_digital_collections
+from app.services.sync_reconciliation import (
+    index_sync_collections,
+    remove_stale_synced_digital_collections,
+)
 from app.core.sync_logging import log_sync_failure
 
 class XboxSyncService:
@@ -471,15 +474,12 @@ class XboxSyncService:
                     ))).scalars()
                     if game.source_id
                 }
-                existing_collections = {
-                    collection.sync_external_id: collection
-                    for collection in (await db.execute(select(GameUserRepo).where(
+                existing_collections = index_sync_collections(
+                    (await db.execute(select(GameUserRepo).where(
                         GameUserRepo.platform == "Xbox Series X|S",
                         GameUserRepo.entry_type == "sync",
-                        GameUserRepo.media_type == "数字版",
-                    ))).scalars()
-                    if collection.sync_external_id
-                }
+                    ))).scalars().all()
+                )
 
                 async def process_one_title(item: dict):
                     nonlocal processed_count
@@ -569,7 +569,7 @@ class XboxSyncService:
                         if store_price:
                             existing_game.official_price = store_price
 
-                    # 3. 处理 game_user_repo 绑定关系 (数字版, entry_type=sync)
+                    # 3. 按同步身份绑定藏品；已有实体版只回填价格/时长，不改介质。新建才写数字版。
                     is_xgp = self.is_game_pass(existing_game.title, existing_game.original_title or name)
                     col_channel = "Xbox Game Pass" if is_xgp else "Xbox Store"
 
@@ -588,7 +588,8 @@ class XboxSyncService:
                         if item.get("official_price") and is_missing_official_price(existing_game.official_price):
                             existing_game.official_price = item["official_price"]
 
-                        existing_col = existing_collections.get(external_id)
+                        collection_key = (platform, external_id)
+                        existing_col = existing_collections.get(collection_key)
                         if existing_col and existing_col.is_deleted:
                             existing_col.is_deleted = 0
                             existing_col.game_repo_id = existing_game.id
@@ -618,7 +619,7 @@ class XboxSyncService:
                                 is_deleted=0
                             )
                             db.add(new_col)
-                            existing_collections[external_id] = new_col
+                            existing_collections[collection_key] = new_col
                             self._sync_state["new_added"] += 1
 
                         processed_count += 1
