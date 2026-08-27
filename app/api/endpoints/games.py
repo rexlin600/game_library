@@ -34,6 +34,21 @@ def _normalize_dict(data: dict) -> dict:
         normalized[k] = v
     return normalized
 
+def _get_platform_condition(platform_str: str):
+    p = platform_str.strip()
+    p_lower = p.lower()
+    if p_lower in ("psn", "playstation", "ps"):
+        return GameUserRepo.platform.in_(["PlayStation 5", "PlayStation 4", "PlayStation", "PS5", "PS4", "PS3", "PSV"])
+    elif p_lower in ("switch", "nintendo switch", "ns"):
+        return GameUserRepo.platform.in_(["Nintendo Switch", "Nintendo Switch 2", "NS", "Switch"])
+    elif p_lower in ("steam", "pc / steam", "pc/steam"):
+        return GameUserRepo.platform.in_(["PC / Steam", "Steam", "PC", "Windows"])
+    elif p_lower in ("xbox", "xbox series x|s", "xbox series", "xbox one", "xbox 360"):
+        return GameUserRepo.platform.in_(["Xbox Series X|S", "Xbox One", "Xbox 360", "Xbox"])
+    elif p_lower in ("epic", "epic games", "pc / epic", "pc/epic"):
+        return GameUserRepo.platform.in_(["PC / Epic", "Epic Games", "Epic"])
+    return GameUserRepo.platform == p
+
 @router.get("", response_model=PaginatedGamesOut, summary="获取游戏海报墙列表 (多维筛选与分页)")
 async def list_games(
     page: int = Query(1, ge=1, description="当前页码，从1开始"),
@@ -50,7 +65,7 @@ async def list_games(
 
     # 1. 处理资产级筛选条件 (平台、介质、区服)
     if platform and platform.strip():
-        col_conditions.append(GameUserRepo.platform == platform.strip())
+        col_conditions.append(_get_platform_condition(platform))
     if media_type and media_type.strip():
         col_conditions.append(GameUserRepo.media_type == media_type.strip())
     if region and region.strip():
@@ -107,13 +122,13 @@ async def list_games(
     elif sort_by in ["price_desc", "price"]:
         subq_where = [GameUserRepo.game_repo_id == GameRepo.id, GameUserRepo.is_deleted == 0]
         if platform and platform.strip():
-            subq_where.append(GameUserRepo.platform == platform.strip())
+            subq_where.append(_get_platform_condition(platform))
         price_subq = select(func.coalesce(func.max(GameUserRepo.reference_price), 0.0)).where(*subq_where).correlate(GameRepo).scalar_subquery()
         stmt = stmt.order_by(desc(price_subq), desc(GameRepo.id))
     elif sort_by == "price_asc":
         subq_where = [GameUserRepo.game_repo_id == GameRepo.id, GameUserRepo.is_deleted == 0]
         if platform and platform.strip():
-            subq_where.append(GameUserRepo.platform == platform.strip())
+            subq_where.append(_get_platform_condition(platform))
         price_subq = select(func.coalesce(func.max(GameUserRepo.reference_price), 0.0)).where(*subq_where).correlate(GameRepo).scalar_subquery()
         stmt = stmt.order_by(price_subq.asc(), desc(GameRepo.id))
     elif sort_by in ["release_date_desc", "release_date"]:

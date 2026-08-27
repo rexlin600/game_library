@@ -149,7 +149,12 @@ class SteamSyncService:
 
     def set_active_account(self, steam_id: str, profile: Optional[dict] = None):
         self._active_steam_id = steam_id.strip() if steam_id else None
-        self._active_profile = profile
+        if profile and self._active_profile:
+            merged = dict(self._active_profile)
+            merged.update(profile)
+            self._active_profile = merged
+        else:
+            self._active_profile = profile
         self._save_session_to_disk()
 
     def disconnect(self):
@@ -586,6 +591,9 @@ class SteamSyncService:
                 return
 
             self._sync_state["total_games"] = len(raw_games)
+            if self._active_profile:
+                self._active_profile["total_games_count"] = len(raw_games)
+                self._save_session_to_disk()
 
             async with AsyncSessionLocal() as db:
                 # 清单已完整获取：按 Steam AppID 增量对账，不重建现有数字版。

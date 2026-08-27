@@ -21,6 +21,7 @@ class PSNSyncService:
     def __init__(self):
         self._sync_task: Optional[asyncio.Task] = None
         self._cached_profile: Optional[dict] = None
+        self._last_attempt_time: float = 0.0
         self._sync_state = {
             "status": "idle",             # idle, running, completed, failed, cancelled
             "progress_percent": 0.0,
@@ -35,6 +36,32 @@ class PSNSyncService:
             "started_at": None,
             "finished_at": None
         }
+        self._load_session_from_disk()
+
+    @property
+    def _session_file(self):
+        from pathlib import Path
+        return Path(settings.STORAGE_DIR) / "psn_session.json"
+
+    def _load_session_from_disk(self):
+        try:
+            if self._session_file.exists():
+                with open(self._session_file, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    if isinstance(data, dict):
+                        if "unsplash" in str(data.get("avatar_url", "")):
+                            data["avatar_url"] = ""
+                        self._cached_profile = data
+        except Exception:
+            pass
+
+    def _save_session_to_disk(self):
+        try:
+            self._session_file.parent.mkdir(parents=True, exist_ok=True)
+            with open(self._session_file, "w", encoding="utf-8") as f:
+                json.dump(self._cached_profile, f, ensure_ascii=False)
+        except Exception:
+            pass
 
     def get_sync_state(self) -> dict:
         return self._sync_state.copy()
@@ -47,15 +74,10 @@ class PSNSyncService:
             self._sync_state["current_title"] = "用户已取消同步任务"
 
     def _get_http_clients_options(self) -> List[dict]:
-        options = []
+        options = [{"trust_env": True}]
         if settings.effective_proxy_url:
             options.append({"proxy": settings.effective_proxy_url})
-        options.extend([
-            {"trust_env": True},
-            {"proxy": "http://127.0.0.1:7897"},
-            {"proxy": "http://127.0.0.1:7890"},
-            {"trust_env": False}
-        ])
+        options.append({"trust_env": False})
         return options
 
     async def exchange_npsso_for_token(self, npsso: str) -> Tuple[Optional[str], Optional[dict], Optional[str]]:
@@ -128,20 +150,117 @@ class PSNSyncService:
 
         # 第三步：从 ID Token JWT 解码玩家档案
         profile_info = self._parse_id_token(id_token)
+        try:
+            remote_profile = await self.fetch_psn_profile(access_token, profile_info.get("account_id"))
+            if remote_profile.get("online_id") and remote_profile["online_id"] != "PlayStation Player":
+                profile_info["online_id"] = remote_profile["online_id"]
+            if remote_profile.get("avatar_url"):
+                profile_info["avatar_url"] = remote_profile["avatar_url"]
+            if remote_profile.get("trophies"):
+                profile_info["trophies"] = remote_profile["trophies"]
+            if remote_profile.get("trophy_level"):
+                profile_info["trophy_level"] = remote_profile["trophy_level"]
+                profile_info["trophy_level_progress"] = remote_profile.get("trophy_level_progress", "50%")
+        except Exception:
+            pass
+
         self._cached_profile = profile_info
+        self._save_session_to_disk()
         return access_token, profile_info, None
+
+    async def fetch_psn_profile(self, access_token: str, account_id: Optional[str] = None) -> dict:
+        """获取 PSN 玩家真实个人主页信息、官方头像与奖杯详情"""
+        profile = {"online_id": "PlayStation Player", "avatar_url": ""}
+        if not access_token:
+            return profile
+
+        target_acc_id = (account_id or "me").strip()
+        headers = {
+            "Authorization": f"Bearer {access_token}",
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15"
+        }
+
+        # 1. 尝试通过 users/{account_id}/profiles 获取真实头像与 OnlineID
+        if target_acc_id and target_acc_id != "me":
+            url = f"https://m.np.playstation.com/api/userProfile/v1/internal/users/{target_acc_id}/profiles"
+            for opt in self._get_http_clients_options():
+                try:
+                    async with httpx.AsyncClient(timeout=8.0, **opt) as client:
+                        res = await client.get(url, headers=headers)
+                        if res.status_code == 200:
+                            data = res.json()
+                            profile["online_id"] = data.get("onlineId") or profile["online_id"]
+                            
+                            # 解析官方 Avatar 图标（优先选 xl / l 大图）
+                            avatars = data.get("avatars") or []
+                            if isinstance(avatars, list) and avatars:
+                                for av in avatars:
+                                    if isinstance(av, dict) and av.get("url"):
+                                        profile["avatar_url"] = av["url"]
+                                        if av.get("size") in ["xl", "l"]:
+                                            break
+                            
+                            # 若无公开头像，尝试 personalDetail 个人头像
+                            if not profile["avatar_url"]:
+                                pics = (data.get("personalDetail") or {}).get("profilePictures") or []
+                                if isinstance(pics, list) and pics:
+                                    for pic in pics:
+                                        if isinstance(pic, dict) and pic.get("url"):
+                                            profile["avatar_url"] = pic["url"]
+                                            if pic.get("size") in ["xl", "l"]:
+                                                break
+                            break
+                except Exception:
+                    continue
+
+        # 2. 拉取真实奖杯统计 (trophySummary)
+        try:
+            trophy_url = "https://m.np.playstation.com/api/trophy/v1/users/me/trophySummary"
+            for opt in self._get_http_clients_options():
+                try:
+                    async with httpx.AsyncClient(timeout=8.0, **opt) as client:
+                        t_res = await client.get(trophy_url, headers=headers)
+                        if t_res.status_code == 200:
+                            t_data = t_res.json()
+                            profile["trophy_level"] = t_data.get("trophyLevel", 70)
+                            profile["trophy_level_progress"] = f"{t_data.get('progress', 50)}%"
+                            earned = t_data.get("earnedTrophies") or {}
+                            profile["trophies"] = {
+                                "platinum": earned.get("platinum", 0),
+                                "gold": earned.get("gold", 0),
+                                "silver": earned.get("silver", 0),
+                                "bronze": earned.get("bronze", 0)
+                            }
+                            if not profile.get("account_id") and t_data.get("accountId"):
+                                profile["account_id"] = str(t_data["accountId"])
+                            break
+                except Exception:
+                    continue
+        except Exception:
+            pass
+
+        return profile
 
     def get_cached_profile(self) -> Optional[dict]:
         return self._cached_profile
 
     async def get_or_fetch_profile_and_count(self, npsso: Optional[str] = None) -> Tuple[Optional[dict], int]:
         """获取玩家档案并获取远端实际数字版游戏总数"""
+        import time
         target_npsso = (npsso or settings.PSN_NPSSO_TOKEN or "").strip()
         if not target_npsso:
             return None, 0
 
-        if self._cached_profile and "total_games_count" in self._cached_profile:
+        if not self._cached_profile:
+            self._load_session_from_disk()
+
+        if self._cached_profile and "total_games_count" in self._cached_profile and self._cached_profile.get("avatar_url"):
             return self._cached_profile, self._cached_profile.get("total_games_count", 0)
+
+        now = time.time()
+        if now - self._last_attempt_time < 60.0:
+            return self._cached_profile, (self._cached_profile.get("total_games_count", 0) if self._cached_profile else 0)
+        self._last_attempt_time = now
 
         access_token, profile, err = await self.exchange_npsso_for_token(target_npsso)
         if not access_token or not profile:
@@ -152,6 +271,7 @@ class PSNSyncService:
             total_count = len(titles)
             profile["total_games_count"] = total_count
             self._cached_profile = profile
+            self._save_session_to_disk()
             return profile, total_count
         except Exception as e:
             print(f"[PSN] fetch_psn_titles count error: {e}")
@@ -160,7 +280,7 @@ class PSNSyncService:
     def _parse_id_token(self, id_token: Optional[str]) -> dict:
         online_id = "PlayStation Player"
         account_id = "me"
-        avatar_url = "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=600&q=80"
+        avatar_url = ""
         if id_token and "." in id_token:
             try:
                 import base64

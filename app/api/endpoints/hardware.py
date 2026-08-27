@@ -215,6 +215,15 @@ async def update_hardware(hardware_id: int, payload: HardwareUpdate, db: AsyncSe
     if "category" in update_data and hasattr(update_data["category"], "value"):
         update_data["category"] = update_data["category"].value
 
+    if "cover_url" in update_data:
+        hw.cover_local_path = await image_service.download_and_cache_image(
+            update_data["cover_url"], "hardware", game_title=update_data.get("name") or hw.name
+        ) if update_data["cover_url"] else None
+    if "banner_url" in update_data:
+        hw.banner_local_path = await image_service.download_and_cache_image(
+            update_data["banner_url"], "hardware", game_title=update_data.get("name") or hw.name
+        ) if update_data["banner_url"] else None
+
     for k, v in update_data.items():
         setattr(hw, k, v)
 
@@ -245,6 +254,15 @@ async def add_hardware_asset(hardware_id: int, payload: HardwareAssetCreate, db:
     hw = res.scalar_one_or_none()
     if not hw:
         raise HTTPException(status_code=404, detail="硬件档案未找到")
+
+    existing_asset = await db.scalar(
+        select(func.count(GameUserHardware.id)).where(
+            GameUserHardware.game_hardware_id == hardware_id,
+            GameUserHardware.is_deleted == 0,
+        )
+    )
+    if existing_asset:
+        raise HTTPException(status_code=409, detail="每个硬件档案仅允许保留一个个人资产版本，请编辑现有资产信息。")
 
     currency_val = payload.purchase_currency.value if hasattr(payload.purchase_currency, "value") else str(payload.purchase_currency)
     condition_val = payload.condition.value if hasattr(payload.condition, "value") else str(payload.condition)

@@ -215,7 +215,7 @@ class NintendoSyncService:
             "Accept": "application/json",
             "Accept-Language": "en-US",
         }
-        profile = {"nickname": "Nintendo Player", "user_id": "me", "country": "HK", "avatar_url": ""}
+        profile = {"nickname": "Nintendo 玩家", "user_id": "me", "country": "HK", "avatar_url": ""}
         
         for opt in self._get_http_clients_options():
             try:
@@ -223,10 +223,20 @@ class NintendoSyncService:
                     res = await client.get(user_url)
                     if res.status_code == 200:
                         u_data = res.json()
-                        profile["nickname"] = u_data.get("nickname", "Nintendo Player")
-                        profile["user_id"] = u_data.get("id", "me")
-                        profile["country"] = u_data.get("country", "HK")
-                        profile["avatar_url"] = ""
+                        profile["nickname"] = u_data.get("nickname") or u_data.get("screen_name") or "Nintendo 玩家"
+                        profile["user_id"] = u_data.get("id") or u_data.get("account_id") or "me"
+                        profile["country"] = u_data.get("country", "JP")
+                        avatar = u_data.get("iconUri") or ""
+                        if not avatar:
+                            mii = u_data.get("mii")
+                            if isinstance(mii, dict):
+                                avatar = mii.get("image_url") or mii.get("store_url") or mii.get("image_uri") or ""
+                            elif isinstance(mii, str) and mii.startswith("http"):
+                                avatar = mii
+                        if not avatar:
+                            avatar = u_data.get("image_uri") or u_data.get("avatar_url") or u_data.get("profile_image_url") or ""
+                        profile["avatar_url"] = avatar
+                        self.set_active_session(session_token, profile)
                         break
             except Exception:
                 continue
@@ -235,8 +245,6 @@ class NintendoSyncService:
 
     async def fetch_nintendo_titles(self, access_token: str) -> List[dict]:
         """获取任天堂账号已绑定的数字版作品与游玩记录"""
-        # 如果需要直接拉取，可以调用任天堂游玩记录接口或已购清单
-        # 此处返回标准化结构
         return []
 
     async def start_sync_task(self, session_token: Optional[str] = None) -> dict:
@@ -273,6 +281,7 @@ class NintendoSyncService:
                 self._sync_state["finished_at"] = datetime.now().isoformat()
                 return
 
+            self.set_active_session(session_token, profile)
             self._sync_state["status"] = "completed"
             self._sync_state["current_title"] = f"同步完成！任天堂账号 [{profile['nickname']}] 凭证已就绪"
             self._sync_state["finished_at"] = datetime.now().isoformat()

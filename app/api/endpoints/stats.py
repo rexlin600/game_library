@@ -1,7 +1,6 @@
-from typing import Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, exists
+from sqlalchemy import select, func
 from collections import Counter
 
 from app.core.database import get_db
@@ -12,13 +11,24 @@ from app.common.consts import CURRENCY_EXCHANGE_RATES
 
 router = APIRouter()
 
+def _get_platform_condition(platform_str: str):
+    p = platform_str.strip()
+    p_lower = p.lower()
+    if p_lower in ("psn", "playstation", "ps"):
+        return GameUserRepo.platform.in_(["PlayStation 5", "PlayStation 4", "PlayStation", "PS5", "PS4", "PS3", "PSV"])
+    elif p_lower in ("switch", "nintendo switch", "ns"):
+        return GameUserRepo.platform.in_(["Nintendo Switch", "Nintendo Switch 2", "NS", "Switch"])
+    elif p_lower in ("steam", "pc / steam", "pc/steam"):
+        return GameUserRepo.platform.in_(["PC / Steam", "Steam", "PC", "Windows"])
+    elif p_lower in ("xbox", "xbox series x|s", "xbox series", "xbox one", "xbox 360"):
+        return GameUserRepo.platform.in_(["Xbox Series X|S", "Xbox One", "Xbox 360", "Xbox"])
+    elif p_lower in ("epic", "epic games", "pc / epic", "pc/epic"):
+        return GameUserRepo.platform.in_(["PC / Epic", "Epic Games", "Epic"])
+    return GameUserRepo.platform == p
+
 @router.get("/dashboard", response_model=DashboardStatsOut, summary="获取全景资产与金额统计看板 (区分游戏与硬件)")
-async def get_dashboard_stats(
-    platform: Optional[str] = Query(None, description="按平台筛选"),
-    media_type: Optional[str] = Query(None, description="按介质筛选"),
-    db: AsyncSession = Depends(get_db)
-):
-    # 1. 全部游戏始终表示用户当前可见的收藏，不把公共 game_repo 元数据当作用户拥有游戏。
+async def get_dashboard_stats(db: AsyncSession = Depends(get_db)):
+    # 看板永远使用全局口径，不能跟随当前页面的平台或介质筛选状态。
     stmt_global_total = (
         select(func.count(func.distinct(GameUserRepo.game_repo_id)))
         .join(GameRepo, GameUserRepo.game_repo_id == GameRepo.id)
@@ -36,9 +46,16 @@ async def get_dashboard_stats(
     res_platform = await db.execute(stmt_platform_dist)
     platform_counter = {row[0]: row[1] for row in res_platform.all() if row[0]}
 
-    # 3. 全局游戏藏品总金额统计 (所有平台未删除藏品)
-    stmt_all_collections = select(GameUserRepo).where(GameUserRepo.is_deleted == 0)
+    # 3. 全部个人游戏藏品与介质分布。
+    stmt_all_collections = (
+        select(GameUserRepo)
+        .join(GameRepo, GameUserRepo.game_repo_id == GameRepo.id)
+        .where(GameUserRepo.is_deleted == 0, GameRepo.is_deleted == 0)
+    )
     all_collections = (await db.execute(stmt_all_collections)).scalars().all()
+    media_counter = Counter(item.media_type for item in all_collections if item.media_type)
+    physical_count = media_counter.get("实体光盘", 0) + media_counter.get("实体卡带", 0)
+    digital_count = media_counter.get("数字版", 0)
     global_game_cost = 0.0
     for item in all_collections:
         rate = CURRENCY_EXCHANGE_RATES.get((item.purchase_currency or "CNY").upper(), 1.0)
@@ -59,40 +76,12 @@ async def get_dashboard_stats(
     global_hardware_cost_cny = round(hardware_cost, 2)
     global_total_cost_cny = round(global_game_cost_cny + global_hardware_cost_cny, 2)
 
-    # 5. 构造当前游戏筛选条件
-    col_conditions = [GameUserRepo.is_deleted == 0]
-    if platform and platform.strip():
-        col_conditions.append(GameUserRepo.platform == platform.strip())
-    if media_type and media_type.strip():
-        col_conditions.append(GameUserRepo.media_type == media_type.strip())
-
-    # 6. 当前筛选条件下的独立游戏总数
-    stmt_filtered_games = select(func.count(GameRepo.id)).where(GameRepo.is_deleted == 0)
-    if col_conditions:
-        stmt_filtered_games = stmt_filtered_games.where(
-            exists(
-                select(1).where(
-                    GameUserRepo.game_repo_id == GameRepo.id,
-                    *col_conditions
-                )
-            )
-        )
-    filtered_games_count = (await db.execute(stmt_filtered_games)).scalar_one() or 0
-
-    # 7. 当前筛选条件下的介质分布统计
-    stmt_collections = select(GameUserRepo).join(GameRepo, GameUserRepo.game_repo_id == GameRepo.id).where(GameRepo.is_deleted == 0)
-    if col_conditions:
-        stmt_collections = stmt_collections.where(*col_conditions)
-    filtered_collections = (await db.execute(stmt_collections)).scalars().all()
-
-    media_counter = Counter()
-    for item in filtered_collections:
-        if item.media_type:
-            media_counter[item.media_type] += 1
-
     return DashboardStatsOut(
         global_total_games=global_total_games,
-        total_games=filtered_games_count,
+        global_total_collections=len(all_collections),
+        physical_count=physical_count,
+        digital_count=digital_count,
+        total_games=global_total_games,
         global_total_cost_cny=global_total_cost_cny,
         global_game_cost_cny=global_game_cost_cny,
         global_hardware_cost_cny=global_hardware_cost_cny,

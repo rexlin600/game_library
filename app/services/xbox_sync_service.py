@@ -20,6 +20,7 @@ class XboxSyncService:
     def __init__(self):
         self._sync_task: Optional[asyncio.Task] = None
         self._cached_profile: Optional[dict] = None
+        self._last_attempt_time: float = 0.0
         self._sync_state = {
             "status": "idle",
             "progress_percent": 0.0,
@@ -34,18 +35,49 @@ class XboxSyncService:
             "started_at": None,
             "finished_at": None
         }
+        self._load_session_from_disk()
+
+    @property
+    def _session_file(self):
+        from pathlib import Path
+        return Path(settings.STORAGE_DIR) / "xbox_session.json"
+
+    def _load_session_from_disk(self):
+        try:
+            if self._session_file.exists():
+                with open(self._session_file, "r", encoding="utf-8") as f:
+                    self._cached_profile = json.load(f)
+        except Exception:
+            pass
+
+    def _save_session_to_disk(self):
+        try:
+            self._session_file.parent.mkdir(parents=True, exist_ok=True)
+            with open(self._session_file, "w", encoding="utf-8") as f:
+                json.dump(self._cached_profile, f, ensure_ascii=False)
+        except Exception:
+            pass
 
     def get_cached_profile(self) -> Optional[dict]:
         return self._cached_profile
 
     async def get_or_fetch_profile_and_count(self, api_key: Optional[str] = None) -> Tuple[Optional[dict], int]:
         """获取 Xbox 玩家档案及游戏库真实数字版游戏总数"""
+        import time
         target_key = (api_key or settings.XBOX_API_KEY or "").strip()
         if not target_key:
             return None, 0
 
+        if not self._cached_profile:
+            self._load_session_from_disk()
+
         if self._cached_profile and "total_games_count" in self._cached_profile:
             return self._cached_profile, self._cached_profile.get("total_games_count", 0)
+
+        now = time.time()
+        if now - self._last_attempt_time < 60.0:
+            return None, 0
+        self._last_attempt_time = now
 
         profile, err = await self.fetch_xbox_account(target_key)
         if not profile:
@@ -56,11 +88,13 @@ class XboxSyncService:
             total_count = len(titles)
             profile["total_games_count"] = total_count
             self._cached_profile = profile
+            self._save_session_to_disk()
             return profile, total_count
         except Exception as e:
             print(f"[Xbox] fetch_xbox_titles count error: {e}")
             profile["total_games_count"] = 0
             self._cached_profile = profile
+            self._save_session_to_disk()
             return profile, 0
 
     def get_sync_state(self) -> dict:
@@ -110,13 +144,17 @@ class XboxSyncService:
                         profile = profile_users[0]
                         if not profile.get("id"):
                             return None, "Xbox API 返回的账号档案不完整。请重新生成并配置 API Key。"
-                        gamertag = "Xbox玩家"
-                        avatar_url = ""
+                        gamertag = profile.get("gamertag") or "Xbox玩家"
+                        avatar_url = profile.get("avatar_url", "")
                         for setting in profile.get("settings", []):
-                            if setting.get("id") == "Gamertag":
-                                gamertag = setting.get("value")
-                            elif setting.get("id") == "GameDisplayPicRaw":
-                                avatar_url = setting.get("value")
+                            sid = setting.get("id", "")
+                            val = setting.get("value", "")
+                            if sid in ("Gamertag", "ModernGamertag", "UniqueModernGamertag", "AppDisplayName"):
+                                if sid == "Gamertag" or gamertag == "Xbox玩家":
+                                    gamertag = val
+                            elif sid in ("GameDisplayPicRaw", "PublicGamerpic", "Gamerpic", "AppDisplayPicRaw"):
+                                if val and not avatar_url:
+                                    avatar_url = val
                         return {
                             "xuid": profile.get("id", "me"),
                             "gamertag": gamertag,

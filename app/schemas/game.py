@@ -184,7 +184,10 @@ class GameOut(BaseModel):
 # --- 看板统计 Schema ---
 class DashboardStatsOut(BaseModel):
     global_total_games: int = 0
-    total_games: int
+    global_total_collections: int = 0
+    physical_count: int = 0
+    digital_count: int = 0
+    total_games: int = 0
     global_total_cost_cny: float = 0.0  # 全局总投入 (所有游戏 + 硬件)
     global_game_cost_cny: float = 0.0   # 兼容字段：全局游戏参考总价
     global_hardware_cost_cny: float = 0.0  # 全局硬件总投入
@@ -193,8 +196,8 @@ class DashboardStatsOut(BaseModel):
     hardware_cost_cny: float = 0.0  # 硬件设备投入
     total_hardware_count: int = 0  # 硬件设备款数
     total_hardware_assets: int = 0  # 硬件资产条目数
-    platform_distribution: dict[str, int]
-    media_distribution: dict[str, int]
+    platform_distribution: dict[str, int] = {}
+    media_distribution: dict[str, int] = {}
 
 class PaginatedGamesOut(BaseModel):
     items: List[GameOut]

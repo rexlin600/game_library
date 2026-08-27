@@ -26,6 +26,9 @@ class EpicSyncService:
     def __init__(self):
         self._sync_task: Optional[asyncio.Task] = None
         self._sync_state = self._new_state()
+        self._cached_profile: Optional[dict[str, Any]] = None
+        self._cached_profile_error: Optional[str] = None
+        self._cached_profile_time: float = 0.0
 
     @staticmethod
     def _new_state():
@@ -42,6 +45,41 @@ class EpicSyncService:
         env = os.environ.copy()
         env["XDG_CONFIG_HOME"] = str(config_dir)
         return env
+
+    def _user_file(self) -> Path:
+        return Path(settings.STORAGE_DIR) / "epic" / "legendary" / "user.json"
+
+    def _read_local_session(self) -> Optional[dict[str, Any]]:
+        user_file = self._user_file()
+        if not user_file.exists():
+            return None
+        try:
+            with open(user_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                return None
+            account = str(data.get("displayName") or data.get("account_id") or "").strip()
+            if not account:
+                return None
+            games_available = 0
+            assets_file = Path(settings.STORAGE_DIR) / "epic" / "legendary" / "assets.json"
+            if assets_file.exists():
+                try:
+                    with open(assets_file, "r", encoding="utf-8") as af:
+                        assets_data = json.load(af)
+                        if isinstance(assets_data, list):
+                            games_available = len(assets_data)
+                        elif isinstance(assets_data, dict):
+                            games_available = len(assets_data.keys())
+                except Exception:
+                    pass
+            return {
+                "account_id": str(data.get("account_id") or account),
+                "nickname": account,
+                "games_available": games_available,
+            }
+        except Exception:
+            return None
 
     @staticmethod
     def _friendly_connection_error(error: str) -> Optional[str]:
@@ -95,41 +133,82 @@ class EpicSyncService:
             if friendly_error := self._friendly_connection_error(error):
                 return friendly_error
             return "Epic 授权码无效或已过期，请返回授权页获取新的 authorizationCode 后立即确认。"
-        profile, error = await self.session_profile()
+        profile, error = await self.session_profile(force_refresh=True)
         if error:
             return error
         if not profile:
             return "Epic 授权码无效、已过期或未能保存会话，请重新获取 authorizationCode 后立即确认。"
         return None
 
-    async def session_profile(self) -> tuple[Optional[dict[str, Any]], Optional[str]]:
-        """读取 Legendary 当前会话；不以数据库中的历史绑定记录冒充登录状态。"""
+    async def session_profile(self, force_refresh: bool = False) -> tuple[Optional[dict[str, Any]], Optional[str]]:
+        """读取 Legendary 当前会话；带内存与本地快速缓存。"""
+        import time
+        now = time.time()
+
+        if not force_refresh and (now - self._cached_profile_time < 120.0) and self._cached_profile is not None:
+            return self._cached_profile, self._cached_profile_error
+
+        # 快速检查本地文件
+        local_prof = self._read_local_session()
+        if not local_prof and not force_refresh:
+            self._cached_profile = None
+            self._cached_profile_error = None
+            self._cached_profile_time = now
+            return None, None
+
+        if local_prof and not force_refresh:
+            self._cached_profile = local_prof
+            self._cached_profile_error = None
+            self._cached_profile_time = now
+            return local_prof, None
+
         output, error = await self._command("status", "--json")
         if error:
-            # Legendary 的完整输出仅保留在服务端日志，绝不回传到页面。
             log_sync_failure("EPIC", "检查授权会话", error)
-            if friendly_error := self._friendly_connection_error(error):
-                return None, friendly_error
-            return None, "Epic 授权会话暂时无法验证，请稍后重试或重新连接账号。"
+            friendly = self._friendly_connection_error(error) or "Epic 授权会话暂时无法验证，请稍后重试或重新连接账号。"
+            if local_prof:
+                self._cached_profile = local_prof
+                self._cached_profile_error = None
+                self._cached_profile_time = now
+                return local_prof, None
+            self._cached_profile = None
+            self._cached_profile_error = friendly
+            self._cached_profile_time = now
+            return None, friendly
         try:
             payload = json.loads(output)
         except ValueError:
+            if local_prof:
+                return local_prof, None
+            self._cached_profile = None
+            self._cached_profile_error = "无法读取 Epic 授权会话状态。"
+            self._cached_profile_time = now
             return None, "无法读取 Epic 授权会话状态。"
 
         account = str(payload.get("account") or "").strip()
         if not account or account == "<not logged in>":
+            self._cached_profile = None
+            self._cached_profile_error = None
+            self._cached_profile_time = now
             return None, None
-        return {
+        profile = {
             "account_id": account,
             "nickname": account,
             "games_available": int(payload.get("games_available") or 0),
-        }, None
+        }
+        self._cached_profile = profile
+        self._cached_profile_error = None
+        self._cached_profile_time = now
+        return profile, None
 
     async def has_valid_session(self) -> bool:
-        profile, error = await self.session_profile()
+        profile, error = await self.session_profile(force_refresh=False)
         return bool(profile and not error)
 
     async def disconnect(self) -> Optional[str]:
+        self._cached_profile = None
+        self._cached_profile_error = None
+        self._cached_profile_time = 0.0
         _, error = await self._command("auth", "--delete")
         return error
 
