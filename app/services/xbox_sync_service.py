@@ -106,7 +106,7 @@ class XboxSyncService:
         if not self._cached_profile:
             self._load_session_from_disk()
 
-        if self._cached_profile and "total_games_count" in self._cached_profile:
+        if self._cached_profile and "total_games_count" in self._cached_profile and "gamerscore" in self._cached_profile:
             return self._cached_profile, self._cached_profile.get("total_games_count", 0)
 
         now = time.time()
@@ -181,6 +181,10 @@ class XboxSyncService:
                             return None, "Xbox API 返回的账号档案不完整。请重新生成并配置 API Key。"
                         gamertag = profile.get("gamertag") or "Xbox玩家"
                         avatar_url = profile.get("avatar_url", "")
+                        gamerscore = 0
+                        location = ""
+                        bio = ""
+                        tier = ""
                         for setting in profile.get("settings", []):
                             sid = setting.get("id", "")
                             val = setting.get("value", "")
@@ -190,10 +194,25 @@ class XboxSyncService:
                             elif sid in ("GameDisplayPicRaw", "PublicGamerpic", "Gamerpic", "AppDisplayPicRaw"):
                                 if val and not avatar_url:
                                     avatar_url = val
+                            elif sid == "Gamerscore":
+                                try:
+                                    gamerscore = int(val)
+                                except (ValueError, TypeError):
+                                    pass
+                            elif sid == "Location":
+                                location = str(val or "").strip()
+                            elif sid == "Bio":
+                                bio = str(val or "").strip()
+                            elif sid == "AccountTier":
+                                tier = str(val or "").strip()
                         return {
                             "xuid": profile.get("id", "me"),
                             "gamertag": gamertag,
-                            "avatar_url": avatar_url
+                            "avatar_url": avatar_url,
+                            "gamerscore": gamerscore,
+                            "location": location,
+                            "bio": bio,
+                            "tier": tier,
                         }, None
             except Exception:
                 continue
@@ -553,36 +572,43 @@ class XboxSyncService:
                         async with lock:
                             if self._sync_state["status"] == "cancelled":
                                 return
-                            new_game = GameRepo(
-                                # 刮削提供者不等于账户库来源；此处固定为 Xbox 身份空间。
-                                source="XBOX",
-                                source_id=external_id,
-                                title=name,
-                                original_title=name,
-                                developer=scraped.developer if scraped else "Xbox 认证厂商",
-                                publisher=scraped.publisher if scraped else "Xbox Game Studios",
-                                genres=scraped.genres if scraped else "Xbox 游戏",
-                                release_date=scraped.release_date if scraped else None,
-                                critic_rating=scraped.critic_rating if scraped else None,
-                                official_price=official_price,
-                                director=scraped.director if scraped else "核心主创团队",
-                                protagonist=scraped.protagonist if scraped else "自定义主角 / 团队主角",
-                                franchise=scraped.franchise if scraped else "独立世界观作品",
-                                story_duration=scraped.story_duration if scraped else "约 20-30 小时",
-                                completion_duration=scraped.completion_duration if scraped else "约 60-80 小时",
-                                age_rating=scraped.age_rating if scraped else "ESRB Teen (13+)",
-                                summary=scraped.summary if scraped else f"Xbox 官方数字版作品 ({name})。",
-                                cover_url=cover_url,
-                                banner_url=banner_url,
-                                cover_local_path=cover_local,
-                                banner_local_path=None,
-                                screenshots=screenshots_raw,
-                                is_deleted=0
-                            )
-                            db.add(new_game)
-                            await db.flush()
-                            existing_game = new_game
-                            existing_games[external_id] = new_game
+                            existing_game = existing_games.get(external_id)
+                            if existing_game:
+                                if existing_game.is_deleted:
+                                    existing_game.is_deleted = 0
+                                if official_price and is_missing_official_price(existing_game.official_price):
+                                    existing_game.official_price = official_price
+                            else:
+                                new_game = GameRepo(
+                                    # 刮削提供者不等于账户库来源；此处固定为 Xbox 身份空间。
+                                    source="XBOX",
+                                    source_id=external_id,
+                                    title=name,
+                                    original_title=name,
+                                    developer=scraped.developer if scraped else "Xbox 认证厂商",
+                                    publisher=scraped.publisher if scraped else "Xbox Game Studios",
+                                    genres=scraped.genres if scraped else "Xbox 游戏",
+                                    release_date=scraped.release_date if scraped else None,
+                                    critic_rating=scraped.critic_rating if scraped else None,
+                                    official_price=official_price,
+                                    director=scraped.director if scraped else "核心主创团队",
+                                    protagonist=scraped.protagonist if scraped else "自定义主角 / 团队主角",
+                                    franchise=scraped.franchise if scraped else "独立世界观作品",
+                                    story_duration=scraped.story_duration if scraped else "约 20-30 小时",
+                                    completion_duration=scraped.completion_duration if scraped else "约 60-80 小时",
+                                    age_rating=scraped.age_rating if scraped else "ESRB Teen (13+)",
+                                    summary=scraped.summary if scraped else f"Xbox 官方数字版作品 ({name})。",
+                                    cover_url=cover_url,
+                                    banner_url=banner_url,
+                                    cover_local_path=cover_local,
+                                    banner_local_path=None,
+                                    screenshots=screenshots_raw,
+                                    is_deleted=0
+                                )
+                                db.add(new_game)
+                                await db.flush()
+                                existing_game = new_game
+                                existing_games[external_id] = new_game
                     elif is_missing_official_price(existing_game.official_price):
                         async with store_semaphore:
                             if self._sync_state["status"] == "cancelled":

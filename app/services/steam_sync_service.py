@@ -774,35 +774,42 @@ class SteamSyncService:
                         async with lock:
                             if self._sync_state["status"] == "cancelled":
                                 return
-                            new_game = GameRepo(
-                                source="STEAM",
-                                source_id=str(appid),
-                                title=meta.get("chinese_name") or app_name,
-                                original_title=app_name,
-                                developer=meta.get("developer") or "Steam 认证厂商",
-                                publisher=meta.get("publisher") or "Steam 精选发行",
-                                genres=meta.get("genres") or "Steam 游戏",
-                                release_date=meta.get("release_date"),
-                                critic_rating=meta.get("critic_rating"),
-                                director=fallback.director if fallback else "核心主创团队",
-                                protagonist=fallback.protagonist if fallback else "自定义主角 / 团队主角",
-                                franchise=fallback.franchise if fallback else "Steam 精选宇宙",
-                                story_duration=fallback.story_duration if fallback else "约 20-30 小时",
-                                completion_duration=fallback.completion_duration if fallback else "约 60-80 小时",
-                                age_rating=fallback.age_rating if fallback else "全年龄 / 待分级",
-                                summary=meta.get("summary") or f"Steam 个人游戏库入库作品 (AppID: {appid})。",
-                                cover_url=cover_600x900,
-                                banner_url=banner_url,
-                                cover_local_path=cover_local,
-                                banner_local_path=None,
-                                official_price=meta.get("official_price") or None,
-                                screenshots=screenshots_raw,
-                                is_deleted=0
-                            )
-                            db.add(new_game)
-                            await db.flush()
-                            existing_game = new_game
-                            existing_games[external_id] = new_game
+                            existing_game = existing_games.get(external_id)
+                            if existing_game:
+                                if existing_game.is_deleted:
+                                    existing_game.is_deleted = 0
+                                if meta.get("official_price") and is_missing_official_price(existing_game.official_price):
+                                    existing_game.official_price = meta["official_price"]
+                            else:
+                                new_game = GameRepo(
+                                    source="STEAM",
+                                    source_id=str(appid),
+                                    title=meta.get("chinese_name") or app_name,
+                                    original_title=app_name,
+                                    developer=meta.get("developer") or "Steam 认证厂商",
+                                    publisher=meta.get("publisher") or "Steam 精选发行",
+                                    genres=meta.get("genres") or "Steam 游戏",
+                                    release_date=meta.get("release_date"),
+                                    critic_rating=meta.get("critic_rating"),
+                                    director=fallback.director if fallback else "核心主创团队",
+                                    protagonist=fallback.protagonist if fallback else "自定义主角 / 团队主角",
+                                    franchise=fallback.franchise if fallback else "Steam 精选宇宙",
+                                    story_duration=fallback.story_duration if fallback else "约 20-30 小时",
+                                    completion_duration=fallback.completion_duration if fallback else "约 60-80 小时",
+                                    age_rating=fallback.age_rating if fallback else "全年龄 / 待分级",
+                                    summary=meta.get("summary") or f"Steam 个人游戏库入库作品 (AppID: {appid})。",
+                                    cover_url=cover_600x900,
+                                    banner_url=banner_url,
+                                    cover_local_path=cover_local,
+                                    banner_local_path=None,
+                                    official_price=meta.get("official_price") or None,
+                                    screenshots=screenshots_raw,
+                                    is_deleted=0
+                                )
+                                db.add(new_game)
+                                await db.flush()
+                                existing_game = new_game
+                                existing_games[external_id] = new_game
                     elif is_missing_official_price(existing_game.official_price):
                         # 已入库但发售价缺失（含历史 ¥0.00 占位）时补拉标准版官方价，不覆盖其它字段。
                         async with store_semaphore:

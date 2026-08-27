@@ -383,32 +383,37 @@ class EpicSyncService:
                         cover_local = await image_service.download_and_cache_image(
                             cover_url, "covers", platform=self.platform, game_title=title, original_title=title
                         )
-                        game = GameRepo(
-                            source="EPIC",
-                            source_id=external_id,
-                            title=metadata.title if metadata else title,
-                            original_title=title,
-                            summary=metadata.summary if metadata else f"Epic Games Store 已拥有游戏 ({title})。",
-                            developer=metadata.developer if metadata else "Epic Games Store",
-                            publisher=metadata.publisher if metadata else "Epic Games Store",
-                            genres=metadata.genres if metadata else "PC 游戏",
-                            release_date=metadata.release_date if metadata else None,
-                            critic_rating=metadata.critic_rating if metadata else None,
-                            official_price=(
-                                store_price
-                                or usable_official_price(metadata.official_price if metadata else None)
-                                or usable_official_price(item.get("official_price"))
-                            ),
-                            cover_url=cover_url,
-                            banner_url=banner_url,
-                            cover_local_path=cover_local,
-                            banner_local_path=None,
-                            screenshots=metadata.screenshots if metadata else None,
-                            is_deleted=0
-                        )
-                        db.add(game)
-                        await db.flush()
-                        existing_games[external_id] = game
+                        game = existing_games.get(external_id)
+                        if game:
+                            if game.is_deleted:
+                                game.is_deleted = 0
+                        else:
+                            game = GameRepo(
+                                source="EPIC",
+                                source_id=external_id,
+                                title=metadata.title if metadata else title,
+                                original_title=title,
+                                summary=metadata.summary if metadata else f"Epic Games Store 已拥有游戏 ({title})。",
+                                developer=metadata.developer if metadata else "Epic Games Store",
+                                publisher=metadata.publisher if metadata else "Epic Games Store",
+                                genres=metadata.genres if metadata else "PC 游戏",
+                                release_date=metadata.release_date if metadata else None,
+                                critic_rating=metadata.critic_rating if metadata else None,
+                                official_price=(
+                                    store_price
+                                    or usable_official_price(metadata.official_price if metadata else None)
+                                    or usable_official_price(item.get("official_price"))
+                                ),
+                                cover_url=cover_url,
+                                banner_url=banner_url,
+                                cover_local_path=cover_local,
+                                banner_local_path=None,
+                                screenshots=metadata.screenshots if metadata else None,
+                                is_deleted=0
+                            )
+                            db.add(game)
+                            await db.flush()
+                            existing_games[external_id] = game
                     elif is_missing_official_price(game.official_price):
                         store_price = await resolve_official_store_price(
                             self.platform, [title, game.original_title], game.official_price

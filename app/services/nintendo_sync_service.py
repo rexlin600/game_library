@@ -53,6 +53,9 @@ class NintendoSyncService:
             "processed": 0,
             "new_added": 0,
             "updated": 0,
+            "unchanged": 0,
+            "removed": 0,
+            "excluded_tools": 0,
             "current_title": "",
             "error_msg": "",
             "started_at": None,
@@ -152,13 +155,21 @@ class NintendoSyncService:
 
     def _get_http_clients_options(self) -> List[dict]:
         """按显式代理、环境代理、直连的顺序提供网络回退方案。"""
+        import socket
         from urllib.parse import urlsplit, urlunsplit
 
+        def _is_port_open(host: str, port: int, timeout: float = 0.2) -> bool:
+            try:
+                with socket.create_connection((host, port), timeout=timeout):
+                    return True
+            except Exception:
+                return False
+
         configured_proxy = settings.effective_proxy_url
-        if configured_proxy and Path("/.dockerenv").exists():
+        is_docker = Path("/.dockerenv").exists() or Path("/run/.containerenv").exists()
+        if configured_proxy and is_docker:
             parsed = urlsplit(configured_proxy)
             if parsed.hostname in {"127.0.0.1", "localhost", "::1"}:
-                # Compose 容器内的 loopback 指向容器自己，不能访问宿主机代理。
                 host = "host.docker.internal"
                 netloc = f"{host}:{parsed.port}" if parsed.port else host
                 if parsed.username:
@@ -170,8 +181,18 @@ class NintendoSyncService:
 
         options: List[dict] = []
         if configured_proxy:
-            options.append({"proxy": configured_proxy})
-        # 有些部署通过 HTTP(S)_PROXY 注入代理；最后始终尝试不经代理的直连。
+            parsed = urlsplit(configured_proxy)
+            if not parsed.port or _is_port_open(parsed.hostname or "127.0.0.1", parsed.port):
+                options.append({"proxy": configured_proxy})
+
+        # 本地常见代理端口自动探测回退
+        for port in (7897, 7890, 10808, 10809, 8080):
+            if _is_port_open("127.0.0.1", port):
+                p_url = f"http://127.0.0.1:{port}"
+                if not any(opt.get("proxy") == p_url for opt in options):
+                    options.append({"proxy": p_url})
+
+        # 环境代理与直连回退
         options.extend([{"trust_env": True}, {"trust_env": False}])
         return options
 
@@ -333,28 +354,29 @@ class NintendoSyncService:
 
     async def fetch_nintendo_titles(self, access_token: str) -> Tuple[List[dict], Optional[str]]:
         """读取 Nintendo Account 的完整游玩记录，``totalPlayedMinutes`` 为官方分钟数。"""
-        headers = {
-            "Authorization": f"Bearer {access_token}",
-            "User-Agent": "com.nintendo.znej/1.13.0 (Android/7.1.2)",
-            "Accept": "application/json",
-            "gentry-locale": "zh-CN",
-        }
-        endpoints = (
-            "https://app-api.znej.nintendo.com/api/v2.0/users/me/play_histories",
-            "https://mypage-api.entry.nintendo.co.jp/api/v1/users/me/play_histories",
-        )
+        endpoint = "https://app-api.znej.nintendo.com/api/v2.0/users/me/play_histories"
         network_errors: List[str] = []
         last_error: Optional[str] = None
-        for endpoint in endpoints:
+        
+        # Nintendo API 要求 gentry-locale 传 ja-JP, en-US 等支持的区域代码（不能传 zh-CN，否则返回 400 Request validation failed）
+        for locale in ("ja-JP", "en-US"):
+            headers = {
+                "Authorization": f"Bearer {access_token}",
+                "User-Agent": "com.nintendo.znej/1.13.0 (Android/7.1.2)",
+                "Accept": "application/json",
+                "gentry-locale": locale,
+            }
             for options in self._get_http_clients_options():
                 route = options.get("proxy") or f"trust_env={options.get('trust_env')}"
                 try:
                     async with httpx.AsyncClient(timeout=15.0, headers=headers, **options) as client:
                         response = await client.get(endpoint)
                     if response.status_code in (401, 403):
-                        return [], "Nintendo 授权不包含游戏活动权限。请重新连接 Nintendo Account 后再同步游玩时长。"
+                        return [], "Nintendo 授权不包含游戏活动权限或已过期。请重新连接 Nintendo Account 后再同步。"
                     if response.status_code == 429:
                         return [], "Nintendo 游玩记录接口请求过于频繁，请稍后重试。"
+                    if response.status_code == 400:
+                        continue
                     if response.status_code != 200:
                         last_error = f"Nintendo 游玩记录接口返回 HTTP {response.status_code}"
                         continue
@@ -543,30 +565,35 @@ class NintendoSyncService:
                                     cover_local = await image_service.download_and_cache_image(
                                         cover_url, "covers", platform=platform, game_title=title, original_title=title
                                     )
-                                    game = GameRepo(
-                                        source="NINTENDO", source_id=sync_id,
-                                        title=metadata.title if metadata else title,
-                                        original_title=title,
-                                        summary=metadata.summary if metadata else f"Nintendo Account 游玩记录 ({title})。",
-                                        developer=metadata.developer if metadata else "Nintendo",
-                                        publisher=metadata.publisher if metadata else "Nintendo",
-                                        genres=metadata.genres if metadata else "Nintendo Switch 游戏",
-                                        release_date=metadata.release_date if metadata else None,
-                                        critic_rating=metadata.critic_rating if metadata else None,
-                                        official_price=(
-                                            store_price
-                                            or usable_official_price(metadata.official_price if metadata else None)
-                                        ),
-                                        cover_url=cover_url,
-                                        banner_url=metadata.banner_url if metadata else cover_url,
-                                        cover_local_path=cover_local,
-                                        banner_local_path=None,
-                                        screenshots=metadata.screenshots if metadata else None,
-                                        is_deleted=0,
-                                    )
-                                    db.add(game)
-                                    await db.flush()
-                                    existing_games[sync_id] = game
+                                    game = existing_games.get(sync_id)
+                                    if game:
+                                        if game.is_deleted:
+                                            game.is_deleted = 0
+                                    else:
+                                        game = GameRepo(
+                                            source="NINTENDO", source_id=sync_id,
+                                            title=metadata.title if metadata else title,
+                                            original_title=title,
+                                            summary=metadata.summary if metadata else f"Nintendo Account 游玩记录 ({title})。",
+                                            developer=metadata.developer if metadata else "Nintendo",
+                                            publisher=metadata.publisher if metadata else "Nintendo",
+                                            genres=metadata.genres if metadata else "Nintendo Switch 游戏",
+                                            release_date=metadata.release_date if metadata else None,
+                                            critic_rating=metadata.critic_rating if metadata else None,
+                                            official_price=(
+                                                store_price
+                                                or usable_official_price(metadata.official_price if metadata else None)
+                                            ),
+                                            cover_url=cover_url,
+                                            banner_url=metadata.banner_url if metadata else cover_url,
+                                            cover_local_path=cover_local,
+                                            banner_local_path=None,
+                                            screenshots=metadata.screenshots if metadata else None,
+                                            is_deleted=0,
+                                        )
+                                        db.add(game)
+                                        await db.flush()
+                                        existing_games[sync_id] = game
                                 elif is_missing_official_price(game.official_price):
                                     try:
                                         store_price = await resolve_official_store_price(

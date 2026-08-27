@@ -547,35 +547,42 @@ class PSNSyncService:
                         async with lock:
                             if self._sync_state["status"] == "cancelled":
                                 return
-                            new_game = GameRepo(
-                                source="PSN",
-                                source_id=external_id,
-                                title=name,
-                                original_title=name,
-                                developer=scraped.developer if scraped else "PlayStation 认证厂商",
-                                publisher=scraped.publisher if scraped else "Sony Interactive Entertainment",
-                                genres=scraped.genres if scraped else "PlayStation 游戏",
-                                release_date=scraped.release_date if scraped else None,
-                                critic_rating=scraped.critic_rating if scraped else None,
-                                official_price=official_price,
-                                director=scraped.director if scraped else "核心主创团队",
-                                protagonist=scraped.protagonist if scraped else "自定义主角 / 团队主角",
-                                franchise=scraped.franchise if scraped else "独立世界观作品",
-                                story_duration=scraped.story_duration if scraped else "约 20-30 小时",
-                                completion_duration=scraped.completion_duration if scraped else "约 60-80 小时",
-                                age_rating=scraped.age_rating if scraped else "ESRB Teen (13+)",
-                                summary=scraped.summary if scraped else f"PlayStation 官方已购数字版作品 ({name})。",
-                                cover_url=cover_url,
-                                banner_url=banner_url,
-                                cover_local_path=cover_local,
-                                banner_local_path=None,
-                                screenshots=screenshots_raw,
-                                is_deleted=0
-                            )
-                            db.add(new_game)
-                            await db.flush()
-                            existing_game = new_game
-                            existing_games[external_id] = new_game
+                            existing_game = existing_games.get(external_id)
+                            if existing_game:
+                                if existing_game.is_deleted:
+                                    existing_game.is_deleted = 0
+                                if official_price and is_missing_official_price(existing_game.official_price):
+                                    existing_game.official_price = official_price
+                            else:
+                                new_game = GameRepo(
+                                    source="PSN",
+                                    source_id=external_id,
+                                    title=name,
+                                    original_title=name,
+                                    developer=scraped.developer if scraped else "PlayStation 认证厂商",
+                                    publisher=scraped.publisher if scraped else "Sony Interactive Entertainment",
+                                    genres=scraped.genres if scraped else "PlayStation 游戏",
+                                    release_date=scraped.release_date if scraped else None,
+                                    critic_rating=scraped.critic_rating if scraped else None,
+                                    official_price=official_price,
+                                    director=scraped.director if scraped else "核心主创团队",
+                                    protagonist=scraped.protagonist if scraped else "自定义主角 / 团队主角",
+                                    franchise=scraped.franchise if scraped else "独立世界观作品",
+                                    story_duration=scraped.story_duration if scraped else "约 20-30 小时",
+                                    completion_duration=scraped.completion_duration if scraped else "约 60-80 小时",
+                                    age_rating=scraped.age_rating if scraped else "ESRB Teen (13+)",
+                                    summary=scraped.summary if scraped else f"PlayStation 官方已购数字版作品 ({name})。",
+                                    cover_url=cover_url,
+                                    banner_url=banner_url,
+                                    cover_local_path=cover_local,
+                                    banner_local_path=None,
+                                    screenshots=screenshots_raw,
+                                    is_deleted=0
+                                )
+                                db.add(new_game)
+                                await db.flush()
+                                existing_game = new_game
+                                existing_games[external_id] = new_game
                     elif is_missing_official_price(existing_game.official_price):
                         async with store_semaphore:
                             if self._sync_state["status"] == "cancelled":
