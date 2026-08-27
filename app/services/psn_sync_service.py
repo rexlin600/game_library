@@ -30,6 +30,8 @@ class PSNSyncService:
     def __init__(self):
         self._sync_task: Optional[asyncio.Task] = None
         self._cached_profile: Optional[dict] = None
+        self._active_npsso: Optional[str] = None
+        self._disconnected: bool = False
         self._last_attempt_time: float = 0.0
         self._sync_state = {
             "status": "idle",             # idle, running, completed, failed, cancelled
@@ -47,12 +49,32 @@ class PSNSyncService:
         }
         self._load_session_from_disk()
 
+    def set_active_session(self, npsso: str, profile: Optional[dict] = None):
+        self._active_npsso = (npsso or "").strip()
+        self._disconnected = False
+        if profile:
+            self._cached_profile = profile
+            self._save_session_to_disk()
+
+    def disconnect(self):
+        self._active_npsso = None
+        self._cached_profile = None
+        self._disconnected = True
+        self._last_attempt_time = 0.0
+        try:
+            if self._session_file.exists():
+                self._session_file.unlink(missing_ok=True)
+        except Exception:
+            pass
+
     @property
     def _session_file(self):
         from pathlib import Path
         return Path(settings.STORAGE_DIR) / "psn_session.json"
 
     def _load_session_from_disk(self):
+        if self._disconnected:
+            return
         try:
             if self._session_file.exists():
                 with open(self._session_file, "r", encoding="utf-8") as f:
@@ -65,6 +87,8 @@ class PSNSyncService:
             pass
 
     def _save_session_to_disk(self):
+        if self._disconnected or not self._cached_profile:
+            return
         try:
             self._session_file.parent.mkdir(parents=True, exist_ok=True)
             with open(self._session_file, "w", encoding="utf-8") as f:
@@ -169,7 +193,7 @@ class PSNSyncService:
                 profile_info["trophies"] = remote_profile["trophies"]
             if remote_profile.get("trophy_level"):
                 profile_info["trophy_level"] = remote_profile["trophy_level"]
-                profile_info["trophy_level_progress"] = remote_profile.get("trophy_level_progress", "50%")
+                profile_info["trophy_level_progress"] = remote_profile.get("trophy_level_progress") or "0%"
         except Exception:
             pass
 
@@ -231,8 +255,8 @@ class PSNSyncService:
                         t_res = await client.get(trophy_url, headers=headers)
                         if t_res.status_code == 200:
                             t_data = t_res.json()
-                            profile["trophy_level"] = t_data.get("trophyLevel", 70)
-                            profile["trophy_level_progress"] = f"{t_data.get('progress', 50)}%"
+                            profile["trophy_level"] = t_data.get("trophyLevel") or 0
+                            profile["trophy_level_progress"] = f"{t_data.get('progress') or 0}%"
                             earned = t_data.get("earnedTrophies") or {}
                             profile["trophies"] = {
                                 "platinum": earned.get("platinum", 0),
@@ -256,7 +280,9 @@ class PSNSyncService:
     async def get_or_fetch_profile_and_count(self, npsso: Optional[str] = None) -> Tuple[Optional[dict], int]:
         """获取玩家档案并获取远端实际数字版游戏总数"""
         import time
-        target_npsso = (npsso or settings.PSN_NPSSO_TOKEN or "").strip()
+        if self._disconnected:
+            return None, 0
+        target_npsso = (npsso or self._active_npsso or settings.PSN_NPSSO_TOKEN or "").strip()
         if not target_npsso:
             return None, 0
 

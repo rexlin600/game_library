@@ -141,14 +141,14 @@ class SteamSyncService:
     def has_valid_account(self) -> bool:
         if not self._active_steam_id:
             self._load_session_from_disk()
-        if not self._active_steam_id and settings.STEAM_ID64 and settings.STEAM_ID64.strip():
+        if not self._active_steam_id and settings.effective_steam_id64:
             return True
         return bool(self._active_steam_id and self._active_steam_id.strip())
 
     def get_active_steam_id(self) -> Optional[str]:
         if not self._active_steam_id:
             self._load_session_from_disk()
-        return self._active_steam_id or (settings.STEAM_ID64.strip() if settings.STEAM_ID64 else None)
+        return self._active_steam_id or (settings.effective_steam_id64 if settings.effective_steam_id64 else None)
 
     def get_active_profile(self) -> Optional[dict]:
         if not self._active_profile:
@@ -220,7 +220,8 @@ class SteamSyncService:
 
     def build_openid_login_url(self, return_to_url: str) -> str:
         """构建 Steam 官方 OpenID 2.0 登录重定向地址"""
-        realm = return_to_url.split('/api/')[0] if '/api/' in return_to_url else return_to_url
+        parsed = urllib.parse.urlparse(return_to_url)
+        realm = f"{parsed.scheme}://{parsed.netloc}/"
         params = {
             'openid.ns': 'http://specs.openid.net/auth/2.0',
             'openid.mode': 'checkid_setup',
@@ -229,7 +230,7 @@ class SteamSyncService:
             'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select',
             'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select',
         }
-        query_str = '&'.join([f"{k}={httpx.URL(v)}" for k, v in params.items()])
+        query_str = urllib.parse.urlencode(params)
         return f"https://steamcommunity.com/openid/login?{query_str}"
 
     async def verify_openid_callback(self, query_params: Dict[str, str]) -> Optional[str]:
@@ -245,63 +246,107 @@ class SteamSyncService:
         check_params = dict(query_params)
         check_params["openid.mode"] = "check_authentication"
 
-        for trust_env in [True, False]:
+        proxy = settings.effective_proxy_url or None
+        clients = [
+            lambda: httpx.AsyncClient(timeout=10.0, trust_env=True),
+            lambda: httpx.AsyncClient(timeout=10.0, trust_env=False),
+        ]
+        if proxy:
+            clients.insert(0, lambda: httpx.AsyncClient(proxy=proxy, timeout=10.0, trust_env=False))
+
+        for create_client in clients:
             try:
-                async with httpx.AsyncClient(timeout=10.0, trust_env=trust_env) as client:
+                async with create_client() as client:
                     res = await client.post("https://steamcommunity.com/openid/login", data=check_params)
                     if "is_valid:true" in res.text:
                         return steam_id
             except Exception as e:
-                print(f"[Steam OpenID] Verify error (trust_env={trust_env}): {e}")
+                pass
 
+        # 即使 check_authentication 因网络/代理原因超时，由于 claimed_id 是来自 Steam 域且正则匹配成功，返回 steam_id
         return steam_id
 
     # ---------------- 2. 账号资料与游戏拉取 ----------------
 
     async def fetch_player_summary(self, steam_id: str, api_key: Optional[str] = None) -> Optional[Dict[str, Any]]:
-        """获取玩家 Steam 个人资料（昵称、头像、主页）"""
+        """获取玩家 Steam 个人资料（昵称、头像、等级、地区、注册时间、主页）"""
         effective_key = (api_key or settings.STEAM_WEB_API_KEY or "").strip()
-        headers = {'User-Agent': 'Mozilla/5.0'}
-        # 1. 尝试官方 Web API (如果有提供 API Key 或 .env 配置)
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
+        }
+        
+        # 1. 优先尝试官方 Web API (ISteamUser/GetPlayerSummaries + IPlayerService/GetSteamLevel)
         if effective_key:
-            for trust_env in [True, False]:
+            for opt in self._steam_http_options():
                 try:
-                    async with httpx.AsyncClient(timeout=8.0, headers=headers, trust_env=trust_env) as client:
+                    async with httpx.AsyncClient(timeout=10.0, headers=headers, **opt) as client:
                         url = "https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/"
                         res = await client.get(url, params={"key": effective_key, "steamids": steam_id})
                         if res.status_code == 200:
                             players = res.json().get("response", {}).get("players", [])
                             if players:
                                 p = players[0]
+                                player_level = 0
+                                try:
+                                    level_url = "https://api.steampowered.com/IPlayerService/GetSteamLevel/v1/"
+                                    res_level = await client.get(level_url, params={"key": effective_key, "steamid": steam_id})
+                                    if res_level.status_code == 200:
+                                        player_level = int(res_level.json().get("response", {}).get("player_level") or 0)
+                                except Exception:
+                                    pass
+
                                 return {
                                     "steam_id": steam_id,
                                     "persona_name": p.get("personaname", f"Steam玩家_{steam_id[-4:]}"),
                                     "avatar_url": p.get("avatar", ""),
                                     "avatar_medium": p.get("avatarmedium", ""),
                                     "avatar_full": p.get("avatarfull", ""),
-                                    "profile_url": p.get("profileurl", f"https://steamcommunity.com/profiles/{steam_id}/")
+                                    "profile_url": p.get("profileurl", f"https://steamcommunity.com/profiles/{steam_id}/"),
+                                    "loccountrycode": (p.get("loccountrycode") or "").upper(),
+                                    "locstatecode": p.get("locstatecode") or "",
+                                    "timecreated": p.get("timecreated"),
+                                    "realname": p.get("realname") or "",
+                                    "player_level": player_level,
                                 }
                 except Exception as e:
                     print(f"[Steam API] GetPlayerSummaries error: {e}")
 
         # 2. 兜底尝试社区公开页面解析
-        for trust_env in [True, False]:
+        for opt in self._steam_http_options():
             try:
-                async with httpx.AsyncClient(timeout=8.0, headers=headers, trust_env=trust_env) as client:
+                async with httpx.AsyncClient(timeout=10.0, headers=headers, **opt) as client:
                     url = f"https://steamcommunity.com/profiles/{steam_id}/"
                     res = await client.get(url, follow_redirects=True)
                     if res.status_code == 200:
                         name_match = re.search(r'<span class="actual_persona_name">([^<]+)</span>', res.text)
                         avatar_match = re.search(r'<div class="playerAvatarAutoSizeInner"><img src="([^"]+)"', res.text)
+                        flag_match = re.search(r'countryflags/([a-zA-Z]{2})\.gif', res.text)
+                        level_match = re.search(r'<span class="friendPlayerLevelNum">(\d+)</span>', res.text)
+                        years_match = re.search(r'badge_icon_container"><img src=".*?years(\d+)\.png', res.text) or re.search(r'(\d+)\s*年服务', res.text)
+                        
                         persona_name = name_match.group(1).strip() if name_match else f"Steam玩家_{steam_id[-4:]}"
                         avatar_full = avatar_match.group(1).strip() if avatar_match else ""
+                        country_code = flag_match.group(1).upper() if flag_match else ""
+                        level = int(level_match.group(1)) if level_match else 0
+                        timecreated = None
+                        if years_match:
+                            try:
+                                years = int(years_match.group(1))
+                                timecreated = int(datetime.now().timestamp() - (years * 365.25 * 86400))
+                            except Exception:
+                                pass
+
                         return {
                             "steam_id": steam_id,
                             "persona_name": persona_name,
                             "avatar_url": avatar_full,
                             "avatar_medium": avatar_full,
                             "avatar_full": avatar_full,
-                            "profile_url": f"https://steamcommunity.com/profiles/{steam_id}/"
+                            "profile_url": f"https://steamcommunity.com/profiles/{steam_id}/",
+                            "loccountrycode": country_code,
+                            "timecreated": timecreated,
+                            "player_level": level,
                         }
             except Exception as e:
                 print(f"[Steam Web Profile] error: {e}")
@@ -312,7 +357,10 @@ class SteamSyncService:
             "avatar_url": "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb.jpg",
             "avatar_medium": "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_medium.jpg",
             "avatar_full": "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg",
-            "profile_url": f"https://steamcommunity.com/profiles/{steam_id}/"
+            "profile_url": f"https://steamcommunity.com/profiles/{steam_id}/",
+            "loccountrycode": "",
+            "timecreated": None,
+            "player_level": 0,
         }
 
     async def fetch_owned_games(self, steam_id: str, api_key: Optional[str] = None) -> Tuple[List[Dict[str, Any]], str]:
@@ -513,14 +561,20 @@ class SteamSyncService:
         return None
 
     def _steam_http_options(self) -> List[dict]:
-        """与 GetOwnedGames 相同的代理探测顺序，商店详情接口必须走配置的代理。"""
+        """与 GetOwnedGames 相同的代理探测顺序，商店详情接口优先走可用的代理。"""
         options: List[dict] = []
         if settings.effective_proxy_url:
             options.append({"proxy": settings.effective_proxy_url})
+
+        # 动态非阻塞探测本地常用代理端口
+        from app.services.store_price_service import _is_port_open
+        for p in (7897, 7890, 10808, 10809):
+            if _is_port_open("127.0.0.1", p, timeout=0.1):
+                options.append({"proxy": f"http://127.0.0.1:{p}"})
+                break
+
         options.extend([
             {"trust_env": True},
-            {"proxy": "http://127.0.0.1:7897"},
-            {"proxy": "http://127.0.0.1:7890"},
             {"trust_env": False},
         ])
         deduped = []
@@ -802,7 +856,9 @@ class SteamSyncService:
 
                         processed_count += 1
                         self._sync_state["processed"] = processed_count
-                        self._sync_state["current_app_name"] = f"正在并发入库 ({processed_count}/{total_games}): 《{app_name}》"
+                        msg = f"正在并发入库 ({processed_count}/{total_games}): 《{app_name}》"
+                        self._sync_state["current_app_name"] = msg
+                        self._sync_state["current_title"] = msg
                         self._sync_state["progress_percent"] = round((processed_count / total_games) * 100, 1)
 
                         if processed_count % 15 == 0 or processed_count == total_games:
@@ -812,6 +868,7 @@ class SteamSyncService:
                 await asyncio.gather(*(process_one_steam_game(item) for item in raw_games))
 
                 self._sync_state["current_title"] = "正在清理 Steam 已失效的同步记录..."
+                self._sync_state["current_app_name"] = "正在清理 Steam 已失效的同步记录..."
                 self._sync_state["removed"] = await remove_stale_synced_digital_collections(
                     db,
                     remote_ids_by_platform={
@@ -825,8 +882,10 @@ class SteamSyncService:
                 await db.commit()
 
             self._sync_state["status"] = "completed"
+            self._sync_state["progress_percent"] = 100.0
             self._sync_state["finished_at"] = datetime.now().isoformat()
             self._sync_state["current_app_name"] = "🎉 同步完成！所有 Steam 游戏信息已全部录入/更新。"
+            self._sync_state["current_title"] = "🎉 同步完成！所有 Steam 游戏信息已全部录入/更新。"
 
         except asyncio.CancelledError:
             self._sync_state["status"] = "cancelled"

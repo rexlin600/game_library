@@ -388,3 +388,13 @@ async def delete_collection(
             game.is_deleted = 1
     await db.commit()
     return {"message": "Collection item deleted"}
+
+
+@router.post("/calibrate-prices", summary="全库缺失与0元参考价格自动校准与对账")
+async def calibrate_game_prices(
+    limit: Optional[int] = Query(None, description="最大校准数量限制"),
+    db: AsyncSession = Depends(get_db)
+):
+    from app.services.price_calibration_service import price_calibration_service
+    return await price_calibration_service.calibrate_zero_prices(db, limit=limit)
+

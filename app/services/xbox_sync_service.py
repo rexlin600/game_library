@@ -29,6 +29,8 @@ class XboxSyncService:
     def __init__(self):
         self._sync_task: Optional[asyncio.Task] = None
         self._cached_profile: Optional[dict] = None
+        self._active_api_key: Optional[str] = None
+        self._disconnected: bool = False
         self._last_attempt_time: float = 0.0
         self._sync_state = {
             "status": "idle",
@@ -46,12 +48,32 @@ class XboxSyncService:
         }
         self._load_session_from_disk()
 
+    def set_active_session(self, api_key: str, profile: Optional[dict] = None):
+        self._active_api_key = (api_key or "").strip()
+        self._disconnected = False
+        if profile:
+            self._cached_profile = profile
+            self._save_session_to_disk()
+
+    def disconnect(self):
+        self._active_api_key = None
+        self._cached_profile = None
+        self._disconnected = True
+        self._last_attempt_time = 0.0
+        try:
+            if self._session_file.exists():
+                self._session_file.unlink(missing_ok=True)
+        except Exception:
+            pass
+
     @property
     def _session_file(self):
         from pathlib import Path
         return Path(settings.STORAGE_DIR) / "xbox_session.json"
 
     def _load_session_from_disk(self):
+        if self._disconnected:
+            return
         try:
             if self._session_file.exists():
                 with open(self._session_file, "r", encoding="utf-8") as f:
@@ -60,6 +82,8 @@ class XboxSyncService:
             pass
 
     def _save_session_to_disk(self):
+        if self._disconnected or not self._cached_profile:
+            return
         try:
             self._session_file.parent.mkdir(parents=True, exist_ok=True)
             with open(self._session_file, "w", encoding="utf-8") as f:
@@ -73,7 +97,9 @@ class XboxSyncService:
     async def get_or_fetch_profile_and_count(self, api_key: Optional[str] = None) -> Tuple[Optional[dict], int]:
         """获取 Xbox 玩家档案及游戏库真实数字版游戏总数"""
         import time
-        target_key = (api_key or settings.XBOX_API_KEY or "").strip()
+        if self._disconnected:
+            return None, 0
+        target_key = (api_key or self._active_api_key or settings.XBOX_API_KEY or "").strip()
         if not target_key:
             return None, 0
 

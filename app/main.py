@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +17,20 @@ async def lifespan(app: FastAPI):
     # 启动时自动初始化 SQLite 数据库
     await init_db()
     print("🚀 [Game Library NAS] 数据库初始化就绪")
+
+    async def _auto_calibrate_prices_bg():
+        await asyncio.sleep(2.0)
+        try:
+            from app.core.database import AsyncSessionLocal
+            from app.services.price_calibration_service import price_calibration_service
+            async with AsyncSessionLocal() as db:
+                res = await price_calibration_service.calibrate_zero_prices(db)
+                if res.get("updated", 0) > 0:
+                    print(f"💰 [Game Library NAS] 自动校准全库价格完成: {res.get('message')}")
+        except Exception as e:
+            print(f"⚠️ [Game Library NAS] 自动校准价格后台任务异常: {e}")
+
+    asyncio.create_task(_auto_calibrate_prices_bg())
     yield
     print("🛑 [Game Library NAS] 服务已停止")
 

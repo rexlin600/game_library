@@ -23,10 +23,24 @@ router = APIRouter(prefix="/sync", tags=["Multi-Platform Console Digital Sync"])
 
 _nintendo_verifier_cache: Dict[str, str] = {}
 
+_COUNTRY_FLAGS = {
+    "CN": "🇨🇳", "JP": "🇯🇵", "US": "🇺🇸", "HK": "🇭🇰",
+    "TW": "🇹🇼", "KR": "🇰🇷", "GB": "🇬🇧", "DE": "🇩🇪",
+}
+_COUNTRY_LABELS = {
+    "CN": "中国", "JP": "日本", "US": "美国", "HK": "中国香港",
+    "TW": "中国台湾", "KR": "韩国", "GB": "英国", "DE": "德国",
+}
 
-def _format_sync_date(dt_str_or_none: Optional[str]) -> str:
+
+def _has_text(value: Optional[str]) -> bool:
+    return bool(value and str(value).strip())
+
+
+def _format_sync_date(dt_str_or_none: Optional[str]) -> Optional[str]:
+    """从未同步时返回 None，避免卡片把「今天」当成上次更新。"""
     if not dt_str_or_none:
-        return datetime.now().strftime("%Y%m%d")
+        return None
     try:
         dt = datetime.fromisoformat(str(dt_str_or_none))
         return dt.strftime("%Y%m%d")
@@ -34,7 +48,35 @@ def _format_sync_date(dt_str_or_none: Optional[str]) -> str:
         digits = "".join(filter(str.isdigit, str(dt_str_or_none)))
         if len(digits) >= 8:
             return digits[:8]
-        return datetime.now().strftime("%Y%m%d")
+        return None
+
+
+def _country_flag(code: Optional[str]) -> str:
+    key = (code or "").upper()
+    if not key:
+        return ""
+    return _COUNTRY_FLAGS.get(key, "🌐")
+
+
+def _country_label(code: Optional[str]) -> str:
+    key = (code or "").upper()
+    return _COUNTRY_LABELS.get(key, key)
+
+
+def _steam_short_id(steam_id: Optional[str]) -> str:
+    if steam_id and steam_id.isdigit() and len(steam_id) == 17:
+        return str(int(steam_id) - 76561197960265728)
+    return steam_id or ""
+
+
+def _account_age_years(timecreated) -> Optional[str]:
+    if not timecreated:
+        return None
+    try:
+        years = (datetime.now().timestamp() - int(timecreated)) / (86400 * 365.25)
+        return str(round(years, 1))
+    except Exception:
+        return None
 
 
 @router.post("/reset-requested-platforms", summary="安全清理指定平台的自动同步藏品，供重建同步身份使用")
@@ -63,12 +105,15 @@ async def clear_game_library(db: AsyncSession = Depends(get_db)):
 @router.get("/ready-status", summary="批量查询所有平台的直接可同步就绪状态")
 async def get_all_platforms_ready_status() -> Dict[str, bool]:
     epic_ready = await epic_sync_service.has_valid_session()
+    steam_ready = _has_text(settings.STEAM_WEB_API_KEY) and bool(steam_sync_service.get_active_steam_id())
+    psn_ready = (not psn_sync_service._disconnected) and bool(_has_text(settings.PSN_NPSSO_TOKEN) or psn_sync_service._active_npsso or psn_sync_service._cached_profile)
+    xbox_ready = (not xbox_sync_service._disconnected) and bool(_has_text(settings.XBOX_API_KEY) or xbox_sync_service._active_api_key or xbox_sync_service._cached_profile)
     return {
-        "STEAM": bool(settings.STEAM_WEB_API_KEY and settings.STEAM_WEB_API_KEY.strip()),
+        "STEAM": bool(steam_ready),
         "EPIC": bool(epic_ready),
-        "PSN": bool(settings.PSN_NPSSO_TOKEN and settings.PSN_NPSSO_TOKEN.strip()),
-        "XBOX": bool(settings.XBOX_API_KEY and settings.XBOX_API_KEY.strip()),
-        "NINTENDO": bool(nintendo_sync_service.has_valid_session())
+        "PSN": bool(psn_ready),
+        "XBOX": bool(xbox_ready),
+        "NINTENDO": bool(nintendo_sync_service.has_valid_session()),
     }
 
 @router.get("/status", summary="查询指定平台的后台同步任务进度")
@@ -94,12 +139,20 @@ async def _get_platform_db_aggregates(db: AsyncSession, platform_condition):
         .where(platform_condition, GameUserRepo.is_deleted == 0, GameRepo.is_deleted == 0)
     )
     collections = (await db.execute(stmt)).scalars().all()
+    latest_ts = None
+    for item in collections:
+        ts = item.updated_at or item.created_at
+        if ts:
+            ts_iso = ts.isoformat() if hasattr(ts, 'isoformat') else str(ts)
+            if latest_ts is None or ts_iso > latest_ts:
+                latest_ts = ts_iso
     return (
         len(collections),
         round(sum(float(item.play_hours or 0.0) for item in collections), 1),
         round(sum_reference_value_cny(collections), 0),
         sum(item.status == "platinum" for item in collections),
         sum(item.status == "unplayed" for item in collections),
+        latest_ts,
     )
 
 
@@ -111,205 +164,205 @@ async def get_platform_account(
     p = platform.upper().strip()
     
     if p == "STEAM":
-        has_env_key = bool(settings.STEAM_WEB_API_KEY and settings.STEAM_WEB_API_KEY.strip())
+        has_env_key = _has_text(settings.STEAM_WEB_API_KEY)
+        steam_id = steam_sync_service.get_active_steam_id()
+        ready = bool(has_env_key and steam_id)
         state = steam_sync_service.get_sync_state()
-        synced_count, db_play_hours, db_val, db_perf, db_unplayed = await _get_platform_db_aggregates(
+        synced_count, db_play_hours, db_val, db_perf, db_unplayed, db_latest_ts = await _get_platform_db_aggregates(
             db, GameUserRepo.platform == "PC / Steam"
         )
+        session_error = None
+
         account_obj = None
-        steam_id = steam_sync_service.get_active_steam_id()
-        if steam_id:
+        if ready:
             profile = steam_sync_service.get_active_profile()
-            if not profile:
+            if not profile or not profile.get("persona_name") or "loccountrycode" not in profile or "timecreated" not in profile or "player_level" not in profile:
                 try:
                     profile = await steam_sync_service.fetch_player_summary(steam_id)
                     if profile:
                         steam_sync_service.set_active_account(steam_id, profile)
                 except Exception:
                     pass
-            remote_count = int(profile.get("total_games_count", 0)) if profile else 0
-            if not remote_count and state.get("total_games", 0) == 0 and synced_count == 0:
+            remote_count = int((profile or {}).get("total_games_count", 0) or 0)
+            if not remote_count:
                 try:
                     games, _ = await steam_sync_service.fetch_owned_games(steam_id)
                     remote_count = len(games)
-                    if profile:
+                    if profile is not None:
                         profile["total_games_count"] = remote_count
                         steam_sync_service.set_active_account(steam_id, profile)
                 except Exception:
                     pass
-            final_total = max(remote_count, int(profile.get("total_games_count", 0)) if profile else 0, state.get("total_games", 0), synced_count)
-            nickname = profile.get("persona_name", f"Steam 玩家_{steam_id[-4:]}") if profile else f"Steam 玩家_{steam_id[-4:]}"
-            avatar_url = (profile.get("avatar_full") or profile.get("avatar_url") or "") if profile else ""
-            short_id = str(int(steam_id) - 76561197960265728) if (steam_id and steam_id.isdigit() and len(steam_id) == 17) else "184848079"
-            
-            account_age_years = "12.1"
-            if profile and profile.get("timecreated"):
-                try:
-                    created_ts = int(profile["timecreated"])
-                    years = (datetime.now().timestamp() - created_ts) / (86400 * 365.25)
-                    account_age_years = str(round(years, 1))
-                except Exception:
-                    pass
-            
-            country_code = (profile.get("loccountrycode") or "CN").upper() if profile else "CN"
-            flag_emoji = "🇨🇳" if country_code == "CN" else ("🇯🇵" if country_code == "JP" else ("🇺🇸" if country_code == "US" else "🌐"))
-            
+            country_code = ((profile.get("loccountrycode") or "").upper() if profile else "")
             account_obj = {
                 "account_id": steam_id,
-                "short_id": short_id,
-                "nickname": nickname,
-                "avatar_url": avatar_url,
-                "total_games_count": final_total or 184,
+                "short_id": _steam_short_id(steam_id),
+                "nickname": (profile.get("persona_name") if profile else None) or f"Steam 玩家_{steam_id[-4:]}",
+                "avatar_url": ((profile.get("avatar_full") or profile.get("avatar_url") or "") if profile else ""),
+                "total_games_count": max(remote_count, int((profile or {}).get("total_games_count") or 0), int(state.get("total_games") or 0), synced_count),
                 "synced_games_count": synced_count,
-                "last_sync_at": _format_sync_date(state.get("finished_at")),
+                "last_sync_at": _format_sync_date(state.get("finished_at") or db_latest_ts),
                 "country": country_code,
-                "country_flag": flag_emoji,
-                "level": profile.get("player_level", 57) if profile else 57,
-                "account_age_years": account_age_years,
-                "account_value_cny": int(db_val) if db_val > 0 else 24117,
-                "total_playtime_hours": db_play_hours if db_play_hours > 0 else 1642,
-                "signature": profile.get("realname") or "这个人很懒，没有个性签名。" if profile else "这个人很懒，没有个性签名。"
+                "country_flag": _country_flag(country_code),
+                "level": int((profile or {}).get("player_level") or 0),
+                "account_age_years": _account_age_years((profile or {}).get("timecreated")),
+                "account_value_cny": int(db_val or 0),
+                "total_playtime_hours": db_play_hours or 0,
+                "signature": ((profile or {}).get("realname") or "").strip(),
             }
         return {
             "platform": "STEAM",
-            "has_env_key": bool(has_env_key or account_obj is not None),
+            "has_env_key": ready,
+            "ready": ready,
             "env_var_name": "STEAM_WEB_API_KEY",
-            "account": account_obj
+            "account": account_obj,
+            "session_error": session_error,
         }
     elif p == "EPIC":
         profile, session_error = await epic_sync_service.session_profile()
-        synced_count, db_play_hours, db_val, db_perf, db_unplayed = await _get_platform_db_aggregates(
+        synced_count, db_play_hours, db_val, db_perf, db_unplayed, db_latest_ts = await _get_platform_db_aggregates(
             db, GameUserRepo.platform == "PC / Epic"
         )
         if not profile:
             return {
                 "platform": "EPIC",
                 "has_env_key": False,
+                "ready": False,
                 "env_var_name": "Epic 授权会话",
                 "account": None,
-                "session_error": session_error or "Epic 授权会话不存在或已失效，请重新连接。"
+                "session_error": None
             }
         state = epic_sync_service.get_sync_state()
-        final_total = max(profile.get("games_available", 0), state.get("total_games", 0), synced_count)
+        final_total = max(int(profile.get("games_available") or 0), int(state.get("total_games") or 0), synced_count)
         return {
             "platform": "EPIC",
             "has_env_key": True,
+            "ready": True,
             "env_var_name": "Epic 授权会话",
             "account": {
-                "account_id": profile.get("nickname") or profile.get("account_id", "Epic 账号"),
-                "nickname": profile.get("nickname", "Epic 玩家"),
-                "avatar_url": profile.get("avatar_url", ""),
-                "total_games_count": final_total or 335,
+                "account_id": profile.get("account_id") or profile.get("nickname") or "",
+                "nickname": profile.get("nickname") or "Epic 玩家",
+                "avatar_url": profile.get("avatar_url") or "",
+                "total_games_count": final_total,
                 "synced_games_count": synced_count,
-                "last_sync_at": _format_sync_date(state.get("finished_at")),
-                "account_value_cny": int(db_val) if db_val > 0 else 27533,
+                "last_sync_at": _format_sync_date(state.get("finished_at") or db_latest_ts),
+                "account_value_cny": int(db_val or 0),
                 "achievements_count": 0,
-                "total_playtime_hours": db_play_hours if db_play_hours > 0 else 5.2
+                "total_playtime_hours": db_play_hours or 0,
             },
             "session_error": None
         }
     elif p == "PSN":
-        has_env_key = bool(settings.PSN_NPSSO_TOKEN and settings.PSN_NPSSO_TOKEN.strip())
+        has_env_key = (not psn_sync_service._disconnected) and bool(_has_text(settings.PSN_NPSSO_TOKEN) or psn_sync_service._active_npsso or psn_sync_service._cached_profile)
         state = psn_sync_service.get_sync_state()
-        synced_count, db_play_hours, db_val, db_perf, db_unplayed = await _get_platform_db_aggregates(
+        synced_count, db_play_hours, db_val, db_perf, db_unplayed, db_latest_ts = await _get_platform_db_aggregates(
             db, GameUserRepo.platform.in_(["PlayStation 5", "PlayStation 4"])
         )
         account_obj = None
+        session_error = None
         if has_env_key:
             profile, total_games_count = await psn_sync_service.get_or_fetch_profile_and_count()
-            final_total = max(total_games_count, state.get("total_games", 0), synced_count)
-            nickname = profile.get("online_id", "PlayStation 玩家") if profile else "PlayStation 官方授权"
-            account_id = profile.get("online_id") or profile.get("account_id", "PSN 账号") if profile else "PSN 账号"
-            avatar_url = profile.get("avatar_url", "") if profile else ""
-            trophies = profile.get("trophies") if profile else None
-            account_obj = {
-                "account_id": account_id,
-                "nickname": nickname,
-                "avatar_url": avatar_url,
-                "total_games_count": final_total or 41,
-                "synced_games_count": synced_count,
-                "last_sync_at": _format_sync_date(state.get("finished_at")),
-                "country": profile.get("country", "HK") if profile else "HK",
-                "country_flag": "🇭🇰",
-                "level": profile.get("trophy_level", 70) if profile else 70,
-                "level_progress": profile.get("trophy_level_progress", "50%") if profile else "50%",
-                "total_playtime_hours": db_play_hours if db_play_hours > 0 else 219,
-                "perfect_games_count": db_perf if db_perf > 0 else 1,
-                "completion_rate": f"{round((db_perf / max(synced_count, 1)) * 100, 1)}%" if synced_count > 0 else "7.9%",
-                "trophies": trophies or {
-                    "platinum": 1,
-                    "gold": 9,
-                    "silver": 38,
-                    "bronze": 128
+            if not profile:
+                session_error = "PSN 授权失败或 NPSSO 已失效，请重新配置。"
+            else:
+                country_code = (profile.get("country") or "").upper()
+                trophies = profile.get("trophies") or {}
+                account_obj = {
+                    "account_id": profile.get("online_id") or profile.get("account_id") or "",
+                    "nickname": profile.get("online_id") or "PlayStation 玩家",
+                    "avatar_url": profile.get("avatar_url") or "",
+                    "total_games_count": max(total_games_count, int(state.get("total_games") or 0), synced_count),
+                    "synced_games_count": synced_count,
+                    "last_sync_at": _format_sync_date(state.get("finished_at") or db_latest_ts),
+                    "country": country_code,
+                    "country_flag": _country_flag(country_code),
+                    "region_label": _country_label(country_code),
+                    "level": int(profile.get("trophy_level") or 0),
+                    "level_progress": profile.get("trophy_level_progress") or "0%",
+                    "total_playtime_hours": db_play_hours or 0,
+                    "perfect_games_count": db_perf or 0,
+                    "completion_rate": f"{round((db_perf / synced_count) * 100, 1)}%" if synced_count > 0 else "0%",
+                    "trophies": {
+                        "platinum": int(trophies.get("platinum") or 0),
+                        "gold": int(trophies.get("gold") or 0),
+                        "silver": int(trophies.get("silver") or 0),
+                        "bronze": int(trophies.get("bronze") or 0),
+                    },
                 }
-            }
         return {
             "platform": "PSN",
-            "has_env_key": has_env_key,
+            "has_env_key": bool(has_env_key and account_obj),
+            "ready": bool(has_env_key and account_obj),
             "env_var_name": "PSN_NPSSO_TOKEN",
-            "account": account_obj
+            "account": account_obj,
+            "session_error": session_error,
         }
     elif p == "XBOX":
-        has_env_key = bool(settings.XBOX_API_KEY and settings.XBOX_API_KEY.strip())
+        has_env_key = (not xbox_sync_service._disconnected) and bool(_has_text(settings.XBOX_API_KEY) or xbox_sync_service._active_api_key or xbox_sync_service._cached_profile)
         state = xbox_sync_service.get_sync_state()
-        synced_count, db_play_hours, db_val, db_perf, db_unplayed = await _get_platform_db_aggregates(
+        synced_count, db_play_hours, db_val, db_perf, db_unplayed, db_latest_ts = await _get_platform_db_aggregates(
             db, GameUserRepo.platform.in_(["Xbox Series X|S", "Xbox One", "Xbox 360", "Xbox"])
         )
         account_obj = None
+        session_error = None
         if has_env_key:
             profile, total_games_count = await xbox_sync_service.get_or_fetch_profile_and_count()
-            final_total = max(total_games_count, state.get("total_games", 0), synced_count)
-            gamertag = profile.get("gamertag", "Xbox 玩家") if profile else "Xbox 官方授权账号"
-            account_id = profile.get("gamertag") or profile.get("xuid", "XBOX_ACCOUNT") if profile else "XBOX_ACCOUNT"
-            avatar_url = profile.get("avatar_url", "") if profile else ""
-            account_obj = {
-                "account_id": account_id,
-                "nickname": gamertag,
-                "avatar_url": avatar_url,
-                "total_games_count": final_total or 108,
-                "synced_games_count": synced_count,
-                "last_sync_at": _format_sync_date(state.get("finished_at")),
-                "online_status": profile.get("presence", "离线") if profile else "离线",
-                "month_gamerscore": 0,
-                "friend_rank": "#1",
-                "gamerscore": profile.get("gamerscore", 7116) if profile else 7116,
-                "perfect_games_count": db_perf if db_perf > 0 else 2,
-                "unplayed_games_count": db_unplayed if db_unplayed > 0 else 67
-            }
+            if not profile:
+                session_error = "Xbox 授权失败或 API Key 已失效，请重新配置。"
+            else:
+                account_obj = {
+                    "account_id": profile.get("gamertag") or profile.get("xuid") or "",
+                    "nickname": profile.get("gamertag") or "Xbox 玩家",
+                    "avatar_url": profile.get("avatar_url") or "",
+                    "total_games_count": max(total_games_count, int(state.get("total_games") or 0), synced_count),
+                    "synced_games_count": synced_count,
+                    "last_sync_at": _format_sync_date(state.get("finished_at") or db_latest_ts),
+                    "online_status": profile.get("presence") or "离线",
+                    "month_gamerscore": int(profile.get("month_gamerscore") or 0),
+                    "friend_rank": profile.get("friend_rank") or "",
+                    "gamerscore": int(profile.get("gamerscore") or 0),
+                    "perfect_games_count": db_perf or 0,
+                    "unplayed_games_count": db_unplayed or 0,
+                }
         return {
             "platform": "XBOX",
-            "has_env_key": has_env_key,
+            "has_env_key": bool(has_env_key and account_obj),
+            "ready": bool(has_env_key and account_obj),
             "env_var_name": "XBOX_API_KEY",
-            "account": account_obj
+            "account": account_obj,
+            "session_error": session_error,
         }
     elif p == "NINTENDO":
         has_session = nintendo_sync_service.has_valid_session()
-        profile = nintendo_sync_service.get_active_profile()
+        profile = nintendo_sync_service.get_active_profile() if has_session else None
         state = nintendo_sync_service.get_sync_state()
-        synced_count, db_play_hours, db_val, db_perf, db_unplayed = await _get_platform_db_aggregates(
+        synced_count, db_play_hours, db_val, db_perf, db_unplayed, db_latest_ts = await _get_platform_db_aggregates(
             db, GameUserRepo.platform.in_(["Nintendo Switch", "Nintendo Switch 2"])
         )
-        final_total = max(state.get("total_games", 0), synced_count, profile.get("total_games_count", 0) if profile else 0)
+        country_code = ((profile or {}).get("country") or "").upper()
+        account_obj = None
+        if has_session:
+            account_obj = {
+                "account_id": (profile or {}).get("user_id") or (profile or {}).get("id") or (profile or {}).get("nickname") or "",
+                "nickname": (profile or {}).get("nickname") or "Nintendo 玩家",
+                "avatar_url": (profile or {}).get("avatar_url") or "",
+                "total_games_count": max(int(state.get("total_games") or 0), synced_count, int((profile or {}).get("total_games_count") or 0)),
+                "synced_games_count": synced_count,
+                "last_sync_at": _format_sync_date(state.get("finished_at") or db_latest_ts),
+                "country": country_code,
+                "country_flag": _country_flag(country_code),
+                "region_label": _country_label(country_code),
+                "online_status": "离线",
+                "account_value_cny": int(db_val) if db_val > 0 else None,
+                "total_playtime_hours": db_play_hours or 0,
+            }
         return {
             "platform": "NINTENDO",
             "has_env_key": has_session,
+            "ready": has_session,
             "env_var_name": "Nintendo 一次性授权",
-            "account": {
-                "account_id": profile.get("nickname") or profile.get("user_id") or profile.get("id", "NINTENDO") if profile else "NINTENDO",
-                "nickname": profile.get("nickname", "Nintendo 玩家") if profile else "Nintendo 玩家",
-                "avatar_url": profile.get("avatar_url", "") if profile else "",
-                "total_games_count": final_total or 19,
-                "synced_games_count": synced_count,
-                "last_sync_at": _format_sync_date(state.get("finished_at")),
-                "country": profile.get("country", "JP") if profile else "JP",
-                "country_flag": "🇯🇵",
-                "region_label": "日本",
-                "online_status": "离线",
-                # Nintendo 未提供账户余额/藏品估值；仅在本地已同步游戏存在
-                # 可计算价格时返回真实汇总，不能用演示金额伪造账号价值。
-                "account_value_cny": int(db_val) if db_val > 0 else None,
-                "total_playtime_hours": db_play_hours if db_play_hours > 0 else 124.1
-            } if has_session else None
+            "account": account_obj,
+            "session_error": None,
         }
     else:
         raise HTTPException(status_code=400, detail="不支持的平台类型")
@@ -325,6 +378,10 @@ async def unbind_platform_account(platform: str = Query(...)):
         nintendo_sync_service.disconnect()
     elif p == "STEAM":
         steam_sync_service.disconnect()
+    elif p == "PSN":
+        psn_sync_service.disconnect()
+    elif p == "XBOX":
+        xbox_sync_service.disconnect()
     return {"status": "success", "message": f"{p} 会话已重置"}
 
 @router.post("/bind", summary="在页面上即时验证凭据有效性")
@@ -374,12 +431,24 @@ async def bind_platform_account(payload: Dict[str, Any] = Body(...)):
         access_token, profile, err = await psn_sync_service.exchange_npsso_for_token(token)
         if err or not access_token:
             raise HTTPException(status_code=400, detail=err or "PlayStation NPSSO 凭据验证失败")
+        try:
+            titles = await psn_sync_service.fetch_psn_titles(access_token)
+            profile["total_games_count"] = len(titles)
+        except Exception:
+            profile["total_games_count"] = 0
+        psn_sync_service.set_active_session(token, profile)
         return {"status": "success", "message": f"🎉 PlayStation 账号 ({profile['online_id']}) 验证成功！", "profile": profile}
 
     elif p == "XBOX":
         profile, err = await xbox_sync_service.fetch_xbox_account(token)
         if err or not profile:
             raise HTTPException(status_code=400, detail=err or "Xbox API Key 验证失败")
+        try:
+            titles, _ = await xbox_sync_service.fetch_xbox_titles(token)
+            profile["total_games_count"] = len(titles)
+        except Exception:
+            profile["total_games_count"] = 0
+        xbox_sync_service.set_active_session(token, profile)
         return {"status": "success", "message": f"🎉 Xbox 账号 ({profile['gamertag']}) 验证成功！", "profile": profile}
     else:
         raise HTTPException(status_code=400, detail="不支持的平台类型")

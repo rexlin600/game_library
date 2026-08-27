@@ -149,3 +149,13 @@ class StorePriceParseTests(unittest.TestCase):
             nintendo_english_aliases("路易吉洋馆３")[0],
             "Luigi's Mansion 3",
         )
+
+    def test_known_free_games_detection(self):
+        from app.services.store_price_service import is_known_free_game
+        self.assertTrue(is_known_free_game("Counter-Strike 2"))
+        self.assertTrue(is_known_free_game("PUBG: BATTLEGROUNDS"))
+        self.assertTrue(is_known_free_game("Apex Legends"))
+        self.assertTrue(is_known_free_game("Genshin Impact"))
+        self.assertFalse(is_known_free_game("Cyberpunk 2077"))
+        self.assertFalse(is_known_free_game("Elden Ring"))
+

@@ -92,10 +92,38 @@ class NintendoSyncService:
         except Exception:
             pass
 
+    @staticmethod
+    def _session_token_is_expired(token: Optional[str]) -> bool:
+        """本地检查 Nintendo session_token JWT 是否过期；无法解析视为无效。"""
+        raw = (token or "").strip()
+        if not raw:
+            return True
+        try:
+            import base64
+            import time
+
+            parts = raw.split(".")
+            if len(parts) < 2:
+                return True
+            payload = parts[1] + "=" * (-len(parts[1]) % 4)
+            data = json.loads(base64.urlsafe_b64decode(payload))
+            exp = data.get("exp")
+            if exp is None:
+                return True
+            return int(exp) <= int(time.time())
+        except Exception:
+            return True
+
     def has_valid_session(self) -> bool:
         if not self._active_session_token:
             self._load_session_from_disk()
-        return bool(self._active_session_token and self._active_session_token.strip())
+        token = (self._active_session_token or "").strip()
+        if not token:
+            return False
+        if self._session_token_is_expired(token):
+            self.disconnect()
+            return False
+        return True
 
     def set_active_session(self, session_token: str, profile: Optional[dict] = None):
         self._active_session_token = session_token.strip() if session_token else None

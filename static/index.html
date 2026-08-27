@@ -837,10 +837,6 @@
           <span class="text-base font-black text-slate-900">资产看板</span>
         </div>
 
-        <div v-else-if="currentView === 'auth_view'" class="desktop-only items-center min-w-0">
-          <span class="text-base font-black text-slate-900">授权信息</span>
-        </div>
-
         <!-- 硬件列表模式状态筛选 (桌面端下拉筛选) -->
         <div v-else-if="currentView === 'hardware_home'" class="desktop-only items-center min-w-0">
           <div class="relative shrink-0 hw-status-dropdown-container">
@@ -961,9 +957,9 @@
           <span class="desktop-only">校准信息</span>
         </button>
 
-        <!-- 多主机数字版一键同步按钮 (仅在桌面端显示，移动端统一使用底部授权信息页面) -->
-        <button v-if="currentView === 'home' || currentView === 'auth_view'" 
-                @click="requestPlatformSync(selectedPlatform)"
+        <!-- 多主机数字版一键同步：桌面端弹窗展示 -->
+        <button v-if="currentView === 'home'" 
+                @click="openCurrentPlatformSyncModal(selectedPlatform)"
                 :title="`同步 ${getPlatformDisplayLabel(selectedPlatform)} 游戏库与授权`"
                 class="desktop-only items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shadow-xs active:scale-95 shrink-0">
           <!-- 左侧状态指示圆点：绿点(可直接同步) / 黄点(未就绪/需授权) -->
@@ -983,7 +979,7 @@
         </div>
 
         <!-- 桌面端专用刷新按钮 (移动端隐藏，移动端采用下拉刷新) -->
-        <button v-if="currentView === 'home' || currentView === 'hardware_home' || currentView === 'stats_view' || currentView === 'auth_view'" 
+        <button v-if="currentView === 'home' || currentView === 'hardware_home' || currentView === 'stats_view'" 
                 @click="refreshAll" title="刷新列表" class="desktop-only p-1.5 sm:p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200/90 text-slate-600 hover:text-slate-900 transition cursor-pointer shadow-2xs shrink-0">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5 sm:w-4 sm:h-4" :class="{ 'animate-spin': loading }"></i>
         </button>
@@ -1905,8 +1901,8 @@
         <span>{{ isPullRefreshing ? '正在刷新授权状态...' : (pullDistance >= 45 ? '释放立即刷新' : '下拉刷新授权状态') }}</span>
       </div>
 
-      <!-- 当前选中平台授权详情卡片 -->
-      <div class="p-5 sm:p-6 rounded-3xl bg-white border border-slate-200/80 shadow-sm space-y-5">
+      <!-- 当前选中平台授权详情卡片：桌面与移动端共用，限制宽度避免大屏被拉扁 -->
+      <div class="p-5 sm:p-6 rounded-3xl bg-white border border-slate-200/80 shadow-sm space-y-5 max-w-lg mx-auto w-full">
         
         <!-- 头部平台标题与状态 -->
         <div class="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -1959,8 +1955,8 @@
                   <div v-else style="width: 100%; height: 100%; background-color: #1e3a5f; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.25rem; color: #ffffff;">S</div>
                 </div>
                 <div style="min-width: 0;">
-                  <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ currentPlatformAccount.nickname || 'rexlin600' }}</div>
-                  <div style="font-size: 0.75rem; color: #8c9ba8; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ currentPlatformAccount.signature || '这个人很懒，没有个性签名。' }}</div>
+                  <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ accountText(currentPlatformAccount.nickname) }}</div>
+                  <div v-if="currentPlatformAccount.signature" style="font-size: 0.75rem; color: #8c9ba8; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ currentPlatformAccount.signature }}</div>
                 </div>
               </div>
               <div style="font-size: 0.75rem; color: #6c7b88; white-space: nowrap; flex-shrink: 0;">上次更新: {{ formatSyncDate(currentPlatformAccount.last_sync_at) }}</div>
@@ -1970,25 +1966,25 @@
             <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 0.5rem; align-items: center;">
               <div style="background-color: #1a2736; border: 1px solid #233548; border-radius: 0.625rem; padding: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
                 <div style="width: 2rem; height: 2rem; border-radius: 0.375rem; background-color: #1e3c66; border: 1px solid #3064a3; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.75rem; color: #ffffff; flex-shrink: 0;">
-                  {{ currentPlatformAccount.level || 57 }}
+                  {{ accountNumber(currentPlatformAccount.level) }}
                 </div>
                 <div style="font-size: 0.75rem; line-height: 1.3; min-width: 0;">
-                  <div style="color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">地区: {{ currentPlatformAccount.country_flag || '🇨🇳' }}</div>
-                  <div style="color: #8c9ba8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">年限: {{ currentPlatformAccount.account_age_years || '12.1' }}年</div>
+                  <div style="color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">地区: {{ currentPlatformAccount.country_flag || '' }} {{ currentPlatformAccount.region_label || currentPlatformAccount.country || '—' }}</div>
+                  <div style="color: #8c9ba8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">年限: {{ currentPlatformAccount.account_age_years ? currentPlatformAccount.account_age_years + ' 年' : '—' }}</div>
                 </div>
               </div>
 
               <div style="background-color: #1a2736; border: 1px solid #233548; border-radius: 0.625rem; padding: 0.5rem; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-family: ui-monospace, SFMono-Regular, monospace;">
                 <div>
-                  <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.account_value_cny || 24117 }}<span style="font-size: 9px; color: #38bdf8; vertical-align: top; margin-left: 2px;">3%</span></div>
-                  <div style="font-size: 10px; color: #6c7b88; font-family: sans-serif;">账号参考价值 ¥</div>
+                  <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.account_value_cny) }}</div>
+                  <div style="font-size: 10px; color: #6c7b88; font-family: sans-serif;">账号价值 ¥</div>
                 </div>
                 <div>
-                  <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 1642 }}<span style="font-size: 9px; color: #38bdf8; vertical-align: top; margin-left: 2px;">49%</span></div>
+                  <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_playtime_hours) }}</div>
                   <div style="font-size: 10px; color: #6c7b88; font-family: sans-serif;">游戏时长 h</div>
                 </div>
                 <div>
-                  <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_games_count || 184 }}<span style="font-size: 9px; color: #38bdf8; vertical-align: top; margin-left: 2px;">7%</span></div>
+                  <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_games_count) }}</div>
                   <div style="font-size: 10px; color: #6c7b88; font-family: sans-serif;">游戏数量</div>
                 </div>
               </div>
@@ -1998,10 +1994,10 @@
             <div style="background-color: #1a2736; border: 1px solid #233548; border-radius: 0.625rem; padding: 0.5rem 0.75rem; display: flex; align-items: center; justify-content: space-between; font-size: 0.75rem;">
               <div style="display: flex; align-items: center; gap: 0.5rem; font-family: monospace;">
                 <span style="color: #6c7b88;">Steam ID:</span>
-                <span style="font-weight: 700; color: #ffffff; letter-spacing: 0.05em;">{{ currentPlatformAccount.short_id || '184848079' }}</span>
+                <span style="font-weight: 700; color: #ffffff; letter-spacing: 0.05em;">{{ currentPlatformAccount.short_id || currentPlatformAccount.account_id || '—' }}</span>
               </div>
-              <span @click="copyText(currentPlatformAccount.short_id || currentPlatformAccount.account_id || '184848079')" style="color: #8c9ba8; cursor: pointer; font-weight: 500;">
-                {{ copiedText === (currentPlatformAccount.short_id || currentPlatformAccount.account_id || '184848079') ? '已复制' : '复制' }}
+              <span v-if="currentPlatformAccount.short_id || currentPlatformAccount.account_id" @click="copyText(currentPlatformAccount.short_id || currentPlatformAccount.account_id)" style="color: #8c9ba8; cursor: pointer; font-weight: 500;">
+                {{ copiedText === (currentPlatformAccount.short_id || currentPlatformAccount.account_id) ? '已复制' : '复制' }}
               </span>
             </div>
           </div>
@@ -2017,10 +2013,10 @@
                 </div>
                 <div style="min-width: 0;">
                   <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <span style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ currentPlatformAccount.nickname || 'KUN_JP' }}</span>
-                    <span style="font-size: 10px; font-weight: 700; color: #ffffff; background-color: #990000; border: 1px solid #b91c1c; border-radius: 9999px; padding: 2px 8px; flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px;">
-                      <span>🇯🇵</span>
-                      <span>日本</span>
+                    <span style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ accountText(currentPlatformAccount.nickname) }}</span>
+                    <span v-if="currentPlatformAccount.country_flag || currentPlatformAccount.region_label" style="font-size: 10px; font-weight: 700; color: #ffffff; background-color: #990000; border: 1px solid #b91c1c; border-radius: 9999px; padding: 2px 8px; flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px;">
+                      <span v-if="currentPlatformAccount.country_flag">{{ currentPlatformAccount.country_flag }}</span>
+                      <span v-if="currentPlatformAccount.region_label">{{ currentPlatformAccount.region_label }}</span>
                     </span>
                   </div>
                 </div>
@@ -2034,11 +2030,11 @@
                 <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif; margin-top: 2px;">账号参考价值</div>
               </div>
               <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 4px;">
-                <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 124.1 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">22%</span></div>
+                <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_playtime_hours) }}</div>
                 <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif; margin-top: 2px;">总时长 h</div>
               </div>
               <div style="padding: 0 4px;">
-                <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_games_count || 27 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">8%</span></div>
+                <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_games_count) }}</div>
                 <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif; margin-top: 2px;">总游戏</div>
               </div>
             </div>
@@ -2054,12 +2050,12 @@
                   <div v-else style="width: 100%; height: 100%; background-color: #002c5c; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.25rem; color: #ffffff;">PS</div>
                 </div>
                 <div style="min-width: 0;">
-                  <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2;">{{ currentPlatformAccount.nickname || 'rexlin600' }}</div>
-                  <div style="font-size: 0.75rem; color: #ffffff; margin-top: 2px;">{{ currentPlatformAccount.country_flag || '🇭🇰' }} {{ currentPlatformAccount.country || 'HK' }}</div>
+                  <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2;">{{ accountText(currentPlatformAccount.nickname) }}</div>
+                  <div style="font-size: 0.75rem; color: #ffffff; margin-top: 2px;">{{ currentPlatformAccount.country_flag || '' }} {{ currentPlatformAccount.region_label || currentPlatformAccount.country || '—' }}</div>
                   <div style="background-color: #00244f; border: 1px solid #003a7a; border-radius: 0.375rem; padding: 2px 8px; font-size: 11px; color: #ffffff; display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; white-space: nowrap;">
-                    <span>等级 ★ {{ currentPlatformAccount.level || 70 }}</span>
+                    <span>等级 ★ {{ accountNumber(currentPlatformAccount.level) }}</span>
                     <span style="color: rgba(255,255,255,0.3);">|</span>
-                    <span>等级进度 {{ currentPlatformAccount.level_progress || '50%' }}</span>
+                    <span>等级进度 {{ currentPlatformAccount.level_progress || '0%' }}</span>
                   </div>
                 </div>
               </div>
@@ -2069,19 +2065,19 @@
             <!-- 中部 4 列数据 (带竖线) -->
             <div style="display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-family: monospace; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.15);">
               <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 2px;">
-                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 219 }}</div>
+                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_playtime_hours) }}</div>
                 <div style="font-size: 10px; color: #7a98b5; font-family: sans-serif; margin-top: 2px;">总时长 h</div>
               </div>
               <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 2px;">
-                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_games_count || 41 }}</div>
+                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_games_count) }}</div>
                 <div style="font-size: 10px; color: #7a98b5; font-family: sans-serif; margin-top: 2px;">总游戏</div>
               </div>
               <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 2px;">
-                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.perfect_games_count || 1 }}</div>
+                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.perfect_games_count) }}</div>
                 <div style="font-size: 10px; color: #7a98b5; font-family: sans-serif; margin-top: 2px;">完美数</div>
               </div>
               <div style="padding: 0 2px;">
-                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.completion_rate || '7.9%' }}</div>
+                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.completion_rate || '0%' }}</div>
                 <div style="font-size: 10px; color: #7a98b5; font-family: sans-serif; margin-top: 2px;">完成率</div>
               </div>
             </div>
@@ -2090,23 +2086,19 @@
             <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; text-align: center; font-family: monospace;">
               <div style="background-color: #00244f; border: 1px solid #003a7a; border-radius: 0.5rem; padding: 0.375rem; display: flex; align-items: center; justify-content: center; gap: 4px;">
                 <span style="font-size: 0.875rem;">🏆</span>
-                <span style="font-size: 0.875rem; font-weight: 700; color: #ffffff;">{{ (currentPlatformAccount.trophies && currentPlatformAccount.trophies.platinum) || 1 }}</span>
-                <span style="font-size: 10px; color: #7a98b5; font-family: sans-serif;">白金</span>
+                <span style="font-size: 0.875rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.trophies && currentPlatformAccount.trophies.platinum) }}</span>
               </div>
               <div style="background-color: #00244f; border: 1px solid #003a7a; border-radius: 0.5rem; padding: 0.375rem; display: flex; align-items: center; justify-content: center; gap: 4px;">
                 <span style="font-size: 0.875rem;">🥇</span>
-                <span style="font-size: 0.875rem; font-weight: 700; color: #ffffff;">{{ (currentPlatformAccount.trophies && currentPlatformAccount.trophies.gold) || 9 }}</span>
-                <span style="font-size: 10px; color: #7a98b5; font-family: sans-serif;">黄金</span>
+                <span style="font-size: 0.875rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.trophies && currentPlatformAccount.trophies.gold) }}</span>
               </div>
               <div style="background-color: #00244f; border: 1px solid #003a7a; border-radius: 0.5rem; padding: 0.375rem; display: flex; align-items: center; justify-content: center; gap: 4px;">
                 <span style="font-size: 0.875rem;">🥈</span>
-                <span style="font-size: 0.875rem; font-weight: 700; color: #ffffff;">{{ (currentPlatformAccount.trophies && currentPlatformAccount.trophies.silver) || 38 }}</span>
-                <span style="font-size: 10px; color: #7a98b5; font-family: sans-serif;">白银</span>
+                <span style="font-size: 0.875rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.trophies && currentPlatformAccount.trophies.silver) }}</span>
               </div>
               <div style="background-color: #00244f; border: 1px solid #003a7a; border-radius: 0.5rem; padding: 0.375rem; display: flex; align-items: center; justify-content: center; gap: 4px;">
                 <span style="font-size: 0.875rem;">🥉</span>
-                <span style="font-size: 0.875rem; font-weight: 700; color: #ffffff;">{{ (currentPlatformAccount.trophies && currentPlatformAccount.trophies.bronze) || 128 }}</span>
-                <span style="font-size: 10px; color: #7a98b5; font-family: sans-serif;">黄铜</span>
+                <span style="font-size: 0.875rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.trophies && currentPlatformAccount.trophies.bronze) }}</span>
               </div>
             </div>
           </div>
@@ -2117,10 +2109,10 @@
             <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;">
               <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
                 <div style="position: relative; width: 3.75rem; height: 3.75rem; border-radius: 0.5rem; overflow: hidden; flex-shrink: 0; background-color: #ea580c; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.4);">
-                  <span style="font-weight: 700; font-size: 1.75rem; color: #ffffff;">R</span>
+                  <span style="font-weight: 700; font-size: 1.75rem; color: #ffffff;">{{ accountInitial(currentPlatformAccount.nickname) }}</span>
                 </div>
                 <div style="min-width: 0;">
-                  <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2;">{{ currentPlatformAccount.nickname || 'rexlin600' }}</div>
+                  <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2;">{{ accountText(currentPlatformAccount.nickname) }}</div>
                   <div style="font-size: 0.75rem; color: #a87070; margin-top: 4px;">上次更新: {{ formatSyncDate(currentPlatformAccount.last_sync_at) }}</div>
                 </div>
               </div>
@@ -2129,19 +2121,19 @@
             <!-- 中部 4 列统计容器 -->
             <div style="background-color: #1c070a; border: 1px solid #380f15; border-radius: 0.625rem; padding: 0.625rem; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-family: monospace;">
               <div>
-                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.account_value_cny || 27533 }}<span style="font-size: 9px; color: #fb923c; vertical-align: top; margin-left: 2px;">2%</span></div>
+                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.account_value_cny) }}</div>
                 <div style="font-size: 10px; color: #a87070; font-family: sans-serif; margin-top: 2px;">账号参考价值 ¥</div>
               </div>
               <div>
-                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_games_count || 335 }}<span style="font-size: 9px; color: #fb923c; vertical-align: top; margin-left: 2px;">2%</span></div>
+                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_games_count) }}</div>
                 <div style="font-size: 10px; color: #a87070; font-family: sans-serif; margin-top: 2px;">游戏数</div>
               </div>
               <div>
-                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.achievements_count || 0 }}<span style="font-size: 9px; color: #fb923c; vertical-align: top; margin-left: 2px;">37.8%</span></div>
+                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.achievements_count) }}</div>
                 <div style="font-size: 10px; color: #a87070; font-family: sans-serif; margin-top: 2px;">成就数</div>
               </div>
               <div>
-                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 5.2 }}<span style="font-size: 9px; color: #fb923c; vertical-align: top; margin-left: 2px;">36%</span></div>
+                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_playtime_hours) }}</div>
                 <div style="font-size: 10px; color: #a87070; font-family: sans-serif; margin-top: 2px;">游戏时长 h</div>
               </div>
             </div>
@@ -2157,12 +2149,14 @@
                   <div v-else style="width: 100%; height: 100%; background-color: #0a3a0a; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.25rem; color: #ffffff;">XB</div>
                 </div>
                 <div style="min-width: 0;">
-                  <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2;">{{ currentPlatformAccount.nickname || 'rexlin600' }}</div>
+                  <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2;">{{ accountText(currentPlatformAccount.nickname) }}</div>
                   <div style="font-size: 0.75rem; color: #70a870; margin-top: 2px;">{{ currentPlatformAccount.online_status || '离线' }}</div>
                   <div style="background-color: #062406; border: 1px solid #0d4d0d; border-radius: 0.375rem; padding: 2px 8px; font-size: 11px; color: #ffffff; display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; white-space: nowrap;">
-                    <span>本月获得 Ⓖ {{ currentPlatformAccount.month_gamerscore || 0 }}</span>
-                    <span style="color: rgba(255,255,255,0.3);">|</span>
-                    <span>好友排名 {{ currentPlatformAccount.friend_rank || '#1' }}</span>
+                    <span>本月获得 Ⓖ {{ accountNumber(currentPlatformAccount.month_gamerscore) }}</span>
+                    <template v-if="currentPlatformAccount.friend_rank">
+                      <span style="color: rgba(255,255,255,0.3);">|</span>
+                      <span>好友排名 {{ currentPlatformAccount.friend_rank }}</span>
+                    </template>
                   </div>
                 </div>
               </div>
@@ -2172,25 +2166,27 @@
             <!-- 中部 4 列统计 (带竖线) -->
             <div style="display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-family: monospace; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.15);">
               <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 2px;">
-                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_games_count || 108 }}<span style="font-size: 9px; color: #4ade80; vertical-align: top; margin-left: 2px;">2.8%</span></div>
+                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_games_count) }}</div>
                 <div style="font-size: 10px; color: #70a870; font-family: sans-serif; margin-top: 2px;">游戏数量</div>
               </div>
               <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 2px;">
-                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.gamerscore || 7116 }}<span style="font-size: 9px; color: #4ade80; vertical-align: top; margin-left: 2px;">#51135</span></div>
+                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.gamerscore) }}</div>
                 <div style="font-size: 10px; color: #70a870; font-family: sans-serif; margin-top: 2px;">成就点数</div>
               </div>
               <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 2px;">
-                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.perfect_games_count || 2 }}<span style="font-size: 9px; color: #4ade80; vertical-align: top; margin-left: 2px;">0.8%</span></div>
+                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.perfect_games_count) }}</div>
                 <div style="font-size: 10px; color: #70a870; font-family: sans-serif; margin-top: 2px;">完美成就游戏数</div>
               </div>
               <div style="padding: 0 2px;">
-                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.unplayed_games_count || 67 }}<span style="font-size: 9px; color: #4ade80; vertical-align: top; margin-left: 2px;">1.4%</span></div>
+                <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.unplayed_games_count) }}</div>
                 <div style="font-size: 10px; color: #70a870; font-family: sans-serif; margin-top: 2px;">游戏吃灰数</div>
               </div>
             </div>
           </div>
 
         </div>
+
+        <p v-if="currentPlatformSessionError && !currentPlatformAccount" class="px-1 text-[11px] leading-5 text-rose-600">{{ currentPlatformSessionError }}</p>
 
         <!-- 统一的未授权与操作区 (仅在未绑定或未就绪时展示) -->
         <div v-if="!isCurrentPlatformReadyToSync" class="space-y-3">
@@ -2206,21 +2202,28 @@
               <input v-model="steamIdInput" type="text" placeholder="或输入 SteamID64 (如 76561198...)" 
                      class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none">
               <button @click="submitSteamIdAndSync" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition cursor-pointer shrink-0">
-                绑定并同步
+                绑定
               </button>
             </div>
           </div>
 
           <!-- PSN 操作 -->
           <div v-else-if="authPlatformTab === 'PSN'" class="space-y-3">
+            <a href="https://ca.account.sony.com/api/v1/ssocookie" target="_blank" rel="noopener noreferrer"
+               class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs">
+              <i data-lucide="external-link" class="w-4 h-4"></i>
+              <span>前往 PlayStation 官方获取 NPSSO</span>
+            </a>
             <div class="flex items-center gap-2">
-              <input v-model="psnTokenInput" type="text" placeholder="输入 64 位 PSN NPSSO Token 凭据" 
+              <input v-model="psnTokenInput" type="text" placeholder="粘贴页面返回的 64 位 npsso 字符串" 
                      class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none">
               <button @click="submitPsnTokenAndSync" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition cursor-pointer shrink-0">
-                授权并同步
+                绑定
               </button>
             </div>
-            <p class="text-[11px] text-slate-400">提示：登录 my.playstation.com 后访问 /profile/token 获取 NPSSO 凭据即可一键拉取全部 PS4/PS5 数字版。</p>
+            <p class="text-[11px] text-slate-400">提示：先打开
+              <a href="https://ca.account.sony.com/api/v1/ssocookie" target="_blank" rel="noopener noreferrer" class="text-blue-600 font-bold underline">索尼 NPSSO 页面</a>；
+              未登录会先进入账号登录，完成后复制 <code>npsso</code> 字段粘贴即可。</p>
           </div>
 
           <!-- Switch 操作 -->
@@ -2228,39 +2231,49 @@
             <button @click="openNintendoAuthorization" :disabled="nintendoAuthorizationLoading"
                     class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer">
               <i data-lucide="external-link" class="w-4 h-4"></i>
-              <span>{{ nintendoAuthorizationLoading ? '正在生成授权链接...' : '前往任天堂官方授权并同步' }}</span>
+              <span>{{ nintendoAuthorizationLoading ? '正在生成授权链接...' : '前往任天堂官方授权' }}</span>
             </button>
             <div class="flex items-center gap-2">
               <input v-model="nintendoSessionInput" type="text" placeholder="或粘贴 Session Token / 授权代码" 
                      class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none">
               <button @click="submitNintendoTokenAndSync" class="px-4 py-2 bg-rose-600 text-white rounded-xl font-bold text-xs hover:bg-rose-700 transition cursor-pointer shrink-0">
-                验证并同步
+                绑定
               </button>
             </div>
           </div>
 
           <!-- Xbox 操作 -->
           <div v-else-if="authPlatformTab === 'Xbox'" class="space-y-3">
+            <button @click="openXboxAuthorization"
+                    class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs">
+              <i data-lucide="external-link" class="w-4 h-4"></i>
+              <span>前往 OpenXBL 授权并获取 API Key</span>
+            </button>
             <div class="flex items-center gap-2">
-              <input v-model="xboxApiKeyInput" type="text" placeholder="输入 Xbox API Key / Token" 
-                     class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none">
+              <input v-model="xboxApiKeyInput" type="text" placeholder="粘贴 OpenXBL API Key" 
+                     class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-emerald-500 outline-none">
               <button @click="submitXboxKeyAndSync" class="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs hover:bg-emerald-700 transition cursor-pointer shrink-0">
-                授权并同步
+                绑定
               </button>
             </div>
-            <p class="text-[11px] text-slate-400">提示：配置 Xbox Live API 密钥后，自动同步 Xbox One / Series X|S 数字版藏品。</p>
+            <p class="text-[11px] text-slate-400">提示：使用微软账号登录 OpenXBL 后，在 Dashboard 复制 API Key 粘贴即可绑定 Xbox 账号。</p>
           </div>
 
           <!-- Epic 操作 -->
           <div v-else-if="authPlatformTab === 'Epic'" class="space-y-3">
+            <button @click="openEpicAuthorization"
+                    class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs">
+              <i data-lucide="external-link" class="w-4 h-4"></i>
+              <span>前往 Epic 官方授权页获取授权码</span>
+            </button>
             <div class="flex items-center gap-2">
-              <input v-model="epicAuthorizationInput" type="text" placeholder="输入 Epic Authorization Code" 
-                     class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none">
+              <input v-model="epicAuthorizationInput" type="text" placeholder="粘贴 authorizationCode 的值" 
+                     class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-slate-500 outline-none">
               <button @click="connectEpicAccount" class="px-4 py-2 bg-slate-900 text-white rounded-xl font-bold text-xs hover:bg-slate-800 transition cursor-pointer shrink-0">
-                授权并同步
+                绑定
               </button>
             </div>
-            <p class="text-[11px] text-slate-400">提示：登录 Epic Games 官方授权页获取临时 Exchange Code，系统将自动换取持久凭据。</p>
+            <p class="text-[11px] text-slate-400">提示：登录 Epic 后页面会返回 JSON，只复制 <code>authorizationCode</code> 对应的值并立刻确认（有效期很短）。</p>
           </div>
 
         </div>
@@ -2275,14 +2288,15 @@
         </p>
 
         <!-- 底部解除绑定与立即同步操作 (纯后台异步同步) -->
-        <div v-if="isCurrentPlatformReadyToSync" class="pt-3 flex items-center justify-between border-t border-slate-100 mt-2">
+        <div v-if="isCurrentPlatformReadyToSync || currentPlatformAccount" class="pt-3 flex items-center justify-between border-t border-slate-100 mt-2">
+          <button @click="unbindCurrentPlatformAccount(authPlatformTab)" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/60 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shrink-0">
+            <i data-lucide="link-2-off" class="w-3.5 h-3.5"></i>
+            <span>解除绑定</span>
+          </button>
           <button @click="startCurrentPlatformSync" :disabled="platformSyncState.status === 'running' || platformSyncState.status === 'syncing'"
-                  class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-60">
+                  class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-60 shrink-0">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5" :class="{ 'animate-spin': platformSyncState.status === 'running' || platformSyncState.status === 'syncing' }"></i>
             <span>{{ (platformSyncState.status === 'running' || platformSyncState.status === 'syncing') ? '正在后台同步...' : '立即同步' }}</span>
-          </button>
-          <button @click="unbindCurrentPlatformAccount(authPlatformTab)" class="text-xs text-rose-600 font-bold hover:underline cursor-pointer">
-            解除授权绑定
           </button>
         </div>
 
@@ -2870,7 +2884,26 @@
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-xs">
-            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <!-- PSN -->
+            <svg v-if="authPlatformTab === 'PSN'" class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+              <path d="M23.15 15.64c-.16-.62-.8-1.07-1.83-1.28-.9-.18-2.06-.21-3.37-.1l-.16.02v-3.1c0-.4-.14-.73-.42-.98-.28-.25-.63-.38-1.06-.38-.43 0-.78.13-1.06.38-.28.25-.42.58-.42.98v8.32c-.7-.34-1.44-.61-2.21-.8-1.4-.35-2.69-.37-3.76-.06-.85.24-1.47.64-1.82 1.18-.35.53-.39 1.14-.13 1.76.26.62.88 1.07 1.83 1.28.66.14 1.48.18 2.42.14 1.05-.05 2.19-.24 3.39-.57v-1.92c-.93.31-1.81.49-2.63.53-.74.03-1.34-.02-1.78-.14-.38-.1-.6-.27-.67-.5-.07-.23.01-.48.25-.74.24-.26.65-.49 1.23-.68.78-.25 1.76-.32 2.92-.22.42.04.85.1 1.29.18v-5.6c0-.18.06-.33.19-.44.13-.11.29-.17.48-.17.19 0 .35.06.48.17.13.11.19.26.19.44v3.13c1.07-.11 2.05-.12 2.94-.01.99.12 1.71.39 2.16.8.45.41.58.93.38 1.54-.19.61-.79 1.05-1.79 1.29-.8.2-1.78.25-2.91.17l-.78-.06v1.92l.88.07c1.37.1 2.67.04 3.86-.18 1.09-.2 1.93-.57 2.47-1.1.55-.54.67-1.18.39-1.87zM10.82 5.09c-.28-.25-.63-.38-1.06-.38-.43 0-.78.13-1.06.38-.28.25-.42.58-.42.98v7.03c.8-.23 1.63-.38 2.48-.44.04-.44.06-.87.06-1.3v-5.29c0-.4-.14-.73-.42-.98z"/>
+            </svg>
+            <!-- Switch -->
+            <svg v-else-if="authPlatformTab === 'Switch'" class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+              <path d="M4 3.5C2.62 3.5 1.5 4.62 1.5 6v12c0 1.38 1.12 2.5 2.5 2.5h4.5v-17H4zm1.75 6a1.75 1.75 0 1 1 0-3.5 1.75 1.75 0 0 1 0 3.5zm-1 5.25a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm2 2a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm0-4a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm-2 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zM15.5 3.5v17H20c1.38 0 2.5-1.12 2.5-2.5V6c0-1.38-1.12-2.5-2.5-2.5h-4.5zm2.75 11a1.75 1.75 0 1 1 0-3.5 1.75 1.75 0 0 1 0 3.5zm-1-6.25a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm2-2a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm0 4a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm-2 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5z"/>
+            </svg>
+            <!-- Xbox -->
+            <svg v-else-if="authPlatformTab === 'Xbox'" class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+              <path d="M12 2C6.477 2 2 6.477 2 12c0 5.523 4.477 10 10 10s10-4.477 10-10c0-5.523-4.477-10-10-10zm0 1.5c2.316 0 4.423.87 6.027 2.302-1.393 1.258-3.414 3.328-5.32 5.586-1.905-2.258-3.927-4.328-5.32-5.586A8.472 8.472 0 0 1 12 3.5zm-7.604 3.7c1.395 1.246 3.652 3.518 5.688 6.028-2.613 3.125-4.887 5.12-6.275 6.096A8.463 8.463 0 0 1 3.5 12c0-1.837.584-3.538 1.576-4.93v.13zm15.208 0A8.463 8.463 0 0 1 20.5 12c0 1.837-.584 3.538-1.576 4.93-1.388-.977-3.662-2.972-6.275-6.096 2.036-2.51 4.293-4.782 5.688-6.028v-.106zM12 14.285c1.888 2.213 3.86 4.218 5.23 5.447A8.465 8.465 0 0 1 12 20.5a8.465 8.465 0 0 1-5.23-.768c1.37-1.23 3.342-3.234 5.23-5.447z"/>
+            </svg>
+            <!-- Steam -->
+            <svg v-else-if="authPlatformTab === 'Steam'" class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+              <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.029 4.524 4.524s-2.03 4.524-4.524 4.524h-.105l-4.076 2.911c0 .052.005.105.005.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 14.819C1.938 20.086 6.749 24 12.479 24c6.627 0 12-5.373 12-12S19.106 0 11.979 0zm-3.613 14.436l-1.957-.81c.219-.508.623-.923 1.139-1.162.29-.136.61-.214.947-.214.248 0 .484.043.704.119-.408.455-.684 1.202-.833 2.067zm7.574-7.551c-1.394 0-2.524 1.13-2.524 2.524 0 1.395 1.13 2.524 2.524 2.524s2.524-1.129 2.524-2.524c0-1.394-1.13-2.524-2.524-2.524zm-7.574 11.034c-1.116 0-2.021-.905-2.021-2.021 0-.327.08-.636.218-.912l2.128.878c.038.749.336 1.407.788 1.905-.34.095-.71.15-1.113.15z"/>
+            </svg>
+            <!-- Epic -->
+            <svg v-else-if="authPlatformTab === 'Epic'" class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+              <path d="M4.5 2.5L12 1.5l7.5 1 .8 12.8-8.3 7.2-8.3-7.2L4.5 2.5zm7.5 3c-2.8 0-4 1.8-4 4.5 0 2.6 1.4 4.3 4 4.3 2.5 0 3.8-1.5 3.9-3.7h-3.9v-.8h4c0 3.3-2 5.3-4 5.3-3.2 0-4.9-2.3-4.9-5.1 0-3.3 2-5.3 4.9-5.3 2.1 0 3.6 1.1 4 2.8h-.9c-.4-1.3-1.6-2-3.1-2z"/>
+            </svg>
           </div>
           <div>
             <h3 class="font-black text-sm text-slate-900 flex items-center gap-2">
@@ -2888,7 +2921,42 @@
         </div>
       </div>
 
-      <!-- 平台已连接账号信息卡片：1:1 像素级复刻小黑盒卡片 -->
+      <!-- 平台切换栏 -->
+      <div class="w-full bg-slate-100/90 rounded-2xl p-1 border border-slate-200/80 flex items-center justify-between">
+        <template v-for="(tab, idx) in platformTabs" :key="'modal-auth-' + tab.value">
+          <button type="button" @click="onSelectAuthPlatform(tab.value)"
+                  :class="[
+                    'flex-1 py-1.5 px-1 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer select-none',
+                    authPlatformTab === tab.value
+                      ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80 font-black scale-[1.02]'
+                      : 'text-slate-500 hover:text-slate-800 font-semibold'
+                  ]">
+            <!-- PSN -->
+            <svg v-if="tab.value === 'PSN'" class="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">
+              <path d="M23.15 15.64c-.16-.62-.8-1.07-1.83-1.28-.9-.18-2.06-.21-3.37-.1l-.16.02v-3.1c0-.4-.14-.73-.42-.98-.28-.25-.63-.38-1.06-.38-.43 0-.78.13-1.06.38-.28.25-.42.58-.42.98v8.32c-.7-.34-1.44-.61-2.21-.8-1.4-.35-2.69-.37-3.76-.06-.85.24-1.47.64-1.82 1.18-.35.53-.39 1.14-.13 1.76.26.62.88 1.07 1.83 1.28.66.14 1.48.18 2.42.14 1.05-.05 2.19-.24 3.39-.57v-1.92c-.93.31-1.81.49-2.63.53-.74.03-1.34-.02-1.78-.14-.38-.1-.6-.27-.67-.5-.07-.23.01-.48.25-.74.24-.26.65-.49 1.23-.68.78-.25 1.76-.32 2.92-.22.42.04.85.1 1.29.18v-5.6c0-.18.06-.33.19-.44.13-.11.29-.17.48-.17.19 0 .35.06.48.17.13.11.19.26.19.44v3.13c1.07-.11 2.05-.12 2.94-.01.99.12 1.71.39 2.16.8.45.41.58.93.38 1.54-.19.61-.79 1.05-1.79 1.29-.8.2-1.78.25-2.91.17l-.78-.06v1.92l.88.07c1.37.1 2.67.04 3.86-.18 1.09-.2 1.93-.57 2.47-1.1.55-.54.67-1.18.39-1.87zM10.82 5.09c-.28-.25-.63-.38-1.06-.38-.43 0-.78.13-1.06.38-.28.25-.42.58-.42.98v7.03c.8-.23 1.63-.38 2.48-.44.04-.44.06-.87.06-1.3v-5.29c0-.4-.14-.73-.42-.98z"/>
+            </svg>
+            <!-- Switch -->
+            <svg v-else-if="tab.value === 'Switch'" class="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">
+              <path d="M4 3.5C2.62 3.5 1.5 4.62 1.5 6v12c0 1.38 1.12 2.5 2.5 2.5h4.5v-17H4zm1.75 6a1.75 1.75 0 1 1 0-3.5 1.75 1.75 0 0 1 0 3.5zm-1 5.25a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm2 2a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm0-4a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm-2 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zM15.5 3.5v17H20c1.38 0 2.5-1.12 2.5-2.5V6c0-1.38-1.12-2.5-2.5-2.5h-4.5zm2.75 11a1.75 1.75 0 1 1 0-3.5 1.75 1.75 0 0 1 0 3.5zm-1-6.25a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm2-2a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm0 4a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm-2 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5z"/>
+            </svg>
+            <!-- Xbox -->
+            <svg v-else-if="tab.value === 'Xbox'" class="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">
+              <path d="M12 2C6.477 2 2 6.477 2 12c0 5.523 4.477 10 10 10s10-4.477 10-10c0-5.523-4.477-10-10-10zm0 1.5c2.316 0 4.423.87 6.027 2.302-1.393 1.258-3.414 3.328-5.32 5.586-1.905-2.258-3.927-4.328-5.32-5.586A8.472 8.472 0 0 1 12 3.5zm-7.604 3.7c1.395 1.246 3.652 3.518 5.688 6.028-2.613 3.125-4.887 5.12-6.275 6.096A8.463 8.463 0 0 1 3.5 12c0-1.837.584-3.538 1.576-4.93v.13zm15.208 0A8.463 8.463 0 0 1 20.5 12c0 1.837-.584 3.538-1.576 4.93-1.388-.977-3.662-2.972-6.275-6.096 2.036-2.51 4.293-4.782 5.688-6.028v-.106zM12 14.285c1.888 2.213 3.86 4.218 5.23 5.447A8.465 8.465 0 0 1 12 20.5a8.465 8.465 0 0 1-5.23-.768c1.37-1.23 3.342-3.234 5.23-5.447z"/>
+            </svg>
+            <!-- Steam -->
+            <svg v-else-if="tab.value === 'Steam'" class="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">
+              <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.029 4.524 4.524s-2.03 4.524-4.524 4.524h-.105l-4.076 2.911c0 .052.005.105.005.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 14.819C1.938 20.086 6.749 24 12.479 24c6.627 0 12-5.373 12-12S19.106 0 11.979 0zm-3.613 14.436l-1.957-.81c.219-.508.623-.923 1.139-1.162.29-.136.61-.214.947-.214.248 0 .484.043.704.119-.408.455-.684 1.202-.833 2.067zm7.574-7.551c-1.394 0-2.524 1.13-2.524 2.524 0 1.395 1.13 2.524 2.524 2.524s2.524-1.129 2.524-2.524c0-1.394-1.13-2.524-2.524-2.524zm-7.574 11.034c-1.116 0-2.021-.905-2.021-2.021 0-.327.08-.636.218-.912l2.128.878c.038.749.336 1.407.788 1.905-.34.095-.71.15-1.113.15z"/>
+            </svg>
+            <!-- Epic -->
+            <svg v-else-if="tab.value === 'Epic'" class="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">
+              <path d="M4.5 2.5L12 1.5l7.5 1 .8 12.8-8.3 7.2-8.3-7.2L4.5 2.5zm7.5 3c-2.8 0-4 1.8-4 4.5 0 2.6 1.4 4.3 4 4.3 2.5 0 3.8-1.5 3.9-3.7h-3.9v-.8h4c0 3.3-2 5.3-4 5.3-3.2 0-4.9-2.3-4.9-5.1 0-3.3 2-5.3 4.9-5.3 2.1 0 3.6 1.1 4 2.8h-.9c-.4-1.3-1.6-2-3.1-2z"/>
+            </svg>
+            <span>{{ tab.label }}</span>
+          </button>
+        </template>
+      </div>
+
+      <!-- 平台已连接账号信息卡片：仅在真实授权成功后展示 -->
       <div v-if="currentPlatformAccount" class="rounded-2xl overflow-hidden shadow-xl transition-all duration-300">
 
         <!-- 1. STEAM CARD -->
@@ -2900,8 +2968,8 @@
                 <div v-else style="width: 100%; height: 100%; background-color: #1e3a5f; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.25rem; color: #ffffff;">S</div>
               </div>
               <div style="min-width: 0;">
-                <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ currentPlatformAccount.nickname || 'rexlin600' }}</div>
-                <div style="font-size: 0.75rem; color: #8c9ba8; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ currentPlatformAccount.signature || '这个人很懒，没有个性签名。' }}</div>
+                <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ accountText(currentPlatformAccount.nickname) }}</div>
+                <div v-if="currentPlatformAccount.signature" style="font-size: 0.75rem; color: #8c9ba8; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ currentPlatformAccount.signature }}</div>
               </div>
             </div>
             <div style="font-size: 0.75rem; color: #6c7b88; white-space: nowrap; flex-shrink: 0;">上次更新: {{ formatSyncDate(currentPlatformAccount.last_sync_at) }}</div>
@@ -2910,25 +2978,25 @@
           <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 0.5rem; align-items: center;">
             <div style="background-color: #1a2736; border: 1px solid #233548; border-radius: 0.625rem; padding: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
               <div style="width: 2rem; height: 2rem; border-radius: 0.375rem; background-color: #1e3c66; border: 1px solid #3064a3; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.75rem; color: #ffffff; flex-shrink: 0;">
-                {{ currentPlatformAccount.level || 57 }}
+                {{ accountNumber(currentPlatformAccount.level) }}
               </div>
               <div style="font-size: 0.75rem; line-height: 1.3; min-width: 0;">
-                <div style="color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">地区: {{ currentPlatformAccount.country_flag || '🇨🇳' }}</div>
-                <div style="color: #8c9ba8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">年限: {{ currentPlatformAccount.account_age_years || '12.1' }}年</div>
+                <div style="color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">地区: {{ currentPlatformAccount.country_flag || '' }} {{ currentPlatformAccount.region_label || currentPlatformAccount.country || '—' }}</div>
+                <div style="color: #8c9ba8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">年限: {{ currentPlatformAccount.account_age_years ? currentPlatformAccount.account_age_years + ' 年' : '—' }}</div>
               </div>
             </div>
 
             <div style="background-color: #1a2736; border: 1px solid #233548; border-radius: 0.625rem; padding: 0.5rem; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-family: ui-monospace, SFMono-Regular, monospace;">
               <div>
-                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.account_value_cny || 24117 }}<span style="font-size: 9px; color: #38bdf8; vertical-align: top; margin-left: 2px;">3%</span></div>
-                <div style="font-size: 10px; color: #6c7b88; font-family: sans-serif;">账号参考价值 ¥</div>
+                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.account_value_cny) }}</div>
+                <div style="font-size: 10px; color: #6c7b88; font-family: sans-serif;">账号价值 ¥</div>
               </div>
               <div>
-                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 1642 }}<span style="font-size: 9px; color: #38bdf8; vertical-align: top; margin-left: 2px;">49%</span></div>
+                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_playtime_hours) }}</div>
                 <div style="font-size: 10px; color: #6c7b88; font-family: sans-serif;">游戏时长 h</div>
               </div>
               <div>
-                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_games_count || 184 }}<span style="font-size: 9px; color: #38bdf8; vertical-align: top; margin-left: 2px;">7%</span></div>
+                <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_games_count) }}</div>
                 <div style="font-size: 10px; color: #6c7b88; font-family: sans-serif;">游戏数量</div>
               </div>
             </div>
@@ -2937,28 +3005,28 @@
           <div style="background-color: #1a2736; border: 1px solid #233548; border-radius: 0.625rem; padding: 0.5rem 0.75rem; display: flex; align-items: center; justify-content: space-between; font-size: 0.75rem;">
             <div style="display: flex; align-items: center; gap: 0.5rem; font-family: monospace;">
               <span style="color: #6c7b88;">Steam ID:</span>
-              <span style="font-weight: 700; color: #ffffff; letter-spacing: 0.05em;">{{ currentPlatformAccount.short_id || '184848079' }}</span>
+              <span style="font-weight: 700; color: #ffffff; letter-spacing: 0.05em;">{{ currentPlatformAccount.short_id || currentPlatformAccount.account_id || '—' }}</span>
             </div>
-            <span @click="copyText(currentPlatformAccount.short_id || currentPlatformAccount.account_id || '184848079')" style="color: #8c9ba8; cursor: pointer; font-weight: 500;">
-              {{ copiedText === (currentPlatformAccount.short_id || currentPlatformAccount.account_id || '184848079') ? '已复制' : '复制' }}
+            <span v-if="currentPlatformAccount.short_id || currentPlatformAccount.account_id" @click="copyText(currentPlatformAccount.short_id || currentPlatformAccount.account_id)" style="color: #8c9ba8; cursor: pointer; font-weight: 500;">
+              {{ copiedText === (currentPlatformAccount.short_id || currentPlatformAccount.account_id) ? '已复制' : '复制' }}
             </span>
           </div>
         </div>
 
-        <!-- 2. SWITCH CARD -->
+        <!-- 2. NINTENDO SWITCH CARD (与授权信息页同一套卡片) -->
         <div v-else-if="authPlatformTab === 'Switch'" style="background-color: #750000; border: 1px solid #990000; border-radius: 1rem; padding: 1rem; color: #ffffff;" class="space-y-4">
           <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;">
             <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
-              <div style="position: relative; width: 3.75rem; height: 3.75rem; border-radius: 9999px; overflow: hidden; flex-shrink: 0; border: 2px solid #ef4444; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.4);">
+              <div style="position: relative; width: 3.75rem; height: 3.75rem; border-radius: 0.5rem; overflow: hidden; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.2); background-color: #4a0000;">
                 <img v-if="currentPlatformAccount.avatar_url" :src="currentPlatformAccount.avatar_url" alt="Switch Avatar" style="width: 100%; height: 100%; object-fit: cover;">
-                <div v-else style="width: 100%; height: 100%; background-color: #b91c1c; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.25rem; color: #ffffff;">NS</div>
+                <div v-else style="width: 100%; height: 100%; background-color: #990000; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.25rem; color: #ffffff;">NS</div>
               </div>
               <div style="min-width: 0;">
                 <div style="display: flex; align-items: center; gap: 0.5rem;">
-                  <span style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ currentPlatformAccount.nickname || 'KUN_JP' }}</span>
-                  <span style="font-size: 10px; font-weight: 700; color: #ffffff; background-color: #990000; border: 1px solid #b91c1c; border-radius: 9999px; padding: 2px 8px; flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px;">
-                    <span>🇯🇵</span>
-                    <span>日本</span>
+                  <span style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ accountText(currentPlatformAccount.nickname) }}</span>
+                  <span v-if="currentPlatformAccount.country_flag || currentPlatformAccount.region_label" style="font-size: 10px; font-weight: 700; color: #ffffff; background-color: #990000; border: 1px solid #b91c1c; border-radius: 9999px; padding: 2px 8px; flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px;">
+                    <span v-if="currentPlatformAccount.country_flag">{{ currentPlatformAccount.country_flag }}</span>
+                    <span v-if="currentPlatformAccount.region_label">{{ currentPlatformAccount.region_label }}</span>
                   </span>
                 </div>
               </div>
@@ -2966,242 +3034,266 @@
             <div style="font-size: 0.75rem; color: #f87171; white-space: nowrap; flex-shrink: 0;">上次更新: {{ formatSyncDate(currentPlatformAccount.last_sync_at) }}</div>
           </div>
 
-          <div style="background-color: #550000; border: 1px solid #770000; border-radius: 0.625rem; padding: 0.75rem 0.5rem; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-family: ui-monospace, SFMono-Regular, monospace;">
-            <div style="border-right: 1px solid rgba(255,255,255,0.15);">
-              <div style="font-size: 1.1rem; font-weight: 700; color: #ffffff;"><template v-if="currentPlatformAccount.account_value_cny !== null && currentPlatformAccount.account_value_cny !== undefined">¥{{ currentPlatformAccount.account_value_cny }}</template><template v-else>未计算</template></div>
-              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">账号参考价值</div>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-family: monospace; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.15);">
+            <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 4px;">
+              <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff;"><template v-if="currentPlatformAccount.account_value_cny !== null && currentPlatformAccount.account_value_cny !== undefined">¥{{ currentPlatformAccount.account_value_cny }}</template><template v-else>未计算</template></div>
+              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif; margin-top: 2px;">账号参考价值</div>
             </div>
-            <div style="border-right: 1px solid rgba(255,255,255,0.15);">
-              <div style="font-size: 1.1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 124.1 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">22%</span></div>
-              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">游戏时长 h</div>
+            <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 4px;">
+              <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_playtime_hours) }}</div>
+              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif; margin-top: 2px;">总时长 h</div>
             </div>
-            <div>
-              <div style="font-size: 1.1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_games_count || 27 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">8%</span></div>
-              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">游戏数量</div>
+            <div style="padding: 0 4px;">
+              <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_games_count) }}</div>
+              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif; margin-top: 2px;">总游戏</div>
             </div>
           </div>
         </div>
 
-        <!-- 3. PSN CARD -->
+        <!-- 3. PSN CARD (与授权信息页同一套卡片) -->
         <div v-else-if="authPlatformTab === 'PSN'" style="background-color: #001735; border: 1px solid #002c5c; border-radius: 1rem; padding: 1rem; color: #ffffff;" class="space-y-3.5">
           <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;">
             <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
-              <div style="position: relative; width: 3.75rem; height: 3.75rem; border-radius: 9999px; overflow: hidden; flex-shrink: 0; border: 2px solid #3b82f6; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.4);">
+              <div style="position: relative; width: 3.75rem; height: 3.75rem; border-radius: 0.5rem; overflow: hidden; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.2); background-color: #001f47;">
                 <img v-if="currentPlatformAccount.avatar_url" :src="currentPlatformAccount.avatar_url" alt="PSN Avatar" style="width: 100%; height: 100%; object-fit: cover;">
-                <div v-else style="width: 100%; height: 100%; background-color: #003087; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.25rem; color: #ffffff;">PS</div>
+                <div v-else style="width: 100%; height: 100%; background-color: #002c5c; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.25rem; color: #ffffff;">PS</div>
               </div>
               <div style="min-width: 0;">
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                  <span style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ currentPlatformAccount.nickname || 'rexlin600' }}</span>
-                  <span style="font-size: 10px; font-weight: 700; color: #93c5fd; background-color: #002244; border: 1px solid #003366; border-radius: 9999px; padding: 2px 8px; flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px;">
-                    <span>🇭🇰</span>
-                    <span>中国香港</span>
-                  </span>
-                </div>
-                <div style="font-size: 0.75rem; color: #93c5fd; margin-top: 4px; display: flex; align-items: center; gap: 0.375rem;">
-                  <span>★ 等级 {{ currentPlatformAccount.level || 70 }}</span>
+                <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2;">{{ accountText(currentPlatformAccount.nickname) }}</div>
+                <div style="font-size: 0.75rem; color: #ffffff; margin-top: 2px;">{{ currentPlatformAccount.country_flag || '' }} {{ currentPlatformAccount.region_label || currentPlatformAccount.country || '—' }}</div>
+                <div style="background-color: #00244f; border: 1px solid #003a7a; border-radius: 0.375rem; padding: 2px 8px; font-size: 11px; color: #ffffff; display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; white-space: nowrap;">
+                  <span>等级 ★ {{ accountNumber(currentPlatformAccount.level) }}</span>
                   <span style="color: rgba(255,255,255,0.3);">|</span>
-                  <span>{{ currentPlatformAccount.level_progress || '50%' }}</span>
+                  <span>等级进度 {{ currentPlatformAccount.level_progress || '0%' }}</span>
                 </div>
               </div>
             </div>
-            <div style="font-size: 0.75rem; color: #60a5fa; white-space: nowrap; flex-shrink: 0;">上次更新: {{ formatSyncDate(currentPlatformAccount.last_sync_at) }}</div>
+            <div style="font-size: 0.75rem; color: #6e8ca8; white-space: nowrap; flex-shrink: 0;">上次更新: {{ formatSyncDate(currentPlatformAccount.last_sync_at) }}</div>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.375rem; text-align: center; font-family: ui-monospace, SFMono-Regular, monospace;">
-            <div style="background-color: #002855; border: 1px solid #003b7a; border-radius: 0.5rem; padding: 0.375rem 0.25rem;">
-              <span style="font-size: 0.8rem;">🏆</span>
-              <span style="font-size: 0.85rem; font-weight: 700; color: #ffffff; margin-left: 2px;">{{ (currentPlatformAccount.trophies && currentPlatformAccount.trophies.platinum) || 1 }}</span>
-              <div style="font-size: 9px; color: #93c5fd; font-family: sans-serif;">白金</div>
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-family: monospace; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.15);">
+            <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 2px;">
+              <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_playtime_hours) }}</div>
+              <div style="font-size: 10px; color: #7a98b5; font-family: sans-serif; margin-top: 2px;">总时长 h</div>
             </div>
-            <div style="background-color: #002855; border: 1px solid #003b7a; border-radius: 0.5rem; padding: 0.375rem 0.25rem;">
-              <span style="font-size: 0.8rem;">🥇</span>
-              <span style="font-size: 0.85rem; font-weight: 700; color: #ffffff; margin-left: 2px;">{{ (currentPlatformAccount.trophies && currentPlatformAccount.trophies.gold) || 9 }}</span>
-              <div style="font-size: 9px; color: #93c5fd; font-family: sans-serif;">黄金</div>
+            <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 2px;">
+              <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_games_count) }}</div>
+              <div style="font-size: 10px; color: #7a98b5; font-family: sans-serif; margin-top: 2px;">总游戏</div>
             </div>
-            <div style="background-color: #002855; border: 1px solid #003b7a; border-radius: 0.5rem; padding: 0.375rem 0.25rem;">
-              <span style="font-size: 0.8rem;">🥈</span>
-              <span style="font-size: 0.85rem; font-weight: 700; color: #ffffff; margin-left: 2px;">{{ (currentPlatformAccount.trophies && currentPlatformAccount.trophies.silver) || 38 }}</span>
-              <div style="font-size: 9px; color: #93c5fd; font-family: sans-serif;">白银</div>
+            <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 2px;">
+              <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.perfect_games_count) }}</div>
+              <div style="font-size: 10px; color: #7a98b5; font-family: sans-serif; margin-top: 2px;">完美数</div>
             </div>
-            <div style="background-color: #002855; border: 1px solid #003b7a; border-radius: 0.5rem; padding: 0.375rem 0.25rem;">
-              <span style="font-size: 0.8rem;">🥉</span>
-              <span style="font-size: 0.85rem; font-weight: 700; color: #ffffff; margin-left: 2px;">{{ (currentPlatformAccount.trophies && currentPlatformAccount.trophies.bronze) || 128 }}</span>
-              <div style="font-size: 9px; color: #93c5fd; font-family: sans-serif;">黄铜</div>
+            <div style="padding: 0 2px;">
+              <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.completion_rate || '0%' }}</div>
+              <div style="font-size: 10px; color: #7a98b5; font-family: sans-serif; margin-top: 2px;">完成率</div>
             </div>
           </div>
 
-          <div style="background-color: #002244; border: 1px solid #003366; border-radius: 0.625rem; padding: 0.625rem 0.375rem; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-family: ui-monospace, SFMono-Regular, monospace;">
-            <div>
-              <div style="font-size: 0.9rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 219 }}</div>
-              <div style="font-size: 10px; color: #93c5fd; font-family: sans-serif;">时长 h</div>
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; text-align: center; font-family: monospace;">
+            <div style="background-color: #00244f; border: 1px solid #003a7a; border-radius: 0.5rem; padding: 0.375rem; display: flex; align-items: center; justify-content: center; gap: 4px;">
+              <span style="font-size: 0.875rem;">🏆</span>
+              <span style="font-size: 0.875rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.trophies && currentPlatformAccount.trophies.platinum) }}</span>
             </div>
-            <div>
-              <div style="font-size: 0.9rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_games_count || 41 }}</div>
-              <div style="font-size: 10px; color: #93c5fd; font-family: sans-serif;">总游戏</div>
+            <div style="background-color: #00244f; border: 1px solid #003a7a; border-radius: 0.5rem; padding: 0.375rem; display: flex; align-items: center; justify-content: center; gap: 4px;">
+              <span style="font-size: 0.875rem;">🥇</span>
+              <span style="font-size: 0.875rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.trophies && currentPlatformAccount.trophies.gold) }}</span>
             </div>
-            <div>
-              <div style="font-size: 0.9rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.perfect_games_count || 1 }}</div>
-              <div style="font-size: 10px; color: #93c5fd; font-family: sans-serif;">白金数</div>
+            <div style="background-color: #00244f; border: 1px solid #003a7a; border-radius: 0.5rem; padding: 0.375rem; display: flex; align-items: center; justify-content: center; gap: 4px;">
+              <span style="font-size: 0.875rem;">🥈</span>
+              <span style="font-size: 0.875rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.trophies && currentPlatformAccount.trophies.silver) }}</span>
             </div>
-            <div>
-              <div style="font-size: 0.9rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.perfect_rate || '0.0%' }}</div>
-              <div style="font-size: 10px; color: #93c5fd; font-family: sans-serif;">完美率</div>
+            <div style="background-color: #00244f; border: 1px solid #003a7a; border-radius: 0.5rem; padding: 0.375rem; display: flex; align-items: center; justify-content: center; gap: 4px;">
+              <span style="font-size: 0.875rem;">🥉</span>
+              <span style="font-size: 0.875rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.trophies && currentPlatformAccount.trophies.bronze) }}</span>
             </div>
           </div>
         </div>
 
-        <!-- 4. EPIC CARD -->
+        <!-- 4. EPIC CARD (与授权信息页同一套卡片) -->
         <div v-else-if="authPlatformTab === 'Epic'" style="background-color: #280b0e; border: 1px solid #42151c; border-radius: 1rem; padding: 1rem; color: #ffffff;" class="space-y-3.5">
           <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;">
             <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
-              <div style="position: relative; width: 3.75rem; height: 3.75rem; border-radius: 9999px; overflow: hidden; flex-shrink: 0; border: 2px solid #ef4444; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.4);">
-                <img v-if="currentPlatformAccount.avatar_url" :src="currentPlatformAccount.avatar_url" alt="Epic Avatar" style="width: 100%; height: 100%; object-fit: cover;">
-                <div v-else style="width: 100%; height: 100%; background-color: #ff4757; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.5rem; color: #ffffff;">R</div>
+              <div style="position: relative; width: 3.75rem; height: 3.75rem; border-radius: 0.5rem; overflow: hidden; flex-shrink: 0; background-color: #ea580c; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.4);">
+                <span style="font-weight: 700; font-size: 1.75rem; color: #ffffff;">{{ accountInitial(currentPlatformAccount.nickname) }}</span>
               </div>
               <div style="min-width: 0;">
-                <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ currentPlatformAccount.nickname || 'rexlin600' }}</div>
-                <div style="font-size: 0.75rem; color: #f87171; margin-top: 4px; font-family: monospace;">ID: {{ currentPlatformAccount.account_id ? currentPlatformAccount.account_id.slice(0, 10) + '...' : 'c87893...' }}</div>
+                <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2;">{{ accountText(currentPlatformAccount.nickname) }}</div>
+                <div style="font-size: 0.75rem; color: #a87070; margin-top: 4px;">上次更新: {{ formatSyncDate(currentPlatformAccount.last_sync_at) }}</div>
               </div>
             </div>
-            <div style="font-size: 0.75rem; color: #f87171; white-space: nowrap; flex-shrink: 0;">上次更新: {{ formatSyncDate(currentPlatformAccount.last_sync_at) }}</div>
           </div>
 
-          <div style="background-color: #380d12; border: 1px solid #55141b; border-radius: 0.625rem; padding: 0.75rem 0.375rem; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-family: ui-monospace, SFMono-Regular, monospace;">
+          <div style="background-color: #1c070a; border: 1px solid #380f15; border-radius: 0.625rem; padding: 0.625rem; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-family: monospace;">
             <div>
-              <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.account_value_cny || 27533 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">9%</span></div>
-              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">账号参考价值 ¥</div>
+              <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.account_value_cny) }}</div>
+              <div style="font-size: 10px; color: #a87070; font-family: sans-serif; margin-top: 2px;">账号参考价值 ¥</div>
             </div>
             <div>
-              <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_games_count || 335 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">7%</span></div>
-              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">游戏数量</div>
+              <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_games_count) }}</div>
+              <div style="font-size: 10px; color: #a87070; font-family: sans-serif; margin-top: 2px;">游戏数</div>
             </div>
             <div>
-              <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.perfect_games_count || 0 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">0%</span></div>
-              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">完美游戏</div>
+              <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.achievements_count) }}</div>
+              <div style="font-size: 10px; color: #a87070; font-family: sans-serif; margin-top: 2px;">成就数</div>
             </div>
             <div>
-              <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 5.2 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">5%</span></div>
-              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">游戏时长 h</div>
+              <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_playtime_hours) }}</div>
+              <div style="font-size: 10px; color: #a87070; font-family: sans-serif; margin-top: 2px;">游戏时长 h</div>
             </div>
           </div>
         </div>
 
-        <!-- 5. XBOX CARD -->
+        <!-- 5. XBOX CARD (与授权信息页同一套卡片) -->
         <div v-else-if="authPlatformTab === 'Xbox'" style="background-color: #0b330b; border: 1px solid #145214; border-radius: 1rem; padding: 1rem; color: #ffffff;" class="space-y-3.5">
           <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;">
             <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
-              <div style="position: relative; width: 3.75rem; height: 3.75rem; border-radius: 9999px; overflow: hidden; flex-shrink: 0; border: 2px solid #22c55e; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.4);">
-                <img v-if="currentPlatformAccount.avatar_url" :src="currentPlatformAccount.avatar_url" alt="Xbox Avatar" style="width: 100%; height: 100%; object-fit: cover;">
-                <div v-else style="width: 100%; height: 100%; background-color: #107c10; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.25rem; color: #ffffff;">XB</div>
+              <div style="position: relative; width: 3.75rem; height: 3.75rem; border-radius: 0.5rem; overflow: hidden; flex-shrink: 0; border: 1px solid rgba(16,185,129,0.3); background-color: #052005;">
+                <img v-if="currentPlatformAccount.avatar_url" :src="currentPlatformAccount.avatar_url" alt="Xbox Gamerpic" style="width: 100%; height: 100%; object-fit: cover;">
+                <div v-else style="width: 100%; height: 100%; background-color: #0a3a0a; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.25rem; color: #ffffff;">XB</div>
               </div>
               <div style="min-width: 0;">
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                  <span style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ currentPlatformAccount.nickname || 'KUN8566' }}</span>
-                  <span style="font-size: 10px; font-weight: 700; color: #86efac; background-color: #052e16; border: 1px solid #14532d; border-radius: 9999px; padding: 2px 8px; flex-shrink: 0;">#36720</span>
+                <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff; line-height: 1.2;">{{ accountText(currentPlatformAccount.nickname) }}</div>
+                <div style="font-size: 0.75rem; color: #70a870; margin-top: 2px;">{{ currentPlatformAccount.online_status || '离线' }}</div>
+                <div style="background-color: #062406; border: 1px solid #0d4d0d; border-radius: 0.375rem; padding: 2px 8px; font-size: 11px; color: #ffffff; display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; white-space: nowrap;">
+                  <span>本月获得 Ⓖ {{ accountNumber(currentPlatformAccount.month_gamerscore) }}</span>
+                  <template v-if="currentPlatformAccount.friend_rank">
+                    <span style="color: rgba(255,255,255,0.3);">|</span>
+                    <span>好友排名 {{ currentPlatformAccount.friend_rank }}</span>
+                  </template>
                 </div>
-                <div style="font-size: 0.75rem; color: #86efac; margin-top: 4px; font-family: monospace;">全成就大师: 2款完美</div>
               </div>
             </div>
-            <div style="font-size: 0.75rem; color: #4ade80; white-space: nowrap; flex-shrink: 0;">上次更新: {{ formatSyncDate(currentPlatformAccount.last_sync_at) }}</div>
+            <div style="font-size: 0.75rem; color: #70a870; white-space: nowrap; flex-shrink: 0;">上次更新: {{ formatSyncDate(currentPlatformAccount.last_sync_at) }}</div>
           </div>
 
-          <div style="background-color: #062606; border: 1px solid #0f460f; border-radius: 0.625rem; padding: 0.75rem 0.375rem; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-family: ui-monospace, SFMono-Regular, monospace;">
-            <div>
-              <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_games_count || 108 }}<span style="font-size: 9px; color: #86efac; vertical-align: top; margin-left: 2px;">7%</span></div>
-              <div style="font-size: 10px; color: #86efac; font-family: sans-serif;">游戏数量</div>
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-family: monospace; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.15);">
+            <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 2px;">
+              <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.total_games_count) }}</div>
+              <div style="font-size: 10px; color: #70a870; font-family: sans-serif; margin-top: 2px;">游戏数量</div>
             </div>
-            <div>
-              <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.gamerscore || 7116 }}<span style="font-size: 9px; color: #86efac; vertical-align: top; margin-left: 2px;">21%</span></div>
-              <div style="font-size: 10px; color: #86efac; font-family: sans-serif;">Gamerscore</div>
+            <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 2px;">
+              <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.gamerscore) }}</div>
+              <div style="font-size: 10px; color: #70a870; font-family: sans-serif; margin-top: 2px;">成就点数</div>
             </div>
-            <div>
-              <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.perfect_games_count || 2 }}<span style="font-size: 9px; color: #86efac; vertical-align: top; margin-left: 2px;">1%</span></div>
-              <div style="font-size: 10px; color: #86efac; font-family: sans-serif;">完美游戏</div>
+            <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 2px;">
+              <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.perfect_games_count) }}</div>
+              <div style="font-size: 10px; color: #70a870; font-family: sans-serif; margin-top: 2px;">完美成就游戏数</div>
             </div>
-            <div>
-              <div style="font-size: 0.95rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.perfect_rate || '67%' }}<span style="font-size: 9px; color: #86efac; vertical-align: top; margin-left: 2px;">9%</span></div>
-              <div style="font-size: 10px; color: #86efac; font-family: sans-serif;">全成就率</div>
+            <div style="padding: 0 2px;">
+              <div style="font-size: 1rem; font-weight: 700; color: #ffffff;">{{ accountNumber(currentPlatformAccount.unplayed_games_count) }}</div>
+              <div style="font-size: 10px; color: #70a870; font-family: sans-serif; margin-top: 2px;">游戏吃灰数</div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 未绑定账号或需重新绑定授权时的凭证输入区 -->
-      <div v-if="!currentPlatformAccount" class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3">
-        <!-- 1. STEAM 授权输入 -->
-        <div v-if="authPlatformTab === 'Steam'" class="space-y-2.5">
-          <div class="text-xs font-bold text-slate-800 flex items-center justify-between">
-            <span>连接 Steam 玩家账号</span>
-            <span class="text-[10px] text-slate-400 font-normal">支持 SteamID64 或个性主页链接</span>
+      <!-- 未绑定账号或需重新绑定授权时的凭证输入区：与授权信息页同一套操作 -->
+      <p v-if="currentPlatformSessionError && !currentPlatformAccount" class="px-1 text-[11px] leading-5 text-rose-600">{{ currentPlatformSessionError }}</p>
+      <div v-if="!isCurrentPlatformReadyToSync" class="space-y-3">
+        <!-- Steam 操作 -->
+        <div v-if="authPlatformTab === 'Steam'" class="space-y-3">
+          <div class="p-3 bg-slate-50 border border-slate-200/80 rounded-2xl space-y-2.5">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-800">
+              <span class="flex items-center gap-1.5">
+                <i data-lucide="user-check" class="w-3.5 h-3.5 text-blue-600"></i>
+                <span>录入 Steam 账号</span>
+              </span>
+              <span class="text-[11px] text-slate-400 font-normal">支持 SteamID64 / 主页链接</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input v-model="steamIdInput" @keyup.enter="submitSteamIdAndSync" type="text"
+                     placeholder="输入 17位数字 SteamID64 或个人主页链接"
+                     class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:border-blue-500 outline-none">
+              <button @click="submitSteamIdAndSync" :disabled="steamConnecting"
+                      class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition cursor-pointer shrink-0 disabled:opacity-50">
+                <span>{{ steamConnecting ? '正在验证...' : '绑定并同步' }}</span>
+              </button>
+            </div>
+            <p class="text-[11px] leading-4 text-slate-400">
+              💡 提示：输入 SteamID64（如 <code>76561198...</code>）或个人主页链接（如 <code>https://steamcommunity.com/id/你的后缀</code>）。请确保 Steam 个人资料中<strong>「游戏详情」设为公开</strong>。也可直接在 <code>.env</code> 中配置 <code>STEAM_ID64</code>。
+            </p>
           </div>
-          <div class="flex gap-2">
-            <input v-model.trim="steamIdInput" @input="steamAuthorizationFeedback = null" :disabled="steamConnecting || platformSyncModalLoading" type="text" placeholder="输入 17位 SteamID64 或主页链接" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-blue-500">
-            <button type="button" @click="connectSteamAccount" :disabled="steamConnecting || !steamIdInput || platformSyncModalLoading" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer shrink-0">
-              {{ steamConnecting ? '验证中…' : '确认绑定' }}
-            </button>
+
+          <div class="relative flex items-center justify-center my-1">
+            <div class="border-t border-slate-200 w-full"></div>
+            <span class="bg-white px-2 text-[10px] text-slate-400 absolute">或者</span>
           </div>
-          <p v-if="steamAuthorizationFeedback" :class="steamAuthorizationFeedback.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-rose-50 border-rose-200 text-rose-700'" class="rounded-xl border px-3 py-2 text-xs font-semibold">
-            {{ steamAuthorizationFeedback.message }}
-          </p>
+
+          <button @click="connectSteamAccount" :disabled="steamConnecting"
+                  class="w-full py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            <span>{{ steamConnecting ? '正在前往 Steam 授权...' : '前往 Steam 官方一键 OAuth 登录绑定' }}</span>
+          </button>
         </div>
 
-        <!-- 2. PSN 授权输入 -->
-        <div v-else-if="authPlatformTab === 'PSN'" class="space-y-2.5">
-          <div class="text-xs font-bold text-slate-800 flex items-center justify-between">
-            <span>配置 PlayStation NPSSO 凭据</span>
-            <a href="https://ca.account.sony.com/api/v1/ssocookie" target="_blank" class="text-[10px] text-blue-600 font-semibold hover:underline">获取 64位 NPSSO</a>
+        <!-- PSN 操作 -->
+        <div v-else-if="authPlatformTab === 'PSN'" class="space-y-3">
+          <a href="https://ca.account.sony.com/api/v1/ssocookie" target="_blank" rel="noopener noreferrer"
+             class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs">
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+            <span>前往 PlayStation 官方获取 NPSSO</span>
+          </a>
+          <div class="flex items-center gap-2">
+            <input v-model="psnTokenInput" type="text" placeholder="粘贴页面返回的 64 位 npsso 字符串"
+                   class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none">
+            <button @click="submitPsnTokenAndSync" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition cursor-pointer shrink-0">
+              绑定
+            </button>
           </div>
-          <div class="flex gap-2">
-            <input v-model.trim="psnTokenInput" type="password" placeholder="粘贴索尼官方 64 位 NPSSO 凭证" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-blue-500 font-mono">
-            <button type="button" @click="savePsnToken" :disabled="!psnTokenInput" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer shrink-0">
-              保存配置
+          <p class="text-[11px] text-slate-400">提示：先打开
+            <a href="https://ca.account.sony.com/api/v1/ssocookie" target="_blank" rel="noopener noreferrer" class="text-blue-600 font-bold underline">索尼 NPSSO 页面</a>；
+            未登录会先进入账号登录，完成后复制 <code>npsso</code> 字段粘贴即可。</p>
+        </div>
+
+        <!-- Switch 操作 -->
+        <div v-else-if="authPlatformTab === 'Switch'" class="space-y-3">
+          <button @click="openNintendoAuthorization" :disabled="nintendoAuthorizationLoading"
+                  class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer">
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+            <span>{{ nintendoAuthorizationLoading ? '正在生成授权链接...' : '前往任天堂官方授权' }}</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <input v-model="nintendoSessionInput" type="text" placeholder="或粘贴 Session Token / 授权代码"
+                   class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none">
+            <button @click="submitNintendoTokenAndSync" class="px-4 py-2 bg-rose-600 text-white rounded-xl font-bold text-xs hover:bg-rose-700 transition cursor-pointer shrink-0">
+              绑定
             </button>
           </div>
         </div>
 
-        <!-- 3. SWITCH 授权输入 -->
-        <div v-else-if="authPlatformTab === 'Switch'" class="space-y-2.5">
-          <div class="text-xs font-bold text-slate-800 flex items-center justify-between">
-            <span>连接 Nintendo Account</span>
-            <button type="button" @click="openNintendoAuthorization" :disabled="nintendoConnecting || nintendoAuthorizationLoading" class="text-[10px] text-red-600 font-bold hover:underline cursor-pointer">
-              {{ nintendoAuthorizationLoading ? '生成中…' : '打开任天堂授权页' }}
+        <!-- Xbox 操作 -->
+        <div v-else-if="authPlatformTab === 'Xbox'" class="space-y-3">
+          <button @click="openXboxAuthorization"
+                  class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs">
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+            <span>前往 OpenXBL 授权并获取 API Key</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <input v-model="xboxApiKeyInput" type="text" placeholder="粘贴 OpenXBL API Key"
+                   class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-emerald-500 outline-none">
+            <button @click="submitXboxKeyAndSync" class="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs hover:bg-emerald-700 transition cursor-pointer shrink-0">
+              绑定
             </button>
           </div>
-          <div class="flex gap-2">
-            <input v-model.trim="nintendoRedirectUrl" :disabled="nintendoConnecting || !nintendoSessionId" type="text" placeholder="粘贴 npf…://auth#session_token_code=… 完整链接" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-red-500 disabled:bg-slate-100 font-mono">
-            <button type="button" @click="connectNintendoAccount" :disabled="nintendoConnecting || !nintendoSessionId || !nintendoRedirectUrl" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer shrink-0">
-              {{ nintendoConnecting ? '验证中…' : '确认' }}
-            </button>
-          </div>
+          <p class="text-[11px] text-slate-400">提示：使用微软账号登录 OpenXBL 后，在 Dashboard 复制 API Key 粘贴即可绑定 Xbox 账号。</p>
         </div>
 
-        <!-- 4. XBOX 授权输入 -->
-        <div v-else-if="authPlatformTab === 'Xbox'" class="space-y-2.5">
-          <div class="text-xs font-bold text-slate-800 flex items-center justify-between">
-            <span>配置 OpenXBL API Key</span>
-            <a href="https://xbl.io/profile" target="_blank" class="text-[10px] text-emerald-600 font-semibold hover:underline">前往 xbl.io 获取 Key</a>
-          </div>
-          <div class="flex gap-2">
-            <input v-model.trim="xboxApiKeyInput" type="password" placeholder="粘贴 OpenXBL API Key" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-emerald-500 font-mono">
-            <button type="button" @click="saveXboxKey" :disabled="!xboxApiKeyInput" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer shrink-0">
-              保存配置
+        <!-- Epic 操作 -->
+        <div v-else-if="authPlatformTab === 'Epic'" class="space-y-3">
+          <button @click="openEpicAuthorization"
+                  class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs">
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+            <span>前往 Epic 官方授权页获取授权码</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <input v-model="epicAuthorizationInput" type="text" placeholder="粘贴 authorizationCode 的值"
+                   class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-slate-500 outline-none">
+            <button @click="connectEpicAccount" class="px-4 py-2 bg-slate-900 text-white rounded-xl font-bold text-xs hover:bg-slate-800 transition cursor-pointer shrink-0">
+              绑定
             </button>
           </div>
-        </div>
-
-        <!-- 5. EPIC 授权输入 -->
-        <div v-else-if="authPlatformTab === 'Epic'" class="space-y-2.5">
-          <div class="text-xs font-bold text-slate-800 flex items-center justify-between">
-            <span>输入 Epic authorizationCode</span>
-            <a href="https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code" target="_blank" class="text-[10px] text-red-600 font-semibold hover:underline">获取授权码</a>
-          </div>
-          <div class="flex gap-2">
-            <input v-model="epicAuthorizationCode" type="text" placeholder="粘贴 authorizationCode 授权代码" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-red-500 font-mono">
-            <button type="button" @click="connectEpicAccount" :disabled="!epicAuthorizationCode || epicConnecting" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer shrink-0">
-              {{ epicConnecting ? '验证中…' : '确认' }}
-            </button>
-          </div>
+          <p class="text-[11px] text-slate-400">提示：登录 Epic 后页面会返回 JSON，只复制 <code>authorizationCode</code> 对应的值并立刻确认（有效期很短）。</p>
         </div>
       </div>
 
@@ -3217,18 +3309,17 @@
       <!-- 底部操作与同步栏 -->
       <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
         <div>
-          <button v-if="currentPlatformAccount" @click="unbindCurrentPlatformAccount(authPlatformTab)" class="text-xs text-rose-600 font-bold hover:underline cursor-pointer">
-            解除该平台授权绑定
+          <button v-if="isCurrentPlatformReadyToSync || currentPlatformAccount" @click="unbindCurrentPlatformAccount(authPlatformTab)" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/60 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shrink-0">
+            <i data-lucide="link-2-off" class="w-3.5 h-3.5"></i>
+            <span>解除绑定</span>
           </button>
         </div>
-        <div class="flex items-center gap-2">
-          <button @click="closePlatformSyncModal" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
-            关闭
-          </button>
-          <button @click="startCurrentPlatformSync" :disabled="platformSyncState.status === 'running' || platformSyncState.status === 'syncing'"
+        <div>
+          <button @click="startCurrentPlatformSync" 
+                  :disabled="platformSyncState.status === 'running' || platformSyncState.status === 'syncing' || (!currentPlatformAccount && !isCurrentPlatformReadyToSync && !canTriggerBottomSync)"
                   class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5" :class="{ 'animate-spin': platformSyncState.status === 'running' || platformSyncState.status === 'syncing' }"></i>
-            <span>{{ (platformSyncState.status === 'running' || platformSyncState.status === 'syncing') ? '正在同步中...' : '立即同步' }}</span>
+            <span>{{ (platformSyncState.status === 'running' || platformSyncState.status === 'syncing') ? '正在同步中...' : (currentPlatformAccount || isCurrentPlatformReadyToSync ? '立即同步' : '绑定并同步') }}</span>
           </button>
         </div>
       </div>
@@ -3503,7 +3594,6 @@ createApp({
     // ==================== 多主机与 PC 数字版游戏库增量对账同步模块 ====================
     const showPlatformSyncModal = ref(false);
     const platformSyncModalLoading = ref(false);
-    const currentPlatformAccount = ref(null);
     const steamIdInput = ref('');
     const steamConnecting = ref(false);
     const steamAuthorizationFeedback = ref(null);
@@ -3540,7 +3630,7 @@ createApp({
     });
 
     const currentPlatformSyncType = computed(() => {
-      const p = (currentView.value === 'auth_view' ? authPlatformTab.value : selectedPlatform.value) || '';
+      const p = (showPlatformSyncModal.value || currentView.value === 'auth_view' ? authPlatformTab.value : selectedPlatform.value) || '';
       if (p === 'Steam' || p === 'STEAM' || p === 'PC / Steam') return 'STEAM';
       if (p === 'Epic' || p === 'EPIC' || p === 'PC / Epic') return 'EPIC';
       if (p === 'PSN' || p.includes('PlayStation') || p.includes('PS')) return 'PSN';
@@ -3555,7 +3645,19 @@ createApp({
 
     const isCurrentPlatformReadyToSync = computed(() => {
       const pType = currentPlatformSyncType.value;
-      return !!platformReadyMap.value[pType];
+      return !!platformReadyMap.value[pType] || !!platformAccountsMap.value[pType];
+    });
+
+    const canTriggerBottomSync = computed(() => {
+      if (isCurrentPlatformReadyToSync.value || currentPlatformAccount.value) return true;
+      const pType = currentPlatformSyncType.value;
+      if (pType === 'STEAM') return !!steamIdInput.value.trim();
+      if (pType === 'PSN') return !!psnTokenInput.value.trim();
+      if (pType === 'XBOX') return !!xboxApiKeyInput.value.trim();
+      if (pType === 'NINTENDO') return !!nintendoSessionInput.value.trim();
+      const epicInputVal = typeof epicAuthorizationInput.value === 'string' ? epicAuthorizationInput.value : (epicAuthorizationInput.value?.value || '');
+      if (pType === 'EPIC') return !!epicInputVal.trim();
+      return false;
     });
 
     const fetchAllPlatformsReadyStatus = async () => {
@@ -3569,13 +3671,39 @@ createApp({
       }
     };
 
+    const platformAccountsMap = ref({
+      STEAM: null,
+      PSN: null,
+      XBOX: null,
+      NINTENDO: null,
+      EPIC: null
+    });
+    const currentPlatformAccount = computed(() => {
+      return platformAccountsMap.value[currentPlatformSyncType.value] || null;
+    });
+
     const createIdlePlatformSyncState = () => ({
       status: 'idle', total_games: 0, processed: 0, new_added: 0, updated: 0,
       excluded_tools: 0, current_title: '', current_app_name: '', progress_percent: 0, error_msg: ''
     });
-    const platformSyncState = ref(createIdlePlatformSyncState());
-    const resetPlatformSyncState = () => {
-      platformSyncState.value = createIdlePlatformSyncState();
+    const platformSyncStatesMap = ref({
+      STEAM: createIdlePlatformSyncState(),
+      PSN: createIdlePlatformSyncState(),
+      XBOX: createIdlePlatformSyncState(),
+      NINTENDO: createIdlePlatformSyncState(),
+      EPIC: createIdlePlatformSyncState()
+    });
+    const platformSyncState = computed({
+      get: () => platformSyncStatesMap.value[currentPlatformSyncType.value] || createIdlePlatformSyncState(),
+      set: (val) => {
+        platformSyncStatesMap.value[currentPlatformSyncType.value] = val;
+      }
+    });
+    const resetPlatformSyncState = (pType = null) => {
+      const target = pType || currentPlatformSyncType.value;
+      if (platformSyncStatesMap.value[target]) {
+        platformSyncStatesMap.value[target] = createIdlePlatformSyncState();
+      }
     };
     // 完成态代表一次同步流程已完整结束，即使远端清单为空，也应以 100% 呈现。
     // 避免后端在“0 款游戏”时没有可累加的处理进度，导致完成提示与 0% 同时出现。
@@ -3753,17 +3881,18 @@ createApp({
       return null;
     });
 
-    const fetchCurrentPlatformAccount = async () => {
+    const fetchCurrentPlatformAccount = async (targetPlatformType = null) => {
+      const pType = targetPlatformType || currentPlatformSyncType.value;
       try {
-        const pType = currentPlatformSyncType.value;
-
         // 1. 先查询后端是否已有已登录或已配置的账号状态
         let res = await axios.get(`${API_BASE}/sync/account?platform=${pType}`);
-        currentPlatformHasEnvKey.value = !!res.data.has_env_key;
-        currentPlatformEnvVarName.value = res.data.env_var_name || '';
-        currentPlatformAccount.value = res.data.account || null;
-        currentPlatformSessionError.value = res.data.session_error || '';
-        platformReadyMap.value[pType] = !!res.data.has_env_key;
+        if (pType === currentPlatformSyncType.value) {
+          currentPlatformHasEnvKey.value = !!res.data.has_env_key;
+          currentPlatformEnvVarName.value = res.data.env_var_name || '';
+          currentPlatformSessionError.value = res.data.session_error || '';
+        }
+        platformAccountsMap.value[pType] = res.data.account || null;
+        platformReadyMap.value[pType] = res.data.ready != null ? !!res.data.ready : !!res.data.has_env_key;
 
         // 2. 仅当后端尚未建立会话或未绑定时，才尝试使用本地 localStorage 凭据进行静默激活
         if (!res.data.has_env_key || !res.data.account) {
@@ -3783,10 +3912,12 @@ createApp({
                   });
                   if (bindRes && bindRes.data && bindRes.data.status === 'success') {
                     res = await axios.get(`${API_BASE}/sync/account?platform=${pType}`);
-                    currentPlatformHasEnvKey.value = !!res.data.has_env_key;
-                    currentPlatformEnvVarName.value = res.data.env_var_name || '';
-                    currentPlatformAccount.value = res.data.account || null;
-                    platformReadyMap.value[pType] = !!res.data.has_env_key;
+                    if (pType === currentPlatformSyncType.value) {
+                      currentPlatformHasEnvKey.value = !!res.data.has_env_key;
+                      currentPlatformEnvVarName.value = res.data.env_var_name || '';
+                    }
+                    platformAccountsMap.value[pType] = res.data.account || null;
+                    platformReadyMap.value[pType] = res.data.ready != null ? !!res.data.ready : !!res.data.has_env_key;
                   }
                 }
               } catch (e) {
@@ -3810,10 +3941,12 @@ createApp({
                   });
                   if (bindRes && bindRes.data && bindRes.data.status === 'success') {
                     res = await axios.get(`${API_BASE}/sync/account?platform=${pType}`);
-                    currentPlatformHasEnvKey.value = !!res.data.has_env_key;
-                    currentPlatformEnvVarName.value = res.data.env_var_name || '';
-                    currentPlatformAccount.value = res.data.account || null;
-                    platformReadyMap.value[pType] = !!res.data.has_env_key;
+                    if (pType === currentPlatformSyncType.value) {
+                      currentPlatformHasEnvKey.value = !!res.data.has_env_key;
+                      currentPlatformEnvVarName.value = res.data.env_var_name || '';
+                    }
+                    platformAccountsMap.value[pType] = res.data.account || null;
+                    platformReadyMap.value[pType] = res.data.ready != null ? !!res.data.ready : !!res.data.has_env_key;
                   }
                 }
               } catch (e) {
@@ -3824,7 +3957,7 @@ createApp({
         }
 
         // 3. 如果依然未配置或失效，清理对应的临时本地存储
-        if (!currentPlatformHasEnvKey.value && !currentPlatformAccount.value) {
+        if (!res.data.has_env_key && !platformAccountsMap.value[pType]) {
           if (pType === 'NINTENDO') {
             localStorage.removeItem('game_vault_auth_nintendo');
           } else if (pType === 'EPIC') {
@@ -3835,6 +3968,12 @@ createApp({
         }
       } catch (e) {
         console.error('获取平台绑定账号失败:', e);
+        platformAccountsMap.value[pType] = null;
+        if (pType === currentPlatformSyncType.value) {
+          currentPlatformHasEnvKey.value = false;
+          currentPlatformSessionError.value = '无法获取授权状态，请稍后重试。';
+        }
+        platformReadyMap.value[pType] = false;
       }
     };
 
@@ -3856,27 +3995,31 @@ createApp({
       return v;
     };
 
-    const openPlatformAuthModal = (targetPlatform) => {
-      let p = targetPlatform || selectedPlatform.value || 'PSN';
-      if (p === 'PlayStation 5' || p === 'PlayStation 4' || p === 'PlayStation') p = 'PSN';
-      else if (p === 'Nintendo Switch' || p === 'Nintendo Switch 2' || p === 'Nintendo') p = 'Switch';
-      else if (p === 'PC / Steam') p = 'Steam';
-      else if (p === 'Xbox Series X|S' || p === 'Xbox One' || p === 'Xbox 360') p = 'Xbox';
-      else if (p === 'PC / Epic' || p === 'Epic Games') p = 'Epic';
-      
-      authPlatformTab.value = p;
-      openCurrentPlatformSyncModal();
-    };
-
-    // 顶部“同步 XX 库”仅打开授权/确认弹窗；实际同步只能由弹窗内的“立即同步”发起。
-    const requestPlatformSync = (targetPlatform) => {
-      openPlatformAuthModal(targetPlatform);
-    };
-
-    const openCurrentPlatformSyncModal = () => {
+    const openAuthViewForPlatform = (targetPlatform) => {
       closeAllDrawers();
+      showPlatformSyncModal.value = false;
+      const p = getPlatformDisplayLabel(targetPlatform || selectedPlatform.value || 'PSN');
+      const alreadyOnAuth = currentView.value === 'auth_view' && authPlatformTab.value === p;
+      const prevHash = window.location.hash;
+      authPlatformTab.value = p;
+      currentView.value = 'auth_view';
+      syncRouteHash();
+      // hash 未变时不会触发路由加载，需主动刷新当前平台卡片。
+      if (alreadyOnAuth || window.location.hash === prevHash) {
+        Promise.all([
+          fetchCurrentPlatformAccount(),
+          fetchAllPlatformsReadyStatus(),
+          fetchCurrentPlatformSyncStatus(true)
+        ]).finally(() => nextTick(() => refreshIcons()));
+      }
+      nextTick(() => refreshIcons());
+    };
+
+    const openCurrentPlatformSyncModal = (targetPlatform) => {
+      closeAllDrawers();
+      const p = getPlatformDisplayLabel(targetPlatform || selectedPlatform.value || 'Steam');
+      authPlatformTab.value = p;
       syncCompletionNotificationArmed = false;
-      resetPlatformSyncState();
       steamIdInput.value = '';
       steamAuthorizationFeedback.value = null;
       epicAuthorizationFeedback.value = null;
@@ -3890,11 +4033,19 @@ createApp({
       nextTick(() => refreshIcons());
 
       // 2. 再异步请求该平台的授权与账号信息
-      Promise.all([fetchCurrentPlatformAccount(), fetchCurrentPlatformSyncStatus(false)])
+      Promise.all([fetchCurrentPlatformAccount(), fetchCurrentPlatformSyncStatus(true)])
         .finally(() => {
           platformSyncModalLoading.value = false;
           nextTick(() => refreshIcons());
         });
+    };
+
+    const openPlatformAuthModal = (targetPlatform) => {
+      openCurrentPlatformSyncModal(targetPlatform);
+    };
+
+    const requestPlatformSync = (targetPlatform) => {
+      openCurrentPlatformSyncModal(targetPlatform);
     };
 
     const closePlatformSyncModal = () => {
@@ -3908,6 +4059,32 @@ createApp({
     const psnTokenInput = ref('');
     const xboxApiKeyInput = ref('');
     const nintendoSessionInput = ref('');
+
+    const PSN_AUTH_URL = 'https://ca.account.sony.com/api/v1/ssocookie';
+    const XBOX_AUTH_URL = 'https://xbl.io/dashboard';
+    const EPIC_AUTH_URL = 'https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code';
+
+    const openExternalAuthorization = (url, blockedMessage) => {
+      const authWindow = window.open(url, '_blank', 'noopener');
+      if (!authWindow) {
+        setPlatformSyncFailure(blockedMessage);
+        return false;
+      }
+      nextTick(() => refreshIcons());
+      return true;
+    };
+
+    const openPsnAuthorization = () => {
+      openExternalAuthorization(PSN_AUTH_URL, '请允许浏览器打开 PlayStation 授权页面。');
+    };
+
+    const openXboxAuthorization = () => {
+      openExternalAuthorization(XBOX_AUTH_URL, '请允许浏览器打开 OpenXBL 授权页面。');
+    };
+
+    const openEpicAuthorization = () => {
+      openExternalAuthorization(EPIC_AUTH_URL, '请允许浏览器打开 Epic 官方授权页面。');
+    };
 
     const connectSteamAccount = async () => {
       const authWindow = window.open(`${API_BASE}/steam/auth`, '_blank');
@@ -3933,7 +4110,6 @@ createApp({
         }));
         await fetchAllPlatformsReadyStatus();
         await fetchCurrentPlatformAccount();
-        await startCurrentPlatformSync();
       } catch (e) {
         setPlatformSyncFailure(e.response?.data?.detail || 'Steam 绑定失败，请检查输入。');
       }
@@ -3951,7 +4127,6 @@ createApp({
         });
         await fetchAllPlatformsReadyStatus();
         await fetchCurrentPlatformAccount();
-        await startCurrentPlatformSync();
       } catch (e) {
         setPlatformSyncFailure(e.response?.data?.detail || 'PSN 授权验证失败。');
       }
@@ -3973,7 +4148,6 @@ createApp({
         }));
         await fetchAllPlatformsReadyStatus();
         await fetchCurrentPlatformAccount();
-        await startCurrentPlatformSync();
       } catch (e) {
         setPlatformSyncFailure(e.response?.data?.detail || 'Epic 授权码无效或已过期。');
       } finally {
@@ -4022,7 +4196,6 @@ createApp({
         }
         await fetchAllPlatformsReadyStatus();
         await fetchCurrentPlatformAccount();
-        await startCurrentPlatformSync();
       } catch (e) {
         setPlatformSyncFailure(e.response?.data?.detail || '任天堂授权验证失败。');
       } finally {
@@ -4044,7 +4217,6 @@ createApp({
         });
         await fetchAllPlatformsReadyStatus();
         await fetchCurrentPlatformAccount();
-        await startCurrentPlatformSync();
       } catch (e) {
         setPlatformSyncFailure(e.response?.data?.detail || 'Xbox 授权验证失败。');
       }
@@ -4059,13 +4231,23 @@ createApp({
         if (currentPlatformSyncType.value === 'NINTENDO') {
           localStorage.removeItem('game_vault_auth_nintendo');
           nintendoAuthorizationFeedback.value = null;
+          nintendoSessionInput.value = '';
+          nintendoRedirectUrl.value = '';
         } else if (currentPlatformSyncType.value === 'EPIC') {
           localStorage.removeItem('game_vault_auth_epic');
           epicAuthorizationFeedback.value = null;
+          epicAuthorizationCode.value = '';
+          epicAuthorizationInput.value = '';
         } else if (currentPlatformSyncType.value === 'STEAM') {
           localStorage.removeItem('game_vault_auth_steam');
           steamAuthorizationFeedback.value = null;
           steamIdInput.value = '';
+        } else if (currentPlatformSyncType.value === 'PSN') {
+          localStorage.removeItem('game_vault_auth_psn');
+          psnTokenInput.value = '';
+        } else if (currentPlatformSyncType.value === 'XBOX') {
+          localStorage.removeItem('game_vault_auth_xbox');
+          xboxApiKeyInput.value = '';
         }
         showToast('已成功清除账号授权记录', 'info');
         await fetchCurrentPlatformAccount();
@@ -4077,8 +4259,25 @@ createApp({
     };
 
     const startCurrentPlatformSync = async () => {
+      const pType = currentPlatformSyncType.value;
+      if (!isCurrentPlatformReadyToSync.value && !currentPlatformAccount.value) {
+        if (pType === 'STEAM' && steamIdInput.value.trim()) {
+          return submitSteamIdAndSync();
+        }
+        if (pType === 'PSN' && psnTokenInput.value.trim()) {
+          return submitPsnTokenAndSync();
+        }
+        if (pType === 'XBOX' && xboxApiKeyInput.value.trim()) {
+          return submitXboxKeyAndSync();
+        }
+        if (pType === 'NINTENDO' && nintendoSessionInput.value.trim()) {
+          return submitNintendoTokenAndSync();
+        }
+        if (pType === 'EPIC' && epicAuthorizationInput.value && epicAuthorizationInput.value.trim()) {
+          return connectEpicAccount();
+        }
+      }
       try {
-        const pType = currentPlatformSyncType.value;
         await axios.post(`${API_BASE}/sync/start`, {
           platform: pType
         });
@@ -4103,32 +4302,41 @@ createApp({
       }
     };
 
-    const fetchCurrentPlatformSyncStatus = async (includeFinished = false) => {
+    const fetchCurrentPlatformSyncStatus = async (includeFinished = false, targetPlatformType = null) => {
       try {
-        const pType = currentPlatformSyncType.value;
+        const pType = targetPlatformType || currentPlatformSyncType.value;
         const res = await axios.get(`${API_BASE}/sync/status?platform=${pType}`);
         const isActive = res.data.status === 'running' || res.data.status === 'syncing';
-        // 打开卡片时只恢复仍在运行的任务；已完成或失败的历史状态必须被清理。
-        if (!includeFinished && !isActive) return res.data;
-        const prevStatus = platformSyncState.value.status;
-        platformSyncState.value = res.data;
-        if (res.data.status === 'completed' && prevStatus !== 'completed' && syncCompletionNotificationArmed) {
-          syncCompletionNotificationArmed = false;
-          await fetchGames();
-          await fetchStats();
-          await fetchCurrentPlatformAccount();
-        } else if (res.data.status === 'failed' && prevStatus !== 'failed') {
-          const err = (res.data.error_msg || '').toLowerCase();
-          if (err.includes('token') || err.includes('授权') || err.includes('expired') || err.includes('unauthorized')) {
-            if (pType === 'NINTENDO') {
-              localStorage.removeItem('game_vault_auth_nintendo');
-            } else if (pType === 'EPIC') {
-              localStorage.removeItem('game_vault_auth_epic');
+        
+        // 如果任务处于运行中，确保前端轮询定时器正在工作
+        if (isActive && !platformSyncTimer) {
+          pollCurrentPlatformSyncStatus();
+        }
+
+        if (includeFinished || isActive) {
+          const prevStatus = (platformSyncStatesMap.value[pType] || {}).status;
+          platformSyncStatesMap.value[pType] = res.data;
+          
+          if (res.data.status === 'completed' && prevStatus !== 'completed' && syncCompletionNotificationArmed) {
+            syncCompletionNotificationArmed = false;
+            await fetchGames();
+            await fetchStats();
+            await fetchCurrentPlatformAccount(pType);
+            showToast(`${pType} 游戏库同步完成！`, 'success');
+          } else if (res.data.status === 'failed' && prevStatus !== 'failed') {
+            const err = (res.data.error_msg || '').toLowerCase();
+            if (err.includes('token') || err.includes('授权') || err.includes('expired') || err.includes('unauthorized')) {
+              if (pType === 'NINTENDO') {
+                localStorage.removeItem('game_vault_auth_nintendo');
+              } else if (pType === 'EPIC') {
+                localStorage.removeItem('game_vault_auth_epic');
+              }
+              await fetchCurrentPlatformAccount(pType);
+              await fetchAllPlatformsReadyStatus();
             }
-            await fetchCurrentPlatformAccount();
-            await fetchAllPlatformsReadyStatus();
           }
         }
+        return res.data;
       } catch (e) {
         console.error('获取同步状态失败:', e);
       }
@@ -4154,13 +4362,7 @@ createApp({
     };
 
     const formatSyncDate = (dtStr) => {
-      if (!dtStr) {
-        const now = new Date();
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, '0');
-        const d = String(now.getDate()).padStart(2, '0');
-        return `${y}${m}${d}`;
-      }
+      if (!dtStr) return '从未同步';
       const str = String(dtStr).trim();
       const digits = str.replace(/\D/g, '');
       if (digits.length >= 8) {
@@ -4173,11 +4375,22 @@ createApp({
         const day = String(d.getDate()).padStart(2, '0');
         return `${y}${m}${day}`;
       }
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const day = String(now.getDate()).padStart(2, '0');
-      return `${y}${m}${day}`;
+      return '从未同步';
+    };
+
+    const accountNumber = (value) => {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : 0;
+    };
+
+    const accountText = (value, fallback = '未命名账号') => {
+      const text = String(value == null ? '' : value).trim();
+      return text || fallback;
+    };
+
+    const accountInitial = (value) => {
+      const text = accountText(value, '?');
+      return text.charAt(0).toUpperCase();
     };
 
     // ==================== 硬件资产管理模块 (Hardware Assets) ====================
@@ -6050,7 +6263,13 @@ createApp({
     const onSelectAuthPlatform = (p) => {
       if (authPlatformTab.value === p) return;
       authPlatformTab.value = p;
-      syncRouteHash();
+      if (currentView.value === 'auth_view') {
+        syncRouteHash();
+      }
+      Promise.all([
+        fetchCurrentPlatformAccount(),
+        fetchCurrentPlatformSyncStatus(true)
+      ]).finally(() => nextTick(() => refreshIcons()));
       setTimeout(() => refreshIcons(), 50);
     };
 
@@ -6194,21 +6413,14 @@ createApp({
       // 2. 精确根据当前 Hash 路由只加载当前页面所需的数据，杜绝冗余请求
       await handleHashRoute();
 
-      // 3. 检测第三方平台同步 OAuth 授权回调
+      // 3. 检测第三方平台同步 OAuth 授权回调，打开同步弹窗
       if (window.location.hash.includes('steam_auth_success')) {
-        window.location.hash = '';
-        await fetchAllPlatformsReadyStatus();
-        authPlatformTab.value = 'Steam';
-        platformSyncState.value = {
-          status: 'authorization_completed', total_games: 0, processed: 0, new_added: 0, updated: 0,
-          excluded_tools: 0, current_title: '', current_app_name: '', progress_percent: 0, error_msg: ''
-        };
-        showPlatformSyncModal.value = true;
+        openCurrentPlatformSyncModal('Steam');
+        showToast('Steam 官方授权完成，可立即同步游戏库', 'success');
       } else if (window.location.hash.includes('steam_auth_error')) {
-        window.location.hash = '';
-        authPlatformTab.value = 'Steam';
+        openCurrentPlatformSyncModal('Steam');
         setPlatformSyncFailure('Steam 官方授权验证失败，请重新授权。');
-        showPlatformSyncModal.value = true;
+        showToast('Steam 官方授权验证失败，请重新授权', 'error');
       }
 
       // 4. 页面就绪
@@ -6217,6 +6429,15 @@ createApp({
       setupIntersectionObserver();
       
       window.addEventListener('hashchange', handleHashRoute);
+
+      window.addEventListener('message', async (e) => {
+        if (e.data && e.data.type === 'STEAM_AUTH_SUCCESS') {
+          showToast('Steam 官方授权完成！已自动连接账号', 'success');
+          await fetchCurrentPlatformAccount('STEAM');
+          await fetchAllPlatformsReadyStatus();
+          nextTick(() => refreshIcons());
+        }
+      });
 
       window.addEventListener('click', (e) => {
         if (!e.target.closest('.sort-dropdown-container')) {
@@ -6274,14 +6495,14 @@ createApp({
 
       // 多主机与 PC 数字版游戏库同步导出变量与方法
       authPlatformTab, onSelectAuthPlatform,
-      syncPlatformOptions, openPlatformAuthModal, requestPlatformSync, getPlatformDisplayLabel,
+      syncPlatformOptions, openPlatformAuthModal, openAuthViewForPlatform, requestPlatformSync, getPlatformDisplayLabel,
       canShowPlatformSyncButton, platformSyncConfig, showPlatformSyncModal, currentPlatformAccount, currentPlatformHasEnvKey,
       platformReadyMap, isCurrentPlatformReadyToSync, fetchAllPlatformsReadyStatus,
       psnTokenInput, xboxApiKeyInput, nintendoSessionInput,
       submitSteamIdAndSync, submitPsnTokenAndSync, submitNintendoTokenAndSync, submitXboxKeyAndSync,
       currentPlatformEnvVarName, currentPlatformSessionError, currentPlatformSyncType, platformSyncState, platformSyncProgressPercent, platformSyncSummary, platformSyncModalLoading, steamIdInput, steamConnecting, steamAuthorizationFeedback, epicAuthorizationCode, epicAuthorizationInput, epicConnecting, epicAuthorizationFeedback, nintendoAuthorizationUrl, nintendoSessionId, nintendoRedirectUrl, nintendoAuthorizationLoading, nintendoConnecting, nintendoAuthorizationFeedback, confirmation,
       openCurrentPlatformSyncModal, closePlatformSyncModal, unbindCurrentPlatformAccount,
-      startCurrentPlatformSync, cancelCurrentPlatformSync, connectSteamAccount, connectEpicAccount, openNintendoAuthorization, connectNintendoAccount, requestConfirmation, resolveConfirmation, formatDateTime, formatSyncDate,
+      startCurrentPlatformSync, cancelCurrentPlatformSync, connectSteamAccount, connectEpicAccount, openNintendoAuthorization, openPsnAuthorization, openXboxAuthorization, openEpicAuthorization, connectNintendoAccount, requestConfirmation, resolveConfirmation, formatDateTime, formatSyncDate, accountNumber, accountText, accountInitial,
 
       // 硬件设备导出变量与方法
       hardwareCategoryTabs, hardwareCategoryOptions, hardwareStatusOptions, hardwareConditionOptions, hardwarePurchaseChannels,

@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     # Steam Web API 官方凭证 (https://steamcommunity.com/dev/apikey)
     STEAM_WEB_API_KEY: str = ""
     STEAM_ID64: str = ""
+    STEAM_64_ID: str = ""  # 兼容别名命名，支持在 .env 中直接配置 STEAM_64_ID
     
     # 通用网络代理配置 (供 Steam, PSN, Xbox, Nintendo, IGDB 同步使用，例如: http://127.0.0.1:7890 或 http://127.0.0.1:7897)
     PROXY_URL: str = ""
@@ -104,6 +105,11 @@ class Settings(BaseSettings):
     def effective_proxy_url(self) -> str:
         self.reload_if_changed()
         return (self.PROXY_URL or self.STEAM_PROXY_URL or "").strip()
+
+    @property
+    def effective_steam_id64(self) -> str:
+        self.reload_if_changed()
+        return (self.STEAM_64_ID or self.STEAM_ID64 or "").strip()
 
 settings = Settings()
 

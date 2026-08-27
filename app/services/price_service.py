@@ -93,9 +93,12 @@ def official_price_to_cny(official_price: Optional[str]) -> Optional[float]:
     if is_free_official_price(text):
         return 0.0
 
+    # 清除逗号千分位，如 6,578 JPY
+    clean_text = text.replace(",", "")
+
     cny = (
-        re.search(r"[¥￥]\s*([\d.]+)", text)
-        or re.search(r"([\d.]+)\s*(?:元|RMB|CNY)", text, re.I)
+        re.search(r"[¥￥]\s*([\d.]+)", clean_text)
+        or re.search(r"([\d.]+)\s*(?:元|RMB|CNY)", clean_text, re.I)
     )
     if cny:
         value = round(float(cny.group(1)), 2)
@@ -103,29 +106,29 @@ def official_price_to_cny(official_price: Optional[str]) -> Optional[float]:
 
     hkd = re.search(
         r"(?:HKD|HK\$|港币)\s*([\d.]+)|([\d.]+)\s*(?:HKD|HK\$|港币)",
-        text,
+        clean_text,
         re.I,
     )
     if hkd:
         value = round(float(hkd.group(1) or hkd.group(2)) * 0.92, 2)
         return value if value > 0 else None
 
-    usd = re.search(r"\$\s*([\d.]+)|([\d.]+)\s*USD", text, re.I)
+    usd = re.search(r"\$\s*([\d.]+)|([\d.]+)\s*USD", clean_text, re.I)
     if usd:
         value = round(float(usd.group(1) or usd.group(2)) * 7.25, 2)
         return value if value > 0 else None
 
-    gbp = re.search(r"£\s*([\d.]+)|([\d.]+)\s*(?:GBP|英镑)", text, re.I)
+    gbp = re.search(r"£\s*([\d.]+)|([\d.]+)\s*(?:GBP|英镑)", clean_text, re.I)
     if gbp:
         value = round(float(gbp.group(1) or gbp.group(2)) * 9.3, 2)
         return value if value > 0 else None
 
-    eur = re.search(r"€\s*([\d.]+)|([\d.]+)\s*(?:EUR|欧元)", text, re.I)
+    eur = re.search(r"€\s*([\d.]+)|([\d.]+)\s*(?:EUR|欧元)", clean_text, re.I)
     if eur:
         value = round(float(eur.group(1) or eur.group(2)) * 7.8, 2)
         return value if value > 0 else None
 
-    jpy = re.search(r"([\d.]+)\s*(?:JPY|日元)", text, re.I)
+    jpy = re.search(r"([\d.]+)\s*(?:JPY|日元)", clean_text, re.I)
     if jpy:
         value = round(float(jpy.group(1)) * 0.048, 2)
         return value if value > 0 else None

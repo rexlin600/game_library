@@ -48,14 +48,28 @@ _NINTENDO_CN_EN_ALIASES: tuple[tuple[str, str], ...] = (
 )
 
 
+import socket
+
+def _is_port_open(host: str, port: int, timeout: float = 0.2) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except (socket.timeout, ConnectionRefusedError, OSError):
+        return False
+
 def _http_options() -> list[dict]:
     options: list[dict] = []
     if settings.effective_proxy_url:
         options.append({"proxy": settings.effective_proxy_url})
+    
+    # 动态非阻塞探测本地常用代理端口
+    for p in (7897, 7890, 10808, 10809):
+        if _is_port_open("127.0.0.1", p, timeout=0.1):
+            options.append({"proxy": f"http://127.0.0.1:{p}"})
+            break
+
     options.extend((
         {"trust_env": True},
-        {"proxy": "http://127.0.0.1:7897"},
-        {"proxy": "http://127.0.0.1:7890"},
         {"trust_env": False},
     ))
     deduped = []
@@ -135,6 +149,11 @@ def search_queries_for(*titles: Optional[str]) -> list[str]:
         latin = _LATIN_TITLE.search(cleaned)
         if latin:
             add(latin.group(0).strip(" -:'"))
+        # 去除 Remastered / Legacy / 重置版 等版本后缀提取纯净根标题
+        root = re.sub(r"\b(remastered|legacy|hd|edition|goty|director's cut)\b", "", cleaned, flags=re.I).strip()
+        root = re.sub(r"(?:重置版|重制版|传承版|高清版|年度版)", "", root).strip()
+        if root and root != cleaned:
+            add(root)
     return queries
 
 
@@ -374,18 +393,123 @@ async def fetch_nintendo_standard_official_price(*titles: Optional[str]) -> Opti
     return None
 
 
+KNOWN_FREE_GAMES = {
+    "counter-strike 2", "counter strike 2", "cs2", "counter-strike: global offensive", "cs:go",
+    "pubg: battlegrounds", "pubg", "playerunknown's battlegrounds", "z1 battle royale", "z1",
+    "apex legends", "dota 2", "destiny 2", "warframe", "genshin impact", "honkai: star rail",
+    "fortnite", "fall guys", "overwatch 2", "team fortress 2", "path of exile", "brawlhalla",
+    "halo infinite", "yu-gi-oh! master duel", "smite", "world of tanks", "world of warships",
+    "lost ark", "naraka: bladepoint", "the sims 4", "marvel snap", "the cycle: frontier",
+    "eotv", "unturned", "vrchat", "roblox", "kartrider: drift", "crossfire: legion",
+    "the finals", "warface", "paladins", "splitgate", "super people", "delta force",
+    "valorant", "league of legends", "marvel rivals", "once human", "zenless zone zero",
+}
+
+def is_known_free_game(*titles: Optional[str]) -> bool:
+    for t in titles:
+        if not t:
+            continue
+        cleaned = re.sub(r"[™®:：\-_/]+", " ", t.lower()).strip()
+        norm = re.sub(r"\s+", " ", cleaned)
+        if norm in KNOWN_FREE_GAMES:
+            return True
+        for free_game in KNOWN_FREE_GAMES:
+            if len(free_game) >= 4 and (norm == free_game or norm.startswith(f"{free_game} ") or norm.endswith(f" {free_game}")):
+                return True
+    return False
+
+async def fetch_steam_storesearch_price(*titles: Optional[str]) -> Optional[str]:
+    """通过 Steam StoreSearch 官方接口检索标准版发售价（支持 CNY / USD 标准零售标价）"""
+    for query in search_queries_for(*titles):
+        for cc in ("cn", "us"):
+            payload = await _request_json(
+                "GET",
+                "https://store.steampowered.com/api/storesearch/",
+                params={"term": query, "l": "schinese", "cc": cc},
+            )
+            items = (payload or {}).get("items") or []
+            for item in items:
+                name = str(item.get("name") or "")
+                if not titles_match(query, name):
+                    continue
+                if is_unwanted_extra_edition(query, name):
+                    continue
+                price_block = item.get("price") or {}
+                initial_cents = price_block.get("initial") or price_block.get("final") or 0
+                currency = price_block.get("currency") or ("CNY" if cc == "cn" else "USD")
+                if initial_cents > 0:
+                    return format_store_price(initial_cents / 100.0, currency)
+    return None
+
+async def fetch_steam_appdetails_price(appid: int) -> Optional[str]:
+    """通过 Steam AppDetails 官方接口读取标准版发售价"""
+    if not appid:
+        return None
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+    }
+    for cc in ("cn", "us"):
+        for opt in _http_options():
+            try:
+                async with httpx.AsyncClient(timeout=10.0, headers=headers, **opt) as client:
+                    res = await client.get(
+                        f"https://store.steampowered.com/api/appdetails?appids={appid}&cc={cc}&l=schinese",
+                        cookies={"Steam_Language": "schinese", "birthtime": "283993201", "mature_content": "1"}
+                    )
+                if res.status_code != 200:
+                    continue
+                data = res.json() or {}
+                block = data.get(str(appid)) or {}
+                if not block.get("success"):
+                    continue
+                app_data = block.get("data") or {}
+                from app.services.price_service import extract_steam_standard_official_price
+                price = extract_steam_standard_official_price(app_data)
+                if price:
+                    return price
+            except Exception:
+                continue
+    return None
+
+
 async def fetch_standard_official_price(
     platform: str, *titles: Optional[str]
 ) -> Optional[str]:
-    """按平台从官方商店取标准版发售价。拿不到则返回 None，绝不编造。"""
+    """按平台从官方商店取标准版发售价，具备跨平台多级回退机制。拿不到则返回 None，绝不编造。"""
+    # 1. 优先检测是否为公认的免费游戏
+    if is_known_free_game(*titles):
+        return "免费游玩"
+
     plat = (platform or "").lower()
+
+    # 2. 尝试本平台的原生官方商店接口
+    price = None
     if "xbox" in plat:
-        return await fetch_xbox_standard_official_price(*titles)
-    if "play" in plat or plat.startswith("ps"):
-        return await fetch_psn_standard_official_price(*titles)
-    if "nintendo" in plat or "switch" in plat:
-        return await fetch_nintendo_standard_official_price(*titles)
-    # Epic 商店 GraphQL/页面被 Cloudflare 拦截，没有可稳定使用的官方价接口。
+        price = await fetch_xbox_standard_official_price(*titles)
+    elif "play" in plat or plat.startswith("ps"):
+        price = await fetch_psn_standard_official_price(*titles)
+    elif "nintendo" in plat or "switch" in plat:
+        price = await fetch_nintendo_standard_official_price(*titles)
+
+    if price:
+        return price
+
+    # 3. 跨平台 Steam StoreSearch 零售标价回退（覆盖 PC/Steam、PC/Epic 及绝大部分跨平台主机大作）
+    price = await fetch_steam_storesearch_price(*titles)
+    if price:
+        return price
+
+    # 4. 其它主机平台交叉回退（如 PSN / Xbox）
+    if "play" not in plat and not plat.startswith("ps"):
+        price = await fetch_psn_standard_official_price(*titles)
+        if price:
+            return price
+    if "xbox" not in plat:
+        price = await fetch_xbox_standard_official_price(*titles)
+        if price:
+            return price
+
     return None
 
 
