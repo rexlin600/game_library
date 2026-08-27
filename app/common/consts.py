@@ -102,8 +102,6 @@ REGION_FLAG_MAP: Dict[str, str] = {
     RegionEnum.HK.value: "🇭🇰",
     RegionEnum.JP.value: "🇯🇵",
     RegionEnum.CN.value: "🇨🇳",
-    RegionEnum.CN_SERVER.value: "🇨🇳",
-    RegionEnum.CN_STEAM.value: "🇨🇳",
     RegionEnum.TW.value: "🇨🇳",
     RegionEnum.US.value: "🇺🇸",
     RegionEnum.EU.value: "🇪🇺",

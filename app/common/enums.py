@@ -34,8 +34,6 @@ class RegionEnum(str, Enum):
     HK = "港区"
     JP = "日区"
     CN = "国行"
-    CN_SERVER = "国服"
-    CN_STEAM = "国区"
     TW = "台区"
     US = "美区"
     EU = "欧区"

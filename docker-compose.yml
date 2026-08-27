@@ -11,6 +11,9 @@ services:
       - ./static/banners:/app/static/banners
       - ./static/screenshots:/app/static/screenshots
       - ./static/hardware:/app/static/hardware
+    # 让容器内的 PROXY_URL 可指向宿主机代理（Docker Desktop 与 Linux Docker 均适用）。
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     env_file:
       - .env
     environment:

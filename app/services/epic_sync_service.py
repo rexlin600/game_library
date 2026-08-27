@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
+import httpx
 from sqlalchemy import select
 
 from app.core.config import settings
@@ -12,7 +13,13 @@ from app.core.database import AsyncSessionLocal
 from app.models.game import GameRepo, GameUserRepo, Game, UserCollection
 from app.services.igdb_service import igdb_service
 from app.services.image_service import image_service
-from app.services.price_service import official_price_text_from_payload, sync_reference_price
+from app.services.price_service import (
+    official_price_text_from_payload,
+    sync_reference_price,
+    is_missing_official_price,
+    usable_official_price,
+)
+from app.services.store_price_service import resolve_official_store_price
 from app.services.sync_reconciliation import remove_stale_synced_digital_collections
 from app.core.sync_logging import log_sync_failure
 
@@ -233,6 +240,14 @@ class EpicSyncService:
             return [], "Legendary 返回的游戏清单无法解析。"
         if not isinstance(payload, list):
             return [], "Legendary 返回的游戏清单格式异常。"
+
+        # Legendary 会在执行 list 时刷新过期的 access token；随后用该令牌读取
+        # Epic Library Service 的全量游玩时长，避免把所有新同步条目写成 0 小时。
+        playtime_by_artifact, playtime_error = await self._fetch_playtime_by_artifact()
+        if playtime_error:
+            log_sync_failure("EPIC", "读取游戏游玩时长", playtime_error)
+            return [], playtime_error
+
         games = []
         for item in payload:
             if not isinstance(item, dict) or item.get("is_dlc"):
@@ -243,8 +258,66 @@ class EpicSyncService:
                     "id": str(item.get("app_name") or title),
                     "title": title,
                     "official_price": official_price_text_from_payload(item),
+                    "play_hours": playtime_by_artifact.get(str(item.get("app_name") or title), 0.0),
                 })
         return games, None
+
+    async def _fetch_playtime_by_artifact(self) -> tuple[dict[str, float], Optional[str]]:
+        """读取 Epic Library Service 的官方累计时长（``totalTime`` 单位为分钟）。"""
+        user_file = self._user_file()
+        try:
+            with open(user_file, "r", encoding="utf-8") as f:
+                session = json.load(f)
+            account_id = str(session.get("account_id") or "").strip()
+            access_token = str(session.get("access_token") or "").strip()
+        except (OSError, ValueError, TypeError):
+            return {}, "无法读取 Epic 授权会话，无法安全同步游玩时长。请重新连接 Epic 账号。"
+        if not account_id or not access_token:
+            return {}, "Epic 授权会话缺少访问令牌，无法安全同步游玩时长。请重新连接 Epic 账号。"
+
+        url = (
+            "https://library-service.live.use1a.on.epicgames.com/"
+            f"library/api/public/playtime/account/{account_id}/all"
+        )
+        headers = {
+            "Authorization": f"Bearer {access_token}",
+            "User-Agent": "Legendary/0.21.0 (Game Library)",
+            "Accept": "application/json",
+        }
+        client_options = []
+        if settings.effective_proxy_url:
+            client_options.append({"proxy": settings.effective_proxy_url})
+        client_options.extend(({"trust_env": True}, {"trust_env": False}))
+        last_error: Optional[str] = None
+        for options in client_options:
+            try:
+                async with httpx.AsyncClient(timeout=15.0, headers=headers, **options) as client:
+                    response = await client.get(url)
+                if response.status_code in (401, 403):
+                    return {}, "Epic 授权已失效，无法读取游玩时长。请重新连接 Epic 账号。"
+                if response.status_code == 429:
+                    return {}, "Epic 游玩时长接口请求过于频繁，请稍后重试。"
+                if response.status_code != 200:
+                    last_error = f"Epic 游玩时长接口返回 HTTP {response.status_code}"
+                    continue
+                payload = response.json()
+                if not isinstance(payload, list):
+                    return {}, "Epic 游玩时长接口返回格式异常，已停止同步以避免覆盖为 0 小时。"
+                result: dict[str, float] = {}
+                for item in payload:
+                    if not isinstance(item, dict):
+                        continue
+                    artifact_id = str(item.get("artifactId") or "").strip()
+                    try:
+                        total_minutes = float(item.get("totalTime") or 0)
+                    except (TypeError, ValueError):
+                        continue
+                    if artifact_id and total_minutes >= 0:
+                        result[artifact_id] = round(total_minutes / 60.0, 1)
+                return result, None
+            except (httpx.HTTPError, ValueError) as exc:
+                last_error = type(exc).__name__
+        return {}, f"无法连接 Epic 游玩时长接口（{last_error or '未知网络错误'}）。"
 
     async def start_sync_task(self):
         if self._sync_state["status"] == "running":
@@ -301,6 +374,9 @@ class EpicSyncService:
 
                     # 2. Epic 官方清单决定身份和标题；IGDB/RAWG 仅补全缺失信息。
                     if not game:
+                        store_price = await resolve_official_store_price(
+                            self.platform, [title], None
+                        )
                         metadata = await igdb_service.scrape_igdb_then_rawg(title, platform=self.platform)
                         cover_url = metadata.cover_url if metadata else ""
                         banner_url = metadata.banner_url if metadata else cover_url
@@ -318,7 +394,11 @@ class EpicSyncService:
                             genres=metadata.genres if metadata else "PC 游戏",
                             release_date=metadata.release_date if metadata else None,
                             critic_rating=metadata.critic_rating if metadata else None,
-                            official_price=metadata.official_price if metadata else item.get("official_price"),
+                            official_price=(
+                                store_price
+                                or usable_official_price(metadata.official_price if metadata else None)
+                                or usable_official_price(item.get("official_price"))
+                            ),
                             cover_url=cover_url,
                             banner_url=banner_url,
                             cover_local_path=cover_local,
@@ -329,10 +409,18 @@ class EpicSyncService:
                         db.add(game)
                         await db.flush()
                         existing_games[external_id] = game
+                    elif is_missing_official_price(game.official_price):
+                        store_price = await resolve_official_store_price(
+                            self.platform, [title, game.original_title], game.official_price
+                        )
+                        if store_price:
+                            game.official_price = store_price
 
                     # 3. 处理 game_user_repo 绑定关系 (数字版, entry_type=sync)
-                    if item.get("official_price") and not game.official_price:
-                        game.official_price = item["official_price"]
+                    if item.get("official_price") and is_missing_official_price(game.official_price):
+                        usable = usable_official_price(item["official_price"])
+                        if usable:
+                            game.official_price = usable
                     existing_collection = existing_collections.get(external_id)
                     if existing_collection and existing_collection.is_deleted:
                         existing_collection.is_deleted = 0
@@ -341,6 +429,10 @@ class EpicSyncService:
                         synced_price = sync_reference_price(game.official_price, existing_collection.reference_price)
                         if synced_price is not None:
                             existing_collection.reference_price = synced_price
+                        play_hours = item["play_hours"]
+                        if play_hours > 0 and (not existing_collection.play_hours or play_hours > existing_collection.play_hours):
+                            existing_collection.play_hours = play_hours
+                            existing_collection.status = "playing"
                         self._sync_state["unchanged"] += 1
                     else:
                         synced_price = sync_reference_price(game.official_price, None)
@@ -353,8 +445,8 @@ class EpicSyncService:
                             reference_price=synced_price if synced_price is not None else 0.0,
                             purchase_currency="CNY",
                             purchase_date=game.release_date or datetime.now().date(),
-                            status="unplayed",
-                            play_hours=0.0,
+                            status="playing" if item["play_hours"] > 0 else "unplayed",
+                            play_hours=item["play_hours"],
                             entry_type="sync",
                             sync_external_id=external_id,
                             is_deleted=0

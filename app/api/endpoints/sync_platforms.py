@@ -304,7 +304,9 @@ async def get_platform_account(
                 "country_flag": "🇯🇵",
                 "region_label": "日本",
                 "online_status": "离线",
-                "account_value_cny": int(db_val) if db_val > 0 else 4444,
+                # Nintendo 未提供账户余额/藏品估值；仅在本地已同步游戏存在
+                # 可计算价格时返回真实汇总，不能用演示金额伪造账号价值。
+                "account_value_cny": int(db_val) if db_val > 0 else None,
                 "total_playtime_hours": db_play_hours if db_play_hours > 0 else 124.1
             } if has_session else None
         }
@@ -347,7 +349,7 @@ async def bind_platform_account(payload: Dict[str, Any] = Body(...)):
             "total_games": len(games)
         }
     elif p == "NINTENDO":
-        if "session_token_code" in token or "npf71b963c1b7b6d119" in token:
+        if "session_token_code" in token or nintendo_sync_service.authorization_redirect_uri in token:
             verifier = _nintendo_verifier_cache.get(session_id)
             if not verifier:
                 verifier = list(_nintendo_verifier_cache.values())[-1] if _nintendo_verifier_cache else None

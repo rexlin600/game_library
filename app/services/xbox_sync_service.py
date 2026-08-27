@@ -10,7 +10,13 @@ from app.core.database import AsyncSessionLocal
 from app.core.config import settings
 from app.services.igdb_service import igdb_service
 from app.services.image_service import image_service
-from app.services.price_service import official_price_text_from_payload, sync_reference_price
+from app.services.price_service import (
+    official_price_text_from_payload,
+    sync_reference_price,
+    is_missing_official_price,
+    usable_official_price,
+)
+from app.services.store_price_service import resolve_official_store_price
 from app.services.sync_reconciliation import remove_stale_synced_digital_collections
 from app.core.sync_logging import log_sync_failure
 
@@ -185,7 +191,7 @@ class XboxSyncService:
 
     async def fetch_xbox_titles(self, api_key: str) -> Tuple[List[dict], Optional[str]]:
         """获取 Xbox 账号中的游戏库历史与所有权列表，并保留请求失败原因。"""
-        url = "https://api.xbl.io/v2/player/titleHistory"
+        url = "https://api.xbl.io/v2/titles"
         headers = {"X-Authorization": api_key, "User-Agent": "Mozilla/5.0", "Accept": "application/json"}
         last_error: Optional[str] = None
 
@@ -218,6 +224,11 @@ class XboxSyncService:
                         return [], "Xbox 游戏清单接口返回格式异常，请稍后再试。"
 
                     titles = content.get("titles", [])
+                    play_minutes_by_title, stats_error = await self._fetch_xbox_play_minutes(
+                        client, str(content.get("xuid") or ""), titles
+                    )
+                    if stats_error:
+                        return [], stats_error
                     parsed = []
 
                     for t in titles:
@@ -240,9 +251,9 @@ class XboxSyncService:
                                 display_image = t["images"][0].get("url", "")
 
                         # 时长与成就进度解析
-                        play_hours = 0.0
+                        play_hours = round(play_minutes_by_title.get(str(t.get("titleId") or ""), 0) / 60.0, 1)
                         stats = t.get("stats", {})
-                        if stats and "MinutesPlayed" in stats:
+                        if play_hours == 0.0 and stats and "MinutesPlayed" in stats:
                             play_hours = round(stats["MinutesPlayed"] / 60.0, 1)
 
                         ach = t.get("achievement", {}) or {}
@@ -269,6 +280,52 @@ class XboxSyncService:
         if last_error:
             return [], "未能连接到 Xbox 游戏清单接口，请检查网络或代理设置后重试。"
         return [], "未能读取 Xbox 游戏清单，请稍后再试。"
+
+    async def _fetch_xbox_play_minutes(
+        self, client: httpx.AsyncClient, xuid: str, titles: List[dict]
+    ) -> Tuple[Dict[str, int], Optional[str]]:
+        """批量读取 Xbox ``MinutesPlayed`` 统计，titleHistory 不会包含该字段。"""
+        if not xuid:
+            return {}, "Xbox 游戏清单未返回 XUID，无法读取游玩时长。"
+        title_ids = [str(title.get("titleId") or "").strip() for title in titles if str(title.get("titleId") or "").strip()]
+        result: Dict[str, int] = {}
+        # OpenXBL 的统计接口一次请求携带多项统计；分批可避免超大账号触发网关限制。
+        for start in range(0, len(title_ids), 50):
+            batch = title_ids[start:start + 50]
+            try:
+                response = await client.post(
+                    "https://api.xbl.io/v2/player/stats",
+                    json={
+                        "xuids": [xuid],
+                        "stats": [{"name": "MinutesPlayed", "titleId": title_id} for title_id in batch],
+                    },
+                )
+            except httpx.HTTPError:
+                return {}, "无法连接 Xbox 游玩时长接口，请检查网络后重试。"
+            if response.status_code in (401, 403):
+                return {}, "Xbox API Key 无效、已过期或没有读取游玩统计的权限。"
+            if response.status_code == 429:
+                return {}, "Xbox 游玩时长接口请求过于频繁，请稍后重试。"
+            if response.status_code != 200:
+                return {}, f"读取 Xbox 游玩时长失败（OpenXBL HTTP {response.status_code}）。"
+            try:
+                payload = response.json()
+                content = payload.get("content", payload) if isinstance(payload, dict) else {}
+                collections = content.get("statlistscollection", []) if isinstance(content, dict) else []
+            except (ValueError, AttributeError):
+                return {}, "Xbox 游玩时长接口返回格式异常。"
+            for collection in collections:
+                for stat in collection.get("stats", []) if isinstance(collection, dict) else []:
+                    if not isinstance(stat, dict) or stat.get("name") != "MinutesPlayed":
+                        continue
+                    try:
+                        minutes = int(float(stat.get("value") or 0))
+                    except (TypeError, ValueError):
+                        continue
+                    title_id = str(stat.get("titleid") or stat.get("titleId") or "").strip()
+                    if title_id and minutes >= 0:
+                        result[title_id] = minutes
+        return result, None
 
     def _extract_cny_price(self, price_str: Optional[str]) -> float:
         if not price_str:
@@ -399,6 +456,7 @@ class XboxSyncService:
 
             concurrency = settings.effective_sync_concurrency
             semaphore = asyncio.Semaphore(concurrency)
+            store_semaphore = asyncio.Semaphore(min(concurrency, 5))
             lock = asyncio.Lock()
             processed_count = 0
 
@@ -441,12 +499,18 @@ class XboxSyncService:
                     if existing_game and existing_game.is_deleted:
                         existing_game.is_deleted = 0
 
-                    # 2. 官方清单决定身份、标题和封面；IGDB/RAWG 补全元数据和展示用官方价。
+                    # 2. 官方清单决定身份、标题和封面；商店标准版发售价优先于 IGDB 猜测价。
+                    search_term = item.get("search_name") or name
                     if not existing_game:
+                        async with store_semaphore:
+                            if self._sync_state["status"] == "cancelled":
+                                return
+                            store_price = await resolve_official_store_price(
+                                platform, [name, search_term], None
+                            )
                         async with semaphore:
                             if self._sync_state["status"] == "cancelled":
                                 return
-                            search_term = item.get("search_name") or name
                             scraped = await igdb_service.scrape_igdb_then_rawg(search_term, platform=platform)
                             cover_url = image_url or (scraped.cover_url if scraped else None)
                             banner_url = (scraped and scraped.banner_url) or image_url
@@ -454,6 +518,11 @@ class XboxSyncService:
                                 cover_url, "covers", platform=platform, game_title=name, original_title=name
                             )
                             screenshots_raw = (scraped and scraped.screenshots) or json.dumps([image_url])
+                            official_price = (
+                                store_price
+                                or usable_official_price(scraped.official_price if scraped else None)
+                                or usable_official_price(item.get("official_price"))
+                            )
 
                         async with lock:
                             if self._sync_state["status"] == "cancelled":
@@ -469,7 +538,7 @@ class XboxSyncService:
                                 genres=scraped.genres if scraped else "Xbox 游戏",
                                 release_date=scraped.release_date if scraped else None,
                                 critic_rating=scraped.critic_rating if scraped else None,
-                                official_price=scraped.official_price if scraped else item.get("official_price"),
+                                official_price=official_price,
                                 director=scraped.director if scraped else "核心主创团队",
                                 protagonist=scraped.protagonist if scraped else "自定义主角 / 团队主角",
                                 franchise=scraped.franchise if scraped else "独立世界观作品",
@@ -488,6 +557,17 @@ class XboxSyncService:
                             await db.flush()
                             existing_game = new_game
                             existing_games[external_id] = new_game
+                    elif is_missing_official_price(existing_game.official_price):
+                        async with store_semaphore:
+                            if self._sync_state["status"] == "cancelled":
+                                return
+                            store_price = await resolve_official_store_price(
+                                platform,
+                                [name, search_term, existing_game.original_title],
+                                existing_game.official_price,
+                            )
+                        if store_price:
+                            existing_game.official_price = store_price
 
                     # 3. 处理 game_user_repo 绑定关系 (数字版, entry_type=sync)
                     is_xgp = self.is_game_pass(existing_game.title, existing_game.original_title or name)
@@ -504,10 +584,9 @@ class XboxSyncService:
                         if self._sync_state["status"] == "cancelled":
                             return
 
-                        # 使用当前同步选择的补全源价格；已有参考价不覆盖。
-                        official_price = item.get("official_price")
-                        if official_price and not existing_game.official_price:
-                            existing_game.official_price = official_price
+                        # 商店标准版发售价回填空档；已有真实参考价不覆盖。
+                        if item.get("official_price") and is_missing_official_price(existing_game.official_price):
+                            existing_game.official_price = item["official_price"]
 
                         existing_col = existing_collections.get(external_id)
                         if existing_col and existing_col.is_deleted:

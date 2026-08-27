@@ -120,6 +120,12 @@
       box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);
       padding: 0.375rem 0.5rem;
     }
+
+    /* 桌面端详情页主视觉横幅：保持足够的展示高度。 */
+    .detail-hero-banner {
+      height: 21.5rem;
+      max-height: none;
+    }
     .mobile-dock-grid {
       display: grid !important;
       grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
@@ -203,6 +209,74 @@
       width: min(42rem, calc(100vw - 2rem));
       transform: translateX(-50%);
       pointer-events: auto;
+    }
+
+    .inline-collection-input,
+    .inline-hardware-input {
+      display: block;
+      width: 100%;
+      margin-top: 0.25rem;
+      padding: 0.45rem 0.6rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.5rem;
+      background: #fff;
+      color: #1e293b;
+      font-size: 0.75rem;
+      line-height: 1.25rem;
+    }
+    .inline-collection-input:focus,
+    .inline-hardware-input:focus {
+      outline: 0;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.14);
+    }
+
+    @media (max-width: 767px) {
+      .detail-collection-card { padding: 0.65rem; }
+      .collection-kv-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.4rem 0.65rem !important;
+      }
+      .collection-kv-grid > div {
+        display: grid;
+        grid-template-columns: 4.75rem minmax(0, 1fr);
+        gap: 0.2rem;
+        align-items: baseline;
+      }
+      .collection-kv-grid > div > span { margin-left: 0 !important; }
+      .collection-edit-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.6rem !important;
+      }
+      .collection-edit-grid .inline-collection-input {
+        padding: 0.4rem 0.5rem;
+      }
+      /* 长渠道列表必须预留其下方空间，避免移动浏览器将原生下拉菜单翻转到控件上方。 */
+      .collection-edit-grid .collection-channel-field { order: 3; }
+      .collection-edit-grid .collection-media-field { order: 4; }
+      .collection-edit-grid .collection-date-field { order: 5; }
+      .collection-edit-grid .collection-price-field { order: 6; }
+      .collection-field-mobile-hidden { display: none !important; }
+    }
+    @media (max-width: 419px) {
+      .collection-kv-grid { grid-template-columns: minmax(0, 1fr) !important; }
+    }
+    .collection-notes-field { grid-column: span 2 / span 2; }
+    .collection-notes-field textarea { min-height: 4.75rem; }
+    .collection-field--platform { color: #1d4ed8; font-weight: 700; }
+    .collection-field--region { color: #e11d48; font-weight: 700; }
+    .collection-field--media { color: #6d28d9; font-weight: 700; }
+    .collection-field--channel { color: #0369a1; font-weight: 600; }
+    .collection-field--price { color: #059669; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
+    .collection-field--hours { color: #b45309; font-weight: 700; }
+    .collection-status--unplayed { color: #475569; font-weight: 600; }
+    .collection-status--playing { color: #059669; font-weight: 700; }
+    .collection-status--completed { color: #2563eb; font-weight: 700; }
+    .collection-status--platinum { color: #d97706; font-weight: 700; }
+    .collection-status--abandoned { color: #e11d48; font-weight: 700; }
+    .collection-status--sold { color: #64748b; font-weight: 600; }
+    @media (max-width: 767px) {
+      .collection-notes-field { grid-column: 1 / -1; }
     }
 
     /* Epic 授权按钮不能依赖未被预编译 Tailwind 收录的 bg-indigo-* 工具类。 */
@@ -525,7 +599,7 @@
             ¥{{ (stats.total_cost_cny || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
           </div>
           <div class="text-[10px] text-slate-400 flex items-center gap-1.5 font-mono pt-0.5">
-            <span>游戏 ¥{{ Math.round(stats.game_cost_cny || 0).toLocaleString() }}</span>
+            <span>游戏投入 ¥{{ Math.round(stats.game_cost_cny || 0).toLocaleString() }}</span>
             <span>·</span>
             <span>硬件 ¥{{ Math.round(stats.hardware_cost_cny || 0).toLocaleString() }}</span>
           </div>
@@ -664,7 +738,7 @@
           ¥{{ (stats.total_cost_cny || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
         </div>
         <div class="text-[10px] text-slate-400 flex items-center gap-1.5 font-mono pt-0.5">
-          <span>游戏参考 ¥{{ Math.round(stats.game_cost_cny || 0).toLocaleString() }}</span>
+          <span>游戏投入 ¥{{ Math.round(stats.game_cost_cny || 0).toLocaleString() }}</span>
           <span>·</span>
           <span>硬件 ¥{{ Math.round(stats.hardware_cost_cny || 0).toLocaleString() }}</span>
         </div>
@@ -850,6 +924,13 @@
                 class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-slate-700 hover:text-blue-700 text-xs font-bold transition cursor-pointer shadow-2xs shrink-0">
           <i data-lucide="scan-search" class="w-4 h-4"></i>
           <span class="desktop-only">校准信息</span>
+        </button>
+        <button v-if="currentView === 'detail' && activeGame"
+                @click="deleteGame(activeGame.id)"
+                title="删除该游戏及其全部版本"
+                class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-300 text-slate-700 hover:text-rose-600 text-xs font-bold transition cursor-pointer shadow-2xs shrink-0">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span class="desktop-only">删除游戏</span>
         </button>
 
         <!-- 硬件详情公共资料校准入口：与游戏详情保持同一工具栏位置 -->
@@ -1190,10 +1271,14 @@
     </div>
 
     <!-- 2. 详情页模式 (全景剧照 + 主创规格 + 4K剧照横向画廊 + 个人藏品) -->
-    <div v-else-if="currentView === 'detail' && activeGame" class="mobile-scroll-view flex-1 min-h-0 overflow-y-auto no-scrollbar p-3 sm:p-4 lg:p-4.5 block space-y-3 select-none pb-28 md:pb-4">
+    <div v-else-if="currentView === 'detail' && activeGame"
+         @touchstart="startEdgeBackGesture"
+         @touchend="finishEdgeBackGesture"
+         @touchcancel="cancelEdgeBackGesture"
+         class="mobile-scroll-view flex-1 min-h-0 overflow-y-auto no-scrollbar p-3 sm:p-4 lg:p-4.5 block space-y-3 pb-28 md:pb-4">
       
       <!-- 2.1 顶部宽屏全景剧照区 -->
-      <div class="relative min-h-[220px] sm:min-h-[250px] max-h-[360px] rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-md shrink-0 flex flex-col justify-between p-3.5 sm:p-5 group">
+      <div class="desktop-only detail-hero-banner relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-md shrink-0 flex flex-col justify-between p-3.5 sm:p-5 group">
         
         <!-- 背景原图：scale-105 缩放并定位居中偏上，强化主体视觉张力 -->
         <img :src="getHeroBanner(activeGame)"
@@ -1274,7 +1359,7 @@
         
         <!-- 左侧展台 (占 5 列): 4K 实机剧照画廊 -->
         <div class="lg:col-span-5 flex flex-col p-3.5 rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-2xs">
-          <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 shrink-0">
+          <div class="desktop-only flex items-center justify-between pb-2.5 border-b border-slate-100 shrink-0">
             <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
               <i data-lucide="camera" class="w-4 h-4 text-indigo-600"></i>
               <span>4K 实机剧照画廊 ({{ getGameScreenshots(activeGame).length }} 张)</span>
@@ -1316,8 +1401,28 @@
         <!-- 右侧展台 (占 7 列): 主创规格行 + 个人藏品明细 -->
         <div class="lg:col-span-7 flex flex-col gap-3">
           
-          <!-- 主创团队与宇宙档案 (精炼单行 Key-Value 排版，聚焦总监、主角与所属系列) -->
-          <div class="px-4 py-3 rounded-2xl bg-white border border-slate-200/90 shrink-0 shadow-2xs">
+          <!-- 移动端第二段：将横幅元数据、剧情和主创收敛为一张简介卡。 -->
+          <section class="mobile-only-block p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h1 class="text-lg font-black text-slate-900 leading-tight truncate" @click="copyText(activeGame.title, '游戏名称已复制: ' + activeGame.title)">{{ activeGame.title }}</h1>
+                <p v-if="activeGame.original_title && activeGame.original_title !== activeGame.title" class="mt-0.5 text-[11px] text-slate-500 truncate">{{ activeGame.original_title }}</p>
+              </div>
+              <span v-if="activeGame.critic_rating" :class="['px-2 py-1 rounded-lg text-white text-xs font-black font-mono shrink-0', getRatingBadgeClass(activeGame.critic_rating)]">★ {{ (activeGame.critic_rating / 10).toFixed(1) }}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+              <div><span class="text-slate-400">发售：</span><span class="font-mono text-slate-700">{{ activeGame.release_date || '未记录' }}</span></div>
+              <div><span class="text-slate-400">分级：</span><span class="font-semibold text-slate-700">{{ activeGame.age_rating || '未记录' }}</span></div>
+              <div class="col-span-2"><span class="text-slate-400">类型：</span><span class="text-slate-700">{{ activeGame.genres || '未记录' }}</span></div>
+              <div class="col-span-2"><span class="text-slate-400">制作：</span><span class="font-semibold text-slate-700">{{ activeGame.director || activeGame.developer || '官方主创团队' }}</span></div>
+              <div v-if="activeGame.protagonist"><span class="text-slate-400">主角：</span><span class="text-slate-700">{{ activeGame.protagonist }}</span></div>
+              <div v-if="activeGame.story_duration"><span class="text-slate-400">主线：</span><span class="font-mono text-slate-700">{{ activeGame.story_duration }}</span></div>
+            </div>
+            <p class="pt-2 border-t border-slate-100 text-[11px] leading-relaxed text-slate-600">{{ activeGame.summary || '暂无该游戏的详细剧情与世界观官方介绍。' }}</p>
+          </section>
+
+          <!-- 主创团队与宇宙档案 (桌面端精炼单行 Key-Value 排版) -->
+          <div class="desktop-only-block px-4 py-3 rounded-2xl bg-white border border-slate-200/90 shrink-0 shadow-2xs">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
               
               <!-- 1. 总监 / 制作人 -->
@@ -1347,46 +1452,53 @@
             </div>
           </div>
 
-          <!-- 我的个人藏品版本 (自适应撑满高度，超出时内部微型平滑滚动) -->
           <div class="p-3.5 rounded-2xl bg-white border border-slate-200/90 flex flex-col shadow-2xs">
-            <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 shrink-0">
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                <i data-lucide="wallet" class="w-4 h-4 text-emerald-600"></i>
-                <span>我的个人藏品版本 ({{ (activeGame?.collections || []).length }} 个版本)</span>
-              </h3>
-              <button @click="openAddCollectionModal" 
-                      class="px-2.5 py-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1 transition cursor-pointer shadow-xs active:scale-95">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                <span>新增版本</span>
-              </button>
-            </div>
-
-            <!-- 版本列表滚动区 -->
-            <div class="pt-2.5 space-y-2.5">
+            <!-- 版本列表：完整展示 game_user_repo 字段；编辑直接在当前版本卡片内完成。 -->
+            <div class="space-y-2.5">
               <div v-for="col in activeGame.collections" :key="col.id" 
-                   class="p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 transition space-y-2 text-xs">
+                   class="detail-collection-card p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 transition space-y-2 text-xs">
                 
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2 flex-wrap">
                     <span :class="['px-2 py-0.5 rounded-lg text-xs font-bold border shrink-0', getPlatformBadgeClass(col.platform)]">
                       {{ col.platform }}
                     </span>
-                    <span class="font-bold text-slate-800 text-xs">{{ getRegionFlag(col.region) }} {{ col.region }} · {{ getMediaTypeIcon(col.media_type) }} {{ col.media_type }}</span>
                   </div>
 
                   <div class="flex items-center gap-2">
-                    <button @click.stop="openEditCollectionModal(col)" 
+                    <button v-if="inlineEditingCollectionId !== col.id" @click.stop="startInlineCollectionEdit(col)"
                             class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-600 text-slate-600 hover:text-white border border-slate-200 font-bold text-xs transition cursor-pointer shadow-2xs">
                       编辑
                     </button>
+                    <span v-else class="text-[11px] font-semibold text-blue-600">正在编辑</span>
                   </div>
                 </div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-slate-600 pt-1.5 border-t border-slate-200/60">
-                  <div>参考价格: <strong class="text-emerald-600 font-mono font-bold">¥{{ col.reference_price }}</strong></div>
-                  <div>渠道: <span class="text-slate-800 font-medium truncate">{{ col.purchase_platform || '未记录' }}</span></div>
-                  <div>入手日期: <span class="font-mono text-slate-800">{{ col.purchase_date || '未记录' }}</span></div>
+                <div v-if="inlineEditingCollectionId !== col.id" class="pt-2 border-t border-slate-200/60 space-y-2.5">
+                  <div class="collection-kv-grid grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-[11px]">
+                    <div v-for="field in getCollectionBusinessFields(col)" :key="field.key" :class="['min-w-0', { 'collection-field-mobile-hidden': field.mobileHidden }]">
+                      <span class="text-slate-500">{{ field.label }}</span>
+                      <span :class="['ml-1 font-medium break-words', field.className || 'text-slate-800']">{{ field.value }}</span>
+                    </div>
+                  </div>
                 </div>
+
+                <form v-else @submit.prevent="saveInlineCollection(col.id)" class="pt-2 border-t border-slate-200/60 space-y-3">
+                  <div class="collection-edit-grid grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    <label class="block"><span class="text-[10px] font-bold text-slate-600">所属平台 <span class="text-rose-500">*</span></span><select v-model="inlineCollectionForm.platform" @pointerdown="prepareInlineSelect" @change="onInlineCollectionPlatformChange" required class="inline-collection-input"><option v-for="option in collectionPlatformOptions" :key="option.value" :value="option.value">{{ option.label }}</option></select></label>
+                    <label class="block"><span class="text-[10px] font-bold text-slate-600">发行区服 <span class="text-rose-500">*</span></span><select v-model="inlineCollectionForm.region" @pointerdown="prepareInlineSelect" required class="inline-collection-input"><option v-for="option in collectionRegionOptions" :key="option.value" :value="option.value">{{ option.label }}</option></select></label>
+                    <label class="collection-media-field block"><span class="text-[10px] font-bold text-slate-600">介质版本 <span class="text-rose-500">*</span></span><select v-model="inlineCollectionForm.media_type" @pointerdown="prepareInlineSelect" required class="inline-collection-input"><option v-for="media in getMediaTypesForPlatform(inlineCollectionForm.platform)" :key="media.value" :value="media.value">{{ media.label }}</option></select></label>
+                    <label class="collection-date-field block"><span class="text-[10px] font-bold text-slate-600">入手日期</span><input v-model="inlineCollectionForm.purchase_date" type="date" class="inline-collection-input"></label>
+                    <label class="collection-channel-field block"><span class="text-[10px] font-bold text-slate-600">入手渠道</span><select v-model="inlineCollectionForm.purchase_platform" @pointerdown="prepareInlineSelect" class="inline-collection-input"><optgroup v-for="group in getChannelsForPlatform(inlineCollectionForm.platform)" :key="group.group" :label="group.group"><option v-for="option in group.options" :key="option.value" :value="option.value">{{ option.label }}</option></optgroup></select></label>
+                    <label class="collection-price-field block"><span class="text-[10px] font-bold text-slate-600">参考价格</span><input v-model.number="inlineCollectionForm.reference_price" min="0" step="0.01" type="number" class="inline-collection-input"></label>
+                    <label class="block"><span class="text-[10px] font-bold text-slate-600">币种</span><select v-model="inlineCollectionForm.purchase_currency" class="inline-collection-input"><option value="CNY">🇨🇳 CNY（人民币）</option><option value="HKD">🇭🇰 HKD（港币）</option><option value="JPY">🇯🇵 JPY（日元）</option><option value="USD">🇺🇸 USD（美元）</option></select></label>
+                    <label class="block"><span class="text-[10px] font-bold text-slate-600">游玩状态</span><select v-model="inlineCollectionForm.status" class="inline-collection-input"><option value="unplayed">⚪ 未开始</option><option value="playing">🟢 游玩中</option><option value="completed">✅ 已通关</option><option value="platinum">🏆 已白金 / 全成就</option><option value="abandoned">⏸️ 已弃坑</option><option value="sold">💸 已出售</option></select></label>
+                    <label class="block"><span class="text-[10px] font-bold text-slate-600">游玩时长（小时）</span><input v-model.number="inlineCollectionForm.play_hours" min="0" step="0.1" type="number" class="inline-collection-input"></label>
+                    <label class="block min-[420px]:col-span-2 sm:col-span-3"><span class="text-[10px] font-bold text-slate-600">实体卡收纳盒位</span><input v-model.trim="inlineCollectionForm.storage_box" type="text" class="inline-collection-input" placeholder="未记录"></label>
+                    <label class="collection-notes-field block"><span class="text-[10px] font-bold text-slate-600">评语 / 备忘录</span><textarea v-model.trim="inlineCollectionForm.notes" rows="3" class="inline-collection-input resize-y" placeholder="未记录"></textarea></label>
+                  </div>
+                  <div class="flex justify-end gap-2"><button type="button" @click="cancelInlineCollectionEdit" :disabled="savingInlineCollection" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-bold transition cursor-pointer">取消</button><button type="submit" :disabled="savingInlineCollection" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold transition cursor-pointer">{{ savingInlineCollection ? '保存中…' : '保存' }}</button></div>
+                </form>
               </div>
             </div>
           </div>
@@ -1483,7 +1595,11 @@
     </div>
 
     <!-- 4. 硬件设备独立详情模式 (Hardware Detail View) -->
-    <div v-else-if="currentView === 'hardware_detail' && activeHardware" class="mobile-scroll-view flex-1 min-h-0 overflow-y-auto no-scrollbar p-3.5 sm:p-6 space-y-4 pb-28 md:pb-6">
+    <div v-else-if="currentView === 'hardware_detail' && activeHardware"
+         @touchstart="startEdgeBackGesture"
+         @touchend="finishEdgeBackGesture"
+         @touchcancel="cancelEdgeBackGesture"
+         class="mobile-scroll-view flex-1 min-h-0 overflow-y-auto no-scrollbar p-3.5 sm:p-6 space-y-4 pb-28 md:pb-6">
       
       <!-- 4.1 顶部硬件全景横幅与核心参数 -->
       <div class="relative w-full rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 shadow-sm shrink-0 min-h-[220px] flex items-center p-6 sm:p-8">
@@ -1542,6 +1658,10 @@
 
           <!-- 右侧操作栏 -->
           <div class="flex flex-col gap-2 shrink-0 self-start">
+            <button v-if="!inlineEditingHardwareProfile" @click="startInlineHardwareProfileEdit" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-blue-600 text-white text-xs font-bold transition flex items-center gap-1.5 border border-white/20">
+              <i data-lucide="edit-3" class="w-4 h-4"></i>
+              <span>编辑硬件档案</span>
+            </button>
             <button @click="deleteHardware(activeHardware.id)" class="px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold transition flex items-center gap-1.5 border border-rose-500/30">
               <i data-lucide="trash-2" class="w-4 h-4"></i>
               <span>删除硬件档案</span>
@@ -1550,7 +1670,50 @@
         </div>
       </div>
 
-      <!-- 4.2 单个个人硬件资产：紧凑键值展示，保留编辑入口 -->
+      <!-- 4.2 公共硬件档案：所有字段均在详情页展示和编辑。 -->
+      <section class="detail-collection-card p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-3">
+        <div class="flex items-center justify-between gap-3 pb-2 border-b border-slate-200/70">
+          <div class="flex items-center gap-2"><i data-lucide="info" class="w-4 h-4 text-blue-600"></i><h3 class="font-bold text-sm text-slate-900">硬件档案信息</h3></div>
+          <span v-if="inlineEditingHardwareProfile" class="text-[11px] font-semibold text-blue-600">正在编辑</span>
+        </div>
+        <dl v-if="!inlineEditingHardwareProfile" class="grid grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-2.5 text-xs">
+          <div class="min-w-0"><dt class="text-slate-400">设备名称</dt><dd :title="activeHardware.name" class="mt-0.5 font-bold text-blue-600 truncate">{{ activeHardware.name }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">官方原名</dt><dd :title="activeHardware.original_name || '未记录'" class="mt-0.5 font-medium text-slate-800 truncate">{{ activeHardware.original_name || '未记录' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">硬件分类</dt><dd :title="activeHardware.category || '未记录'" class="mt-0.5 font-bold text-blue-600 truncate">{{ activeHardware.category || '未记录' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">品牌 / 厂商</dt><dd :title="activeHardware.brand || '未记录'" class="mt-0.5 font-semibold text-slate-800 truncate">{{ activeHardware.brand || '未记录' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">型号 / 版本</dt><dd :title="activeHardware.model_version || '未记录'" class="mt-0.5 font-bold text-amber-600 truncate">{{ activeHardware.model_version || '未记录' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">外观颜色</dt><dd :title="activeHardware.color || '未记录'" class="mt-0.5 font-semibold text-amber-600 truncate">{{ activeHardware.color || '未记录' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">官方首发日期</dt><dd :title="activeHardware.release_date || '未记录'" class="mt-0.5 font-mono text-slate-700 truncate">{{ activeHardware.release_date || '未记录' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">官方指导价</dt><dd :title="activeHardware.official_price || '未记录'" class="mt-0.5 font-mono font-bold text-emerald-600 truncate">{{ activeHardware.official_price || '未记录' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">数据来源</dt><dd :title="activeHardware.source || 'MANUAL'" class="mt-0.5 font-mono text-slate-700 truncate">{{ activeHardware.source || 'MANUAL' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">核心规格 / 特性</dt><dd :title="activeHardware.specs || '未记录'" class="mt-0.5 font-bold text-amber-600 truncate">{{ activeHardware.specs || '未记录' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">硬件简介</dt><dd :title="activeHardware.summary || '未记录'" class="mt-0.5 text-slate-700 truncate">{{ activeHardware.summary || '未记录' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">封面 URL</dt><dd :title="activeHardware.cover_url || '未记录'" class="mt-0.5 text-slate-700 truncate">{{ activeHardware.cover_url || '未记录' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">横幅 URL</dt><dd :title="activeHardware.banner_url || '未记录'" class="mt-0.5 text-slate-700 truncate">{{ activeHardware.banner_url || '未记录' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">图片集合</dt><dd :title="activeHardware.photos || '未记录'" class="mt-0.5 text-slate-700 truncate">{{ activeHardware.photos || '未记录' }}</dd></div>
+          <div class="min-w-0"><dt class="text-slate-400">来源 ID</dt><dd :title="activeHardware.source_id || '未记录'" class="mt-0.5 font-mono text-slate-700 truncate">{{ activeHardware.source_id || '未记录' }}</dd></div>
+        </dl>
+        <form v-else @submit.prevent="saveInlineHardwareProfile" class="collection-edit-grid grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+          <label class="sm:col-span-3"><span class="text-[10px] font-bold text-blue-600">设备名称 <span class="text-rose-500">*</span></span><input v-model.trim="inlineHardwareProfileForm.name" required class="inline-hardware-input"></label>
+          <label><span class="text-[10px] font-bold text-slate-600">官方原名</span><input v-model.trim="inlineHardwareProfileForm.original_name" class="inline-hardware-input"></label>
+          <label><span class="text-[10px] font-bold text-blue-600">硬件主分类 <span class="text-rose-500">*</span></span><select v-model="inlineHardwareProfileForm.category" @pointerdown="prepareInlineSelect" required class="inline-hardware-input"><option v-for="cat in hardwareCategoryOptions" :key="cat.value" :value="cat.value">{{ cat.label }}</option></select></label>
+          <label><span class="text-[10px] font-bold text-slate-600">品牌 / 厂商 <span class="text-rose-500">*</span></span><input v-model.trim="inlineHardwareProfileForm.brand" required class="inline-hardware-input"></label>
+          <label><span class="text-[10px] font-bold text-amber-600">型号 / 版本</span><input v-model.trim="inlineHardwareProfileForm.model_version" class="inline-hardware-input"></label>
+          <label><span class="text-[10px] font-bold text-amber-600">外观颜色</span><input v-model.trim="inlineHardwareProfileForm.color" class="inline-hardware-input"></label>
+          <label><span class="text-[10px] font-bold text-slate-600">官方首发日期</span><input v-model="inlineHardwareProfileForm.release_date" type="date" class="inline-hardware-input"></label>
+          <label><span class="text-[10px] font-bold text-emerald-600">官方指导价</span><input v-model.trim="inlineHardwareProfileForm.official_price" class="inline-hardware-input"></label>
+          <label class="sm:col-span-3"><span class="text-[10px] font-bold text-amber-600">核心规格 / 特性</span><input v-model.trim="inlineHardwareProfileForm.specs" class="inline-hardware-input"></label>
+          <label class="sm:col-span-3"><span class="text-[10px] font-bold text-slate-600">硬件简介</span><textarea v-model.trim="inlineHardwareProfileForm.summary" rows="3" class="inline-hardware-input resize-y"></textarea></label>
+          <label><span class="text-[10px] font-bold text-slate-600">封面 URL</span><input v-model.trim="inlineHardwareProfileForm.cover_url" class="inline-hardware-input"></label>
+          <label><span class="text-[10px] font-bold text-slate-600">横幅 URL</span><input v-model.trim="inlineHardwareProfileForm.banner_url" class="inline-hardware-input"></label>
+          <label><span class="text-[10px] font-bold text-slate-600">图片集合</span><input v-model.trim="inlineHardwareProfileForm.photos" class="inline-hardware-input"></label>
+          <label><span class="text-[10px] font-bold text-slate-600">数据来源</span><input v-model.trim="inlineHardwareProfileForm.source" class="inline-hardware-input"></label>
+          <label class="min-[420px]:col-span-2 sm:col-span-2"><span class="text-[10px] font-bold text-slate-600">来源 ID</span><input v-model.trim="inlineHardwareProfileForm.source_id" class="inline-hardware-input"></label>
+          <div class="sm:col-span-3 flex justify-end gap-2"><button type="button" @click="cancelInlineHardwareProfileEdit" :disabled="savingInlineHardwareProfile" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-bold">取消</button><button type="submit" :disabled="savingInlineHardwareProfile" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">{{ savingInlineHardwareProfile ? '保存中…' : '保存档案' }}</button></div>
+        </form>
+      </section>
+
+      <!-- 4.3 单个个人硬件资产：紧凑键值展示，点击后原位编辑。 -->
       <section class="space-y-3">
         <div class="flex items-center justify-between pb-3 border-b border-slate-200">
           <div class="flex items-center gap-2">
@@ -1573,21 +1736,34 @@
                   <span class="w-1.5 h-1.5 rounded-full" :class="getHardwareStatusDotClass(asset.status)"></span>
                   <span>{{ getHardwareStatusLabel(asset.status) }}</span>
                 </span>
-                <button @click="openEditHardwareAssetModal(asset)" title="编辑版本" class="p-1 rounded-lg hover:bg-slate-200 text-slate-500 transition">
+                <button v-if="inlineEditingHardwareAssetId !== asset.id" @click="startInlineHardwareAssetEdit(asset)" title="编辑版本" class="p-1 rounded-lg hover:bg-slate-200 text-slate-500 transition">
                   <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                 </button>
+                <span v-else class="text-[11px] font-semibold text-blue-600">正在编辑</span>
               </div>
             </div>
 
-            <dl class="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3 text-xs">
-              <div><dt class="text-slate-400">设备成色</dt><dd class="mt-0.5 font-medium text-slate-800">{{ asset.condition }}</dd></div>
-              <div><dt class="text-slate-400">入手价格</dt><dd class="mt-0.5 font-mono font-bold text-emerald-600">¥{{ asset.purchase_price }}</dd></div>
-              <div><dt class="text-slate-400">入手渠道</dt><dd class="mt-0.5 font-medium text-slate-800 truncate" :title="asset.purchase_platform">{{ asset.purchase_platform || '未记录' }}</dd></div>
-              <div><dt class="text-slate-400">入手日期</dt><dd class="mt-0.5 font-mono text-slate-700">{{ asset.purchase_date || '未记录' }}</dd></div>
-              <div><dt class="text-slate-400">摆放/收纳</dt><dd class="mt-0.5 text-slate-700">{{ asset.storage_location || '未记录' }}</dd></div>
-              <div><dt class="text-slate-400">SN 序列号</dt><dd class="mt-0.5 font-mono text-slate-700 truncate" :title="asset.serial_number">{{ asset.serial_number || '未记录' }}</dd></div>
-              <div class="col-span-2"><dt class="text-slate-400">评语/备忘</dt><dd class="mt-0.5 text-slate-700 whitespace-pre-wrap">{{ asset.notes || '未记录' }}</dd></div>
+            <dl v-if="inlineEditingHardwareAssetId !== asset.id" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-2.5 text-xs">
+              <div class="min-w-0"><dt class="text-slate-400">设备成色</dt><dd class="mt-0.5 font-bold text-amber-600 break-words">{{ asset.condition }}</dd></div>
+              <div class="min-w-0"><dt class="text-slate-400">入手价格</dt><dd class="mt-0.5 font-mono font-bold text-emerald-600 break-words">{{ asset.purchase_currency || 'CNY' }} {{ asset.purchase_price }}</dd></div>
+              <div class="min-w-0"><dt class="text-slate-400">入手渠道</dt><dd class="mt-0.5 font-medium text-slate-800 break-words">{{ asset.purchase_platform || '未记录' }}</dd></div>
+              <div class="min-w-0"><dt class="text-slate-400">入手日期</dt><dd class="mt-0.5 font-mono text-slate-700 break-words">{{ asset.purchase_date || '未记录' }}</dd></div>
+              <div class="min-w-0"><dt class="text-slate-400">摆放/收纳</dt><dd class="mt-0.5 text-slate-700 break-words">{{ asset.storage_location || '未记录' }}</dd></div>
+              <div class="min-w-0"><dt class="text-slate-400">SN 序列号</dt><dd class="mt-0.5 font-mono text-slate-700 break-all">{{ asset.serial_number || '未记录' }}</dd></div>
+              <div class="col-span-2 sm:col-span-3 lg:col-span-6 min-w-0"><dt class="text-slate-400">评语/备忘</dt><dd class="mt-0.5 text-slate-700 whitespace-pre-wrap break-words">{{ asset.notes || '未记录' }}</dd></div>
             </dl>
+            <form v-else @submit.prevent="saveInlineHardwareAsset(asset.id)" class="collection-edit-grid grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+              <label><span class="text-[10px] font-bold text-blue-600">服役状态 <span class="text-rose-500">*</span></span><select v-model="inlineHardwareAssetForm.status" @pointerdown="prepareInlineSelect" required class="inline-hardware-input"><option v-for="st in hardwareStatusOptions" :key="st.value" :value="st.value">{{ st.label }}</option></select></label>
+              <label><span class="text-[10px] font-bold text-amber-600">设备成色 <span class="text-rose-500">*</span></span><select v-model="inlineHardwareAssetForm.condition" @pointerdown="prepareInlineSelect" required class="inline-hardware-input"><option v-for="cond in hardwareConditionOptions" :key="cond.value" :value="cond.value">{{ cond.label }}</option></select></label>
+              <label><span class="text-[10px] font-bold text-slate-600">入手渠道 <span class="text-rose-500">*</span></span><select v-model="inlineSelectedHwChannel" @pointerdown="prepareInlineSelect" required class="inline-hardware-input"><optgroup v-for="group in hardwarePurchaseChannels" :key="group.group" :label="group.group"><option v-for="option in group.options" :key="option.value" :value="option.value">{{ option.label }}</option></optgroup></select><input v-if="inlineSelectedHwChannel === '其他'" v-model.trim="inlineCustomHwChannel" placeholder="输入具体渠道名称" class="inline-hardware-input border-blue-500"></label>
+              <label><span class="text-[10px] font-bold text-emerald-600">入手价格 <span class="text-rose-500">*</span></span><input v-model.number="inlineHardwareAssetForm.purchase_price" required min="0" step="0.01" type="number" class="inline-hardware-input"></label>
+              <label><span class="text-[10px] font-bold text-emerald-600">交易币种 <span class="text-rose-500">*</span></span><select v-model="inlineHardwareAssetForm.purchase_currency" required class="inline-hardware-input"><option value="CNY">🇨🇳 CNY（人民币）</option><option value="HKD">🇭🇰 HKD（港币）</option><option value="JPY">🇯🇵 JPY（日元）</option><option value="USD">🇺🇸 USD（美元）</option></select></label>
+              <label><span class="text-[10px] font-bold text-slate-600">入手日期</span><input v-model="inlineHardwareAssetForm.purchase_date" type="date" class="inline-hardware-input"></label>
+              <label><span class="text-[10px] font-bold text-slate-600">摆放 / 收纳位置</span><input v-model.trim="inlineHardwareAssetForm.storage_location" class="inline-hardware-input"></label>
+              <label><span class="text-[10px] font-bold text-slate-600">SN 序列号</span><input v-model.trim="inlineHardwareAssetForm.serial_number" class="inline-hardware-input"></label>
+              <label class="sm:col-span-3"><span class="text-[10px] font-bold text-slate-600">体验评语 / 保修备忘</span><textarea v-model.trim="inlineHardwareAssetForm.notes" rows="3" class="inline-hardware-input resize-y"></textarea></label>
+              <div class="sm:col-span-3 flex items-center justify-between gap-2"><button type="button" @click="deleteInlineHardwareAsset(asset.id)" :disabled="savingInlineHardwareAsset" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-bold">删除版本</button><div class="flex gap-2"><button type="button" @click="cancelInlineHardwareAssetEdit" :disabled="savingInlineHardwareAsset" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-bold">取消</button><button type="submit" :disabled="savingInlineHardwareAsset" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">{{ savingInlineHardwareAsset ? '保存中…' : '保存版本' }}</button></div></div>
+            </form>
           </div>
         </div>
 
@@ -1625,7 +1801,7 @@
         </div>
         <div class="grid grid-cols-2 gap-3 pt-3 border-t border-white/10 text-xs font-mono">
           <div class="asset-summary-breakdown p-2.5 rounded-xl border">
-            <span class="asset-summary-breakdown-label text-[11px] block">游戏藏品总值</span>
+            <span class="asset-summary-breakdown-label text-[11px] block">游戏实际投入</span>
             <span class="asset-summary-breakdown-value font-black text-sm">¥{{ Math.round(stats.game_cost_cny || 0).toLocaleString() }}</span>
           </div>
           <div class="asset-summary-breakdown p-2.5 rounded-xl border">
@@ -1809,17 +1985,15 @@
                       <span>日本</span>
                     </span>
                   </div>
-                  <div style="font-size: 0.75rem; color: #fca5a5; margin-top: 4px; font-family: monospace;">任天堂官方点数: ¥4444</div>
                 </div>
               </div>
               <div style="font-size: 0.75rem; color: #f87171; white-space: nowrap; flex-shrink: 0;">上次更新: {{ formatSyncDate(currentPlatformAccount.last_sync_at) }}</div>
             </div>
 
-            <!-- 中部 3 列数据 (带竖线) -->
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-family: monospace; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.15);">
               <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 4px;">
-                <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.account_value_cny || 8431 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">9%</span></div>
-                <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif; margin-top: 2px;">账号价值 ¥</div>
+                <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff;"><template v-if="currentPlatformAccount.account_value_cny !== null && currentPlatformAccount.account_value_cny !== undefined">¥{{ currentPlatformAccount.account_value_cny }}</template><template v-else>未计算</template></div>
+                <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif; margin-top: 2px;">账号价值</div>
               </div>
               <div style="border-right: 1px solid rgba(255,255,255,0.15); padding: 0 4px;">
                 <div style="font-size: 1.125rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 124.1 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">22%</span></div>
@@ -2052,6 +2226,15 @@
           </div>
 
         </div>
+
+        <!-- 最近一次同步结果：固定保留在卡片下方，便于查看而非仅依赖短暂提示 -->
+        <p v-if="platformSyncSummary" :class="['mt-3 px-0.5 text-[11px] leading-5', platformSyncSummary.toneClass]">
+          <span class="font-bold">{{ platformSyncSummary.title }}</span>
+          <template v-for="metric in platformSyncSummary.metrics" :key="metric.label">
+            <span class="text-slate-400"> · </span><span class="text-slate-500">{{ metric.label }}</span> <strong class="font-mono">{{ metric.value }}</strong>
+          </template>
+          <span v-if="platformSyncSummary.message" class="text-slate-500"> · {{ platformSyncSummary.message }}</span>
+        </p>
 
         <!-- 底部解除绑定与立即同步操作 (纯后台异步同步) -->
         <div v-if="isCurrentPlatformReadyToSync" class="pt-3 flex items-center justify-between border-t border-slate-100 mt-2">
@@ -2341,14 +2524,7 @@
                 <label class="text-[11px] font-bold text-slate-700">发行区服 <span class="text-rose-500">*</span></label>
                 <select v-model="formData.collection.region" required 
                         class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs">
-                  <option value="港区">🇭🇰 港区 (HK)</option>
-                  <option value="日区">🇯🇵 日区 (JP)</option>
-                  <option value="国行">🇨🇳 国行 (CN)</option>
-                  <option value="台区">🇨🇳 中国台湾 (TW)</option>
-                  <option value="美区">🇺🇸 美区 (US)</option>
-                  <option value="欧区">🇪🇺 欧区 (EU)</option>
-                  <option value="韩区">🇰🇷 韩区 (KR)</option>
-                  <option value="全区">🌐 全区 (Global)</option>
+                  <option v-for="option in collectionRegionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                 </select>
               </div>
 
@@ -2363,13 +2539,7 @@
                 <label class="text-[11px] font-bold text-slate-700">所属平台 <span class="text-rose-500">*</span></label>
                 <select v-model="formData.collection.platform" @change="onPlatformChange" required 
                         class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs">
-                  <option value="PlayStation 5">PlayStation 5</option>
-                  <option value="PlayStation 4">PlayStation 4</option>
-                  <option value="Nintendo Switch">Nintendo Switch</option>
-                  <option value="Nintendo Switch 2">Nintendo Switch 2</option>
-                  <option value="Xbox Series X|S">Xbox Series X|S</option>
-                  <option value="PC / Steam">PC / Steam</option>
-                  <option value="PC / Epic">PC / Epic</option>
+                  <option v-for="option in collectionPlatformOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                 </select>
               </div>
 
@@ -2421,144 +2591,6 @@
       </div>
     </div>
   </transition>
-
-  <!-- 藏品版本修改 / 新增模态框 (浅色系) -->
-  <div v-if="showCollectionModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-    <div class="w-full max-w-xl bg-white rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5 border border-slate-200 max-h-[90vh] overflow-y-auto no-scrollbar">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-3.5">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-200">
-            <i :data-lucide="collectionModalMode === 'edit' ? 'edit-3' : 'plus'" class="w-4 h-4"></i>
-          </div>
-          <div>
-            <h3 class="font-bold text-slate-900 text-sm">
-              {{ collectionModalMode === 'edit' ? '修改藏品资产版本' : '新增藏品资产版本' }}
-            </h3>
-            <p class="text-[11px] text-slate-600 truncate max-w-xs">
-              {{ activeGame ? activeGame.title : '' }}
-            </p>
-          </div>
-        </div>
-        <button @click="closeCollectionModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-
-      <form @submit.prevent="submitCollectionForm" class="space-y-4 text-xs">
-        
-        <!-- 1. 📘 基本信息 -->
-        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3.5">
-          <div class="flex items-center gap-1.5 pb-1.5 border-b border-slate-200/70">
-            <i data-lucide="info" class="w-4 h-4 text-blue-600"></i>
-            <span class="font-bold text-xs text-slate-800">基本信息</span>
-          </div>
-
-          <div v-if="collectionModalMode === 'edit'">
-            <label class="text-[11px] font-bold text-slate-700">游戏名称 <span class="text-rose-500">*</span></label>
-            <input v-model.trim="editableGameTitle" required maxlength="255" type="text"
-                   class="w-full mt-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs"
-                   placeholder="请输入游戏名称">
-            <p class="mt-1 text-[10px] text-slate-500">名称修改会应用到该游戏的所有藏品版本。</p>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <!-- 第一行：发行区服 (必填) ｜ 入手日期 (必填) -->
-            <div>
-              <label class="text-[11px] font-bold text-slate-700">发行区服 <span class="text-rose-500">*</span></label>
-              <select v-model="collectionFormData.region" required
-                      class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs">
-                <option value="港区">🇭🇰 港区 (HK)</option>
-                <option value="日区">🇯🇵 日区 (JP)</option>
-                <option value="国行">🇨🇳 国行 (CN)</option>
-                <option value="台区">🇨🇳 中国台湾 (TW)</option>
-                <option value="美区">🇺🇸 美区 (US)</option>
-                <option value="欧区">🇪🇺 欧区 (EU)</option>
-                <option value="韩区">🇰🇷 韩区 (KR)</option>
-                <option value="全区">🌐 全区 (Global)</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="text-[11px] font-bold text-slate-700">入手日期 <span class="text-rose-500">*</span></label>
-              <input v-model="collectionFormData.purchase_date" required type="date"
-                     class="w-full mt-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs">
-            </div>
-
-            <!-- 第二行：所属平台 (必填) ｜ 介质版本 (必填) -->
-            <div>
-              <label class="text-[11px] font-bold text-slate-700">所属平台 <span class="text-rose-500">*</span></label>
-              <select v-model="collectionFormData.platform" @change="onCollectionPlatformChange" required
-                      class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs">
-                <option value="PlayStation 5">PlayStation 5</option>
-                <option value="PlayStation 4">PlayStation 4</option>
-                <option value="Nintendo Switch">Nintendo Switch</option>
-                <option value="Nintendo Switch 2">Nintendo Switch 2</option>
-                <option value="Xbox Series X|S">Xbox Series X|S</option>
-                <option value="PC / Steam">PC / Steam</option>
-                <option value="PC / Epic">PC / Epic</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="text-[11px] font-bold text-slate-700">介质版本 <span class="text-rose-500">*</span></label>
-              <select v-model="collectionFormData.media_type" @change="onCollectionMediaTypeChange" required
-                      class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs">
-                <option v-for="media in currentModalMediaTypes" :key="media.value" :value="media.value">
-                  {{ media.label }}
-                </option>
-              </select>
-            </div>
-
-            <!-- 第三行：入手平台 / 渠道 ｜ 参考价格 (CNY) -->
-            <div class="space-y-1">
-              <label class="text-[11px] font-bold text-slate-700">入手平台 / 渠道 <span class="text-rose-500">*</span></label>
-              <select v-model="modalSelectedChannel" @change="onModalChannelChange" required
-                      class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs">
-                <optgroup v-for="group in currentModalChannels" :key="group.group" :label="group.group">
-                  <option v-for="opt in group.options" :key="opt.value" :value="opt.value">
-                    {{ opt.label }}
-                  </option>
-                </optgroup>
-              </select>
-              <input v-if="modalSelectedChannel === '其他'"
-                     v-model.trim="modalCustomChannel"
-                     type="text"
-                     placeholder="请输入具体渠道名称"
-                     class="w-full mt-1 px-3.5 py-2 rounded-xl bg-white border border-blue-500 text-xs text-slate-800 focus:outline-none shadow-2xs">
-            </div>
-
-            <div>
-              <label class="text-[11px] font-bold text-slate-700">参考价格 (CNY)</label>
-              <input v-model.number="collectionFormData.reference_price" min="0" step="0.01" type="number"
-                     class="w-full mt-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs"
-                     placeholder="例如：299.00">
-            </div>
-          </div>
-        </div>
-
-        <div class="pt-3 border-t border-slate-200 flex items-center justify-between gap-3">
-          <div>
-            <button v-if="collectionModalMode === 'edit'" type="button" @click="deleteCollectionFromModal"
-                    class="px-3.5 py-2 rounded-xl text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 text-xs font-semibold transition cursor-pointer flex items-center gap-1">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              <span>删除该版本</span>
-            </button>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <button type="button" @click="closeCollectionModal"
-                    class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition cursor-pointer">
-              取消
-            </button>
-            <button type="submit" :disabled="savingCollection"
-                    class="px-6 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-bold text-white shadow-sm shadow-blue-500/20 active:scale-95 transition cursor-pointer">
-              {{ savingCollection ? '正在保存...' : (collectionModalMode === 'edit' ? '保存修改' : '确认新增版本') }}
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
 
   <!-- 录入新硬件侧边抽屉 (Add Hardware Drawer) -->
   <transition name="drawer-backdrop">
@@ -2704,13 +2736,13 @@
               <!-- 第一行: 型号版本 ｜ 外观颜色 -->
               <div>
                 <label class="text-[11px] font-medium text-slate-600">型号/版本说明 (选填)</label>
-                <input v-model.trim="hardwareFormData.asset.model_version" type="text" placeholder="例如：港版光驱加装版 2TB / 星空限定版"
+                <input v-model.trim="hardwareFormData.model_version" type="text" placeholder="例如：港版光驱加装版 2TB / 星空限定版"
                        class="w-full mt-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none shadow-2xs">
               </div>
 
               <div>
                 <label class="text-[11px] font-medium text-slate-600">外观颜色 (选填)</label>
-                <input v-model.trim="hardwareFormData.asset.color" type="text" placeholder="例如：极光白 / 午夜黑 / 透明探索版"
+                <input v-model.trim="hardwareFormData.color" type="text" placeholder="例如：极光白 / 午夜黑 / 透明探索版"
                        class="w-full mt-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none shadow-2xs">
               </div>
 
@@ -2791,113 +2823,6 @@
       </div>
     </div>
   </transition>
-
-  <!-- 硬件资产版本编辑/添加模态框 (Hardware Asset Modal) -->
-  <div v-if="showHardwareAssetModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <h3 class="font-bold text-sm text-slate-900">
-          {{ hardwareAssetModalMode === 'edit' ? '编辑硬件资产版本' : '新增硬件持有版本' }}
-        </h3>
-        <button @click="closeHardwareAssetModal" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 transition">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <div v-if="platformSyncModalLoading" class="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-medium text-slate-500">
-        <i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin"></i>
-        正在检查授权状态…
-      </div>
-
-      <form @submit.prevent="submitHardwareAssetForm" class="space-y-3.5 text-xs">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="text-[11px] font-medium text-slate-600">型号/版本说明 (选填)</label>
-            <input v-model.trim="hardwareAssetFormData.model_version" type="text" placeholder="例如：港版光驱版 2TB"
-                   class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-blue-500 shadow-2xs">
-          </div>
-          <div>
-            <label class="text-[11px] font-medium text-slate-600">外观颜色 (选填)</label>
-            <input v-model.trim="hardwareAssetFormData.color" type="text" placeholder="例如：极光白 / 午夜黑"
-                   class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-blue-500 shadow-2xs">
-          </div>
-
-          <div>
-            <label class="text-[11px] font-bold text-slate-700">服役状态 <span class="text-rose-500">*</span></label>
-            <select v-model="hardwareAssetFormData.status" required
-                    class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-blue-500 shadow-2xs">
-              <option v-for="st in hardwareStatusOptions" :key="st.value" :value="st.value">{{ st.label }}</option>
-            </select>
-          </div>
-          <div>
-            <label class="text-[11px] font-bold text-slate-700">设备成色 <span class="text-rose-500">*</span></label>
-            <select v-model="hardwareAssetFormData.condition" required
-                    class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-blue-500 shadow-2xs">
-              <option v-for="cond in hardwareConditionOptions" :key="cond.value" :value="cond.value">{{ cond.label }}</option>
-            </select>
-          </div>
-
-          <div class="space-y-1">
-            <label class="text-[11px] font-bold text-slate-700">入手渠道 <span class="text-rose-500">*</span></label>
-            <select v-model="modalSelectedHwChannel" required
-                    class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-blue-500 shadow-2xs">
-              <optgroup v-for="g in hardwarePurchaseChannels" :key="g.group" :label="g.group">
-                <option v-for="opt in g.options" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-              </optgroup>
-            </select>
-            <input v-if="modalSelectedHwChannel === '其他'" v-model.trim="modalCustomHwChannel" type="text" placeholder="输入具体渠道名称"
-                   class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-blue-500 text-xs shadow-2xs">
-          </div>
-          <div>
-            <label class="text-[11px] font-bold text-slate-700">入手价格 (CNY) <span class="text-rose-500">*</span></label>
-            <input v-model.number="hardwareAssetFormData.purchase_price" required min="0" step="0.01" type="number"
-                   class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-blue-500 shadow-2xs">
-          </div>
-
-          <div>
-            <label class="text-[11px] font-bold text-slate-700">入手日期 <span class="text-rose-500">*</span></label>
-            <input v-model="hardwareAssetFormData.purchase_date" required type="date"
-                   class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-blue-500 shadow-2xs">
-          </div>
-          <div>
-            <label class="text-[11px] font-medium text-slate-600">摆放/收纳位置 (选填)</label>
-            <input v-model.trim="hardwareAssetFormData.storage_location" type="text" placeholder="例如：客厅电视柜"
-                   class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none shadow-2xs">
-          </div>
-
-          <div class="sm:col-span-2">
-            <label class="text-[11px] font-medium text-slate-600">SN 序列号 (选填)</label>
-            <input v-model.trim="hardwareAssetFormData.serial_number" type="text" placeholder="机身序列号"
-                   class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none shadow-2xs">
-          </div>
-
-          <div class="sm:col-span-2">
-            <label class="text-[11px] font-medium text-slate-600">评语/备忘 (选填)</label>
-            <input v-model.trim="hardwareAssetFormData.notes" type="text" placeholder="保修期限、手感评价等..."
-                   class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none shadow-2xs">
-          </div>
-        </div>
-
-        <div class="pt-3 border-t border-slate-200 flex items-center justify-between">
-          <div>
-            <button v-if="hardwareAssetModalMode === 'edit'" type="button" @click="deleteHardwareAssetFromModal"
-                    class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer flex items-center gap-1">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              <span>删除该版本</span>
-            </button>
-          </div>
-          <div class="flex items-center gap-2">
-            <button type="button" @click="closeHardwareAssetModal" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">
-              取消
-            </button>
-            <button type="submit" :disabled="savingHardwareAsset" class="px-6 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-bold text-white shadow-sm transition">
-              {{ savingHardwareAsset ? '正在保存...' : '保存版本' }}
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
 
   <!-- 多平台数字版游戏库授权与同步模态框 (Universal Console / PC Digital Sync Modal) -->
   <div v-if="showPlatformSyncModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
@@ -2998,18 +2923,17 @@
                     <span>日本</span>
                   </span>
                 </div>
-                <div style="font-size: 0.75rem; color: #fca5a5; margin-top: 4px; font-family: monospace;">任天堂官方点数: ¥4444</div>
               </div>
             </div>
             <div style="font-size: 0.75rem; color: #f87171; white-space: nowrap; flex-shrink: 0;">上次更新: {{ formatSyncDate(currentPlatformAccount.last_sync_at) }}</div>
           </div>
 
           <div style="background-color: #550000; border: 1px solid #770000; border-radius: 0.625rem; padding: 0.75rem 0.5rem; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-family: ui-monospace, SFMono-Regular, monospace;">
-            <div>
-              <div style="font-size: 1.1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.account_value_cny || 8431 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">9%</span></div>
-              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">账号价值 ¥</div>
+            <div style="border-right: 1px solid rgba(255,255,255,0.15);">
+              <div style="font-size: 1.1rem; font-weight: 700; color: #ffffff;"><template v-if="currentPlatformAccount.account_value_cny !== null && currentPlatformAccount.account_value_cny !== undefined">¥{{ currentPlatformAccount.account_value_cny }}</template><template v-else>未计算</template></div>
+              <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">账号价值</div>
             </div>
-            <div>
+            <div style="border-right: 1px solid rgba(255,255,255,0.15);">
               <div style="font-size: 1.1rem; font-weight: 700; color: #ffffff;">{{ currentPlatformAccount.total_playtime_hours || 124.1 }}<span style="font-size: 9px; color: #fca5a5; vertical-align: top; margin-left: 2px;">22%</span></div>
               <div style="font-size: 10px; color: #fca5a5; font-family: sans-serif;">游戏时长 h</div>
             </div>
@@ -3243,6 +3167,15 @@
         </div>
       </div>
 
+      <!-- 最近一次同步结果：固定保留在卡片下方，便于查看而非仅依赖短暂提示 -->
+      <p v-if="platformSyncSummary" :class="['mt-3 px-0.5 text-[11px] leading-5', platformSyncSummary.toneClass]">
+        <span class="font-bold">{{ platformSyncSummary.title }}</span>
+        <template v-for="metric in platformSyncSummary.metrics" :key="metric.label">
+          <span class="text-slate-400"> · </span><span class="text-slate-500">{{ metric.label }}</span> <strong class="font-mono">{{ metric.value }}</strong>
+        </template>
+        <span v-if="platformSyncSummary.message" class="text-slate-500"> · {{ platformSyncSummary.message }}</span>
+      </p>
+
       <!-- 底部操作与同步栏 -->
       <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
         <div>
@@ -3405,7 +3338,7 @@
         </div>
         <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/10 text-xs font-mono">
           <div>
-            <span class="text-slate-400 text-[11px]">🎮 游戏藏品:</span>
+            <span class="text-slate-400 text-[11px]">🎮 游戏投入:</span>
             <span class="font-bold text-white ml-1">¥{{ Math.round(stats.game_cost_cny || 0).toLocaleString() }}</span>
           </div>
           <div>
@@ -3502,7 +3435,7 @@ createApp({
     const currentView = ref(initialRouteState.view);
     const selectedPlatform = ref(initialRouteState.platform);
     const selectedMedia = ref(initialRouteState.media);
-    const selectedSort = ref('created_at_desc');
+    const selectedSort = ref('play_hours_desc');
     const searchQuery = ref('');
     const authPlatformTab = ref(initialRouteState.authPlatform);
     const games = ref([]);
@@ -3598,18 +3531,14 @@ createApp({
       }
     };
 
-    const platformSyncState = ref({
-      status: 'idle',
-      total_games: 0,
-      processed: 0,
-      new_added: 0,
-      updated: 0,
-      excluded_tools: 0,
-      current_title: '',
-      current_app_name: '',
-      progress_percent: 0.0,
-      error_msg: ''
+    const createIdlePlatformSyncState = () => ({
+      status: 'idle', total_games: 0, processed: 0, new_added: 0, updated: 0,
+      excluded_tools: 0, current_title: '', current_app_name: '', progress_percent: 0, error_msg: ''
     });
+    const platformSyncState = ref(createIdlePlatformSyncState());
+    const resetPlatformSyncState = () => {
+      platformSyncState.value = createIdlePlatformSyncState();
+    };
     // 完成态代表一次同步流程已完整结束，即使远端清单为空，也应以 100% 呈现。
     // 避免后端在“0 款游戏”时没有可累加的处理进度，导致完成提示与 0% 同时出现。
     const platformSyncProgressPercent = computed(() => {
@@ -3617,6 +3546,83 @@ createApp({
       const value = Number(platformSyncState.value.progress_percent);
       return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
     });
+
+    const platformSyncSummary = computed(() => {
+      const state = platformSyncState.value || {};
+      const status = state.status || 'idle';
+      if (status === 'idle') return null;
+
+      const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
+      const total = number(state.total_games);
+      const processed = number(state.processed);
+      const added = number(state.new_added);
+      const updated = number(state.updated);
+      const removed = number(state.removed);
+      const skipped = number(state.excluded_tools);
+      const currentTitle = state.current_title || state.current_app_name;
+      const error = String(state.error_msg || '').trim();
+
+      if (status === 'authorization_completed') {
+        return {
+          title: '账号授权完成',
+          toneClass: 'text-emerald-700',
+          progress: null,
+          metrics: [],
+          message: '账号已连接，可点击“立即同步”读取游戏库。'
+        };
+      }
+
+      if (status === 'failed') {
+        return {
+          title: '本次同步异常',
+          toneClass: 'text-rose-700',
+          progress: null,
+          metrics: total || processed ? [
+            { label: '已处理', value: total ? `${processed}/${total}` : processed },
+            { label: '新增', value: added },
+            { label: '更新', value: updated }
+          ] : [],
+          message: error || '同步未完成，请稍后重试。'
+        };
+      }
+
+      if (status === 'running' || status === 'syncing') {
+        return {
+          title: '正在同步',
+          toneClass: 'text-blue-700',
+          progress: platformSyncProgressPercent.value,
+          metrics: [
+            { label: '已处理', value: total ? `${processed}/${total}` : processed },
+            { label: '新增', value: added },
+            { label: '更新', value: updated }
+          ],
+          message: currentTitle ? `当前：${currentTitle}` : '正在读取游戏库…'
+        };
+      }
+
+      const metrics = [
+        { label: '已处理', value: total || processed },
+        { label: '新增', value: added },
+        { label: '更新', value: updated }
+      ];
+      if (removed) metrics[2] = { label: '移除', value: removed };
+      if (skipped) metrics[2] = { label: '跳过', value: skipped };
+      return {
+        title: status === 'cancelled' ? '本次同步已取消' : '本次同步完成',
+        toneClass: status === 'cancelled' ? 'text-amber-700' : 'text-emerald-700',
+        progress: null,
+        metrics,
+        message: error || ''
+      };
+    });
+
+    const setPlatformSyncFailure = (message) => {
+      platformSyncState.value = {
+        ...platformSyncState.value,
+        status: 'failed',
+        error_msg: String(message || '操作未完成，请稍后重试。').trim()
+      };
+    };
 
     const canShowPlatformSyncButton = computed(() => {
       // 只有在 全部介质 ('') 或 数字版 ('数字版') Tab 下才显示同步按钮
@@ -3832,6 +3838,7 @@ createApp({
     const openCurrentPlatformSyncModal = () => {
       closeAllDrawers();
       syncCompletionNotificationArmed = false;
+      resetPlatformSyncState();
       steamIdInput.value = '';
       steamAuthorizationFeedback.value = null;
       epicAuthorizationFeedback.value = null;
@@ -3845,7 +3852,7 @@ createApp({
       nextTick(() => refreshIcons());
 
       // 2. 再异步请求该平台的授权与账号信息
-      Promise.all([fetchCurrentPlatformAccount(), fetchCurrentPlatformSyncStatus()])
+      Promise.all([fetchCurrentPlatformAccount(), fetchCurrentPlatformSyncStatus(false)])
         .finally(() => {
           platformSyncModalLoading.value = false;
           nextTick(() => refreshIcons());
@@ -3854,7 +3861,10 @@ createApp({
 
     const closePlatformSyncModal = () => {
       showPlatformSyncModal.value = false;
+      syncCompletionNotificationArmed = false;
       if (platformSyncTimer) clearInterval(platformSyncTimer);
+      platformSyncTimer = null;
+      resetPlatformSyncState();
     };
 
     const psnTokenInput = ref('');
@@ -3864,13 +3874,13 @@ createApp({
     const connectSteamAccount = async () => {
       const authWindow = window.open(`${API_BASE}/steam/auth`, '_blank');
       if (!authWindow) {
-        showToast('请允许打开 Steam 授权登录窗口', 'info');
+        setPlatformSyncFailure('请允许浏览器打开 Steam 授权登录窗口。');
       }
     };
 
     const submitSteamIdAndSync = async () => {
       if (!steamIdInput.value.trim()) {
-        showToast('请输入 SteamID64 或个人主页链接', 'error');
+        setPlatformSyncFailure('请输入 SteamID64 或个人主页链接。');
         return;
       }
       try {
@@ -3883,18 +3893,17 @@ createApp({
           profile: res.data.profile,
           saved_at: new Date().toISOString()
         }));
-        showToast(res.data.message || '🎉 Steam 账号绑定成功！正在开始同步...', 'success');
         await fetchAllPlatformsReadyStatus();
         await fetchCurrentPlatformAccount();
         await startCurrentPlatformSync();
       } catch (e) {
-        showToast(e.response?.data?.detail || 'Steam 绑定失败，请检查输入。', 'error');
+        setPlatformSyncFailure(e.response?.data?.detail || 'Steam 绑定失败，请检查输入。');
       }
     };
 
     const submitPsnTokenAndSync = async () => {
       if (!psnTokenInput.value.trim()) {
-        showToast('请输入 64 位 PSN NPSSO Token', 'error');
+        setPlatformSyncFailure('请输入 64 位 PSN NPSSO Token。');
         return;
       }
       try {
@@ -3902,12 +3911,11 @@ createApp({
           platform: 'PSN',
           token: psnTokenInput.value.trim()
         });
-        showToast(res.data.message || '🎉 PSN 授权绑定成功！正在开始同步...', 'success');
         await fetchAllPlatformsReadyStatus();
         await fetchCurrentPlatformAccount();
         await startCurrentPlatformSync();
       } catch (e) {
-        showToast(e.response?.data?.detail || 'PSN 授权验证失败', 'error');
+        setPlatformSyncFailure(e.response?.data?.detail || 'PSN 授权验证失败。');
       }
     };
 
@@ -3915,7 +3923,7 @@ createApp({
       if (epicConnecting.value) return;
       const authorizationCode = (typeof epicAuthorizationInput.value === 'string' ? epicAuthorizationInput.value : epicAuthorizationInput.value?.value || epicAuthorizationCode.value || '').trim();
       if (!authorizationCode) {
-        showToast('请先输入 Epic Authorization Code', 'error');
+        setPlatformSyncFailure('请先输入 Epic Authorization Code。');
         return;
       }
       try {
@@ -3925,12 +3933,11 @@ createApp({
           profile: res.data?.profile || null,
           saved_at: new Date().toISOString()
         }));
-        showToast(res.data?.message || '🎉 Epic 账号授权连接成功！正在开始同步...', 'success');
         await fetchAllPlatformsReadyStatus();
         await fetchCurrentPlatformAccount();
         await startCurrentPlatformSync();
       } catch (e) {
-        showToast(e.response?.data?.detail || 'Epic 授权码无效或已过期', 'error');
+        setPlatformSyncFailure(e.response?.data?.detail || 'Epic 授权码无效或已过期。');
       } finally {
         epicConnecting.value = false;
       }
@@ -3949,7 +3956,7 @@ createApp({
         else window.open(res.data.auth_url, '_blank', 'noopener');
       } catch (e) {
         if (authWindow) authWindow.close();
-        showToast(e.response?.data?.detail || '生成 Nintendo 授权链接失败', 'error');
+        setPlatformSyncFailure(e.response?.data?.detail || '生成 Nintendo 授权链接失败。');
       } finally {
         nintendoAuthorizationLoading.value = false;
       }
@@ -3958,7 +3965,7 @@ createApp({
     const connectNintendoAccount = async () => {
       const token = nintendoSessionInput.value.trim() || nintendoRedirectUrl.value.trim();
       if (!token) {
-        showToast('请输入 Session Token 或授权代码', 'error');
+        setPlatformSyncFailure('请输入 Session Token 或授权代码。');
         return;
       }
       try {
@@ -3975,12 +3982,11 @@ createApp({
             saved_at: new Date().toISOString()
           }));
         }
-        showToast(res.data.message || '🎉 任天堂账号授权成功！正在开始同步...', 'success');
         await fetchAllPlatformsReadyStatus();
         await fetchCurrentPlatformAccount();
         await startCurrentPlatformSync();
       } catch (e) {
-        showToast(e.response?.data?.detail || '任天堂授权验证失败', 'error');
+        setPlatformSyncFailure(e.response?.data?.detail || '任天堂授权验证失败。');
       } finally {
         nintendoConnecting.value = false;
       }
@@ -3990,7 +3996,7 @@ createApp({
 
     const submitXboxKeyAndSync = async () => {
       if (!xboxApiKeyInput.value.trim()) {
-        showToast('请输入 Xbox API Key / Token', 'error');
+        setPlatformSyncFailure('请输入 Xbox API Key / Token。');
         return;
       }
       try {
@@ -3998,12 +4004,11 @@ createApp({
           platform: 'XBOX',
           token: xboxApiKeyInput.value.trim()
         });
-        showToast(res.data.message || '🎉 Xbox Live 授权成功！正在开始同步...', 'success');
         await fetchAllPlatformsReadyStatus();
         await fetchCurrentPlatformAccount();
         await startCurrentPlatformSync();
       } catch (e) {
-        showToast(e.response?.data?.detail || 'Xbox 授权验证失败', 'error');
+        setPlatformSyncFailure(e.response?.data?.detail || 'Xbox 授权验证失败。');
       }
     };
 
@@ -4039,22 +4044,16 @@ createApp({
         await axios.post(`${API_BASE}/sync/start`, {
           platform: pType
         });
-        platformSyncState.value.status = 'running';
+        platformSyncState.value = { ...createIdlePlatformSyncState(), status: 'running' };
         syncCompletionNotificationArmed = true;
-        showToast(`已在后台启动 ${authPlatformTab.value} 游戏库同步...`, 'info');
         pollCurrentPlatformSyncStatus();
       } catch (e) {
-        showToast(e.response?.data?.detail || '启动同步失败', 'error');
+        platformSyncState.value = {
+          ...platformSyncState.value,
+          status: 'failed',
+          error_msg: e.response?.data?.detail || '启动同步失败'
+        };
       }
-    };
-
-    const getSyncResultMessage = (state) => {
-      const changes = [
-        Number(state.new_added || 0) && `新增 ${Number(state.new_added)}`,
-        Number(state.updated || 0) && `更新 ${Number(state.updated)}`,
-        Number(state.removed || 0) && `移除 ${Number(state.removed)}`
-      ].filter(Boolean);
-      return `${authPlatformTab.value} 同步完成${changes.length ? `：${changes.join('，')}` : ''}`;
     };
 
     const cancelCurrentPlatformSync = async () => {
@@ -4066,20 +4065,21 @@ createApp({
       }
     };
 
-    const fetchCurrentPlatformSyncStatus = async () => {
+    const fetchCurrentPlatformSyncStatus = async (includeFinished = false) => {
       try {
         const pType = currentPlatformSyncType.value;
         const res = await axios.get(`${API_BASE}/sync/status?platform=${pType}`);
+        const isActive = res.data.status === 'running' || res.data.status === 'syncing';
+        // 打开卡片时只恢复仍在运行的任务；已完成或失败的历史状态必须被清理。
+        if (!includeFinished && !isActive) return res.data;
         const prevStatus = platformSyncState.value.status;
         platformSyncState.value = res.data;
         if (res.data.status === 'completed' && prevStatus !== 'completed' && syncCompletionNotificationArmed) {
           syncCompletionNotificationArmed = false;
-          showToast(getSyncResultMessage(res.data), 'success');
           await fetchGames();
           await fetchStats();
           await fetchCurrentPlatformAccount();
         } else if (res.data.status === 'failed' && prevStatus !== 'failed') {
-          showToast(`❌ ${authPlatformTab.value} 同步中断: ${res.data.error_msg || '未知异常'}`, 'error');
           const err = (res.data.error_msg || '').toLowerCase();
           if (err.includes('token') || err.includes('授权') || err.includes('expired') || err.includes('unauthorized')) {
             if (pType === 'NINTENDO') {
@@ -4099,7 +4099,7 @@ createApp({
     const pollCurrentPlatformSyncStatus = () => {
       if (platformSyncTimer) clearInterval(platformSyncTimer);
       platformSyncTimer = setInterval(async () => {
-        await fetchCurrentPlatformSyncStatus();
+        await fetchCurrentPlatformSyncStatus(true);
         const st = platformSyncState.value.status;
         if (st !== 'running' && st !== 'syncing') {
           clearInterval(platformSyncTimer);
@@ -4248,18 +4248,22 @@ createApp({
     const customHwChannel = ref('');
     const hardwareSubmitting = ref(false);
 
-    const showHardwareAssetModal = ref(false);
-    const hardwareAssetModalMode = ref('add');
-    const editingHardwareAssetId = ref(null);
-    const modalSelectedHwChannel = ref('京东自营');
-    const modalCustomHwChannel = ref('');
-    const savingHardwareAsset = ref(false);
+    const inlineEditingHardwareProfile = ref(false);
+    const inlineHardwareProfileForm = ref(null);
+    const savingInlineHardwareProfile = ref(false);
+    const inlineEditingHardwareAssetId = ref(null);
+    const inlineHardwareAssetForm = ref(null);
+    const inlineSelectedHwChannel = ref('京东自营');
+    const inlineCustomHwChannel = ref('');
+    const savingInlineHardwareAsset = ref(false);
 
     const initHardwareFormData = () => ({
       name: '',
       original_name: '',
       category: '游戏主机',
       brand: 'Sony',
+      model_version: '',
+      color: '',
       release_date: null,
       official_price: '',
       specs: '',
@@ -4268,8 +4272,6 @@ createApp({
       banner_url: '',
       photos: null,
       asset: {
-        model_version: '',
-        color: '',
         serial_number: '',
         condition: '全新未拆',
         purchase_price: 3999.0,
@@ -4283,20 +4285,6 @@ createApp({
     });
 
     const hardwareFormData = ref(initHardwareFormData());
-
-    const hardwareAssetFormData = ref({
-      model_version: '',
-      color: '',
-      serial_number: '',
-      condition: '全新未拆',
-      purchase_price: 3999.0,
-      purchase_currency: 'CNY',
-      purchase_platform: '京东自营',
-      purchase_date: new Date().toISOString().split('T')[0],
-      status: 'active',
-      storage_location: '',
-      notes: ''
-    });
 
     const fetchHardware = async () => {
       try {
@@ -4533,96 +4521,88 @@ createApp({
       }
     };
 
-    const openAddHardwareAssetModal = () => {
-      closeAllDrawers();
-      hardwareAssetModalMode.value = 'add';
-      editingHardwareAssetId.value = null;
-      modalSelectedHwChannel.value = '京东自营';
-      modalCustomHwChannel.value = '';
-      hardwareAssetFormData.value = {
-        model_version: '',
-        color: '',
-        serial_number: '',
-        condition: '全新未拆',
-        purchase_price: activeHardware.value?.assets[0]?.purchase_price || 2999.0,
-        purchase_currency: 'CNY',
-        purchase_platform: '京东自营',
-        purchase_date: new Date().toISOString().split('T')[0],
-        status: 'active',
-        storage_location: '',
-        notes: ''
+    const startInlineHardwareProfileEdit = () => {
+      inlineHardwareProfileForm.value = {
+        name: activeHardware.value.name || '', original_name: activeHardware.value.original_name || '',
+        category: activeHardware.value.category || '游戏主机', brand: activeHardware.value.brand || '',
+        model_version: activeHardware.value.model_version || '', color: activeHardware.value.color || '',
+        release_date: activeHardware.value.release_date || '', official_price: activeHardware.value.official_price || '',
+        specs: activeHardware.value.specs || '', summary: activeHardware.value.summary || '',
+        cover_url: activeHardware.value.cover_url || '', banner_url: activeHardware.value.banner_url || '',
+        photos: activeHardware.value.photos || '', source: activeHardware.value.source || 'MANUAL', source_id: activeHardware.value.source_id || ''
       };
-      showHardwareAssetModal.value = true;
+      inlineEditingHardwareProfile.value = true;
       refreshIcons();
     };
 
-    const openEditHardwareAssetModal = (asset) => {
-      closeAllDrawers();
-      hardwareAssetModalMode.value = 'edit';
-      editingHardwareAssetId.value = asset.id;
-      modalSelectedHwChannel.value = asset.purchase_platform || '京东自营';
-      modalCustomHwChannel.value = '';
-      hardwareAssetFormData.value = {
-        model_version: asset.model_version || '',
-        color: asset.color || '',
-        serial_number: asset.serial_number || '',
-        condition: asset.condition || '全新未拆',
-        purchase_price: asset.purchase_price || 0,
-        purchase_currency: asset.purchase_currency || 'CNY',
-        purchase_platform: asset.purchase_platform || '京东自营',
-        purchase_date: asset.purchase_date || null,
-        status: asset.status || 'active',
-        storage_location: asset.storage_location || '',
-        notes: asset.notes || ''
-      };
-      showHardwareAssetModal.value = true;
-      refreshIcons();
+    const cancelInlineHardwareProfileEdit = () => {
+      inlineEditingHardwareProfile.value = false;
+      inlineHardwareProfileForm.value = null;
     };
 
-    const closeHardwareAssetModal = () => {
-      showHardwareAssetModal.value = false;
-      editingHardwareAssetId.value = null;
-    };
-
-    const submitHardwareAssetForm = async () => {
-      if (modalSelectedHwChannel.value === '其他') {
-        hardwareAssetFormData.value.purchase_platform = modalCustomHwChannel.value.trim() || '其他';
-      } else {
-        hardwareAssetFormData.value.purchase_platform = modalSelectedHwChannel.value;
-      }
-
-      savingHardwareAsset.value = true;
+    const saveInlineHardwareProfile = async () => {
+      if (!inlineHardwareProfileForm.value?.name?.trim() || !inlineHardwareProfileForm.value?.brand?.trim()) return showToast('请填写设备名称和品牌', 'warning');
+      savingInlineHardwareProfile.value = true;
       try {
-        const payload = JSON.parse(JSON.stringify(hardwareAssetFormData.value));
-        if (!payload.purchase_date) payload.purchase_date = null;
-        if (!payload.purchase_price || isNaN(payload.purchase_price)) payload.purchase_price = 0;
-
-        if (hardwareAssetModalMode.value === 'edit') {
-          await axios.put(`${API_BASE}/hardware/assets/${editingHardwareAssetId.value}`, payload);
-        } else {
-          await axios.post(`${API_BASE}/hardware/${activeHardware.value.id}/assets`, payload);
-        }
-
-        // 重新获取硬件详情与列表
-        const updated = await axios.get(`${API_BASE}/hardware/${activeHardware.value.id}`);
-        activeHardware.value = updated.data;
+        const form = inlineHardwareProfileForm.value;
+        const payload = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, value === '' ? null : value]));
+        const res = await axios.patch(`${API_BASE}/hardware/${activeHardware.value.id}`, payload);
+        activeHardware.value = res.data;
         await fetchHardware();
-        await fetchStats();
-        closeHardwareAssetModal();
+        cancelInlineHardwareProfileEdit();
+        showToast('硬件档案已保存', 'success');
         refreshIcons();
       } catch (e) {
-        showToast('保存硬件版本失败，请检查输入', 'error');
+        showToast('保存硬件档案失败，请检查输入', 'error');
       } finally {
-        savingHardwareAsset.value = false;
+        savingInlineHardwareProfile.value = false;
       }
     };
 
-    const deleteHardwareAssetFromModal = async () => {
-      if (!editingHardwareAssetId.value) return;
-      if (!await requestConfirmation('确定要删除该硬件资产版本吗？')) return;
-      savingHardwareAsset.value = true;
+    const startInlineHardwareAssetEdit = (asset) => {
+      const knownChannels = hardwarePurchaseChannels.flatMap(group => group.options.map(option => option.value));
+      inlineEditingHardwareAssetId.value = asset.id;
+      inlineSelectedHwChannel.value = knownChannels.includes(asset.purchase_platform) ? asset.purchase_platform : '其他';
+      inlineCustomHwChannel.value = knownChannels.includes(asset.purchase_platform) ? '' : (asset.purchase_platform || '');
+      inlineHardwareAssetForm.value = {
+        serial_number: asset.serial_number || '', condition: asset.condition || '全新未拆', purchase_price: asset.purchase_price ?? 0,
+        purchase_currency: asset.purchase_currency || 'CNY', purchase_platform: asset.purchase_platform || '京东自营',
+        purchase_date: asset.purchase_date || '', status: asset.status || 'active', storage_location: asset.storage_location || '', notes: asset.notes || ''
+      };
+      refreshIcons();
+    };
+
+    const cancelInlineHardwareAssetEdit = () => {
+      inlineEditingHardwareAssetId.value = null;
+      inlineHardwareAssetForm.value = null;
+      inlineCustomHwChannel.value = '';
+    };
+
+    const saveInlineHardwareAsset = async (assetId) => {
+      if (!inlineHardwareAssetForm.value || Number(inlineHardwareAssetForm.value.purchase_price) < 0) return showToast('请填写合法的入手价格', 'warning');
+      savingInlineHardwareAsset.value = true;
       try {
-        await axios.delete(`${API_BASE}/hardware/assets/${editingHardwareAssetId.value}`);
+        const payload = { ...inlineHardwareAssetForm.value, purchase_price: Number(inlineHardwareAssetForm.value.purchase_price), purchase_date: inlineHardwareAssetForm.value.purchase_date || null };
+        payload.purchase_platform = inlineSelectedHwChannel.value === '其他' ? (inlineCustomHwChannel.value.trim() || '其他') : inlineSelectedHwChannel.value;
+        const res = await axios.put(`${API_BASE}/hardware/assets/${assetId}`, payload);
+        const index = activeHardware.value.assets.findIndex(asset => asset.id === assetId);
+        if (index !== -1) activeHardware.value.assets[index] = res.data;
+        await Promise.all([fetchHardware(), fetchStats()]);
+        cancelInlineHardwareAssetEdit();
+        showToast('硬件资产已保存', 'success');
+        refreshIcons();
+      } catch (e) {
+        showToast('保存硬件资产失败，请检查输入', 'error');
+      } finally {
+        savingInlineHardwareAsset.value = false;
+      }
+    };
+
+    const deleteInlineHardwareAsset = async (assetId) => {
+      if (!await requestConfirmation('确定要删除该硬件资产版本吗？')) return;
+      savingInlineHardwareAsset.value = true;
+      try {
+        await axios.delete(`${API_BASE}/hardware/assets/${assetId}`);
         const updated = await axios.get(`${API_BASE}/hardware/${activeHardware.value.id}`);
         activeHardware.value = updated.data;
         if (!activeHardware.value.assets || activeHardware.value.assets.length === 0) {
@@ -4630,12 +4610,12 @@ createApp({
         }
         await fetchHardware();
         await fetchStats();
-        closeHardwareAssetModal();
+        cancelInlineHardwareAssetEdit();
         refreshIcons();
       } catch (e) {
         showToast('删除版本失败', 'error');
       } finally {
-        savingHardwareAsset.value = false;
+        savingInlineHardwareAsset.value = false;
       }
     };
 
@@ -4694,6 +4674,35 @@ createApp({
     const isPullRefreshing = ref(false);
     let touchStartY = 0;
     let isTrackingTouch = false;
+    let edgeBackStartX = 0;
+    let edgeBackStartY = 0;
+    let isTrackingEdgeBack = false;
+
+    const startEdgeBackGesture = (e) => {
+      const touch = e.touches?.[0];
+      const target = e.target;
+      const isInteractive = target?.closest?.('input, textarea, select, button, a, [contenteditable="true"]');
+      isTrackingEdgeBack = Boolean(touch && window.innerWidth < 768 && touch.clientX <= 32 && !isInteractive);
+      if (!isTrackingEdgeBack) return;
+      edgeBackStartX = touch.clientX;
+      edgeBackStartY = touch.clientY;
+    };
+
+    const cancelEdgeBackGesture = () => {
+      isTrackingEdgeBack = false;
+    };
+
+    const finishEdgeBackGesture = (e) => {
+      if (!isTrackingEdgeBack) return;
+      isTrackingEdgeBack = false;
+      const touch = e.changedTouches?.[0];
+      if (!touch) return;
+      const offsetX = touch.clientX - edgeBackStartX;
+      const offsetY = touch.clientY - edgeBackStartY;
+      if (offsetX < 72 || offsetX <= Math.abs(offsetY)) return;
+      if (currentView.value === 'detail') backToHome();
+      if (currentView.value === 'hardware_detail') backToHardwareHome();
+    };
 
     const handleTouchStart = (e) => {
       const container = e.currentTarget;
@@ -4863,25 +4872,30 @@ createApp({
 
     const formData = ref(initFormData());
 
-    const showCollectionModal = ref(false);
-    const collectionModalMode = ref('edit');
-    const editingCollectionId = ref(null);
-    const savingCollection = ref(false);
-    const editableGameTitle = ref('');
-    const modalSelectedChannel = ref('拼多多');
-    const modalCustomChannel = ref('');
+    // 新增和详情内联编辑共用同一套枚举显示，避免图标、顺序或取值出现分叉。
+    const collectionPlatformOptions = [
+      { value: 'PlayStation 5', label: '🎮 PlayStation 5' },
+      { value: 'PlayStation 4', label: '🎮 PlayStation 4' },
+      { value: 'Nintendo Switch', label: '🔴 Nintendo Switch' },
+      { value: 'Nintendo Switch 2', label: '🔴 Nintendo Switch 2' },
+      { value: 'Xbox Series X|S', label: '🟢 Xbox Series X|S' },
+      { value: 'PC / Steam', label: '🖥️ PC / Steam' },
+      { value: 'PC / Epic', label: '🖥️ PC / Epic' }
+    ];
+    const collectionRegionOptions = [
+      { value: '港区', label: '🇭🇰 港区' },
+      { value: '日区', label: '🇯🇵 日区' },
+      { value: '国行', label: '🇨🇳 国行' },
+      { value: '台区', label: '🇨🇳 台区' },
+      { value: '美区', label: '🇺🇸 美区' },
+      { value: '欧区', label: '🇪🇺 欧区' },
+      { value: '韩区', label: '🇰🇷 韩区' },
+      { value: '全区', label: '🌐 全区' }
+    ];
 
-    const defaultCollectionForm = () => ({
-      platform: 'PlayStation 5',
-      media_type: '实体光盘',
-      region: '港区',
-      reference_price: '',
-      purchase_currency: 'CNY',
-      purchase_platform: '拼多多',
-      purchase_date: new Date().toISOString().split('T')[0]
-    });
-
-    const collectionFormData = ref(defaultCollectionForm());
+    const inlineEditingCollectionId = ref(null);
+    const inlineCollectionForm = ref(null);
+    const savingInlineCollection = ref(false);
 
     const getPlatformIcon = (p) => {
       if (!p) return 'layout-grid';
@@ -4935,6 +4949,7 @@ createApp({
 
     const showSortDropdown = ref(false);
     const sortOptions = [
+      { label: '游玩时间', value: 'play_hours_desc' },
       { label: '最新入库', value: 'created_at_desc' },
       { label: '发售时间', value: 'release_date_desc' },
       { label: '参考价格', value: 'price_desc' },
@@ -4944,7 +4959,7 @@ createApp({
 
     const currentSortLabel = computed(() => {
       const opt = sortOptions.find(o => o.value === selectedSort.value);
-      return opt ? opt.label : '最新入库';
+      return opt ? opt.label : '游玩时间';
     });
 
     const toggleSortDropdown = () => {
@@ -5021,26 +5036,26 @@ createApp({
       p = p || '';
       if (p.includes('Switch') || p.includes('NS')) {
         return [
-          { value: '实体卡带', label: '实体卡带' },
-          { value: '数字版', label: '数字版' },
-          { value: '典藏限定', label: '典藏限定' }
+          { value: '实体卡带', label: '🕹️ 实体卡带' },
+          { value: '数字版', label: '☁️ 数字版' },
+          { value: '典藏限定', label: '✨ 典藏限定' }
         ];
       } else if (p.includes('PlayStation') || p.includes('PS') || p.includes('Xbox')) {
         return [
-          { value: '实体光盘', label: '实体光盘' },
-          { value: '数字版', label: '数字版' },
-          { value: '典藏限定', label: '典藏限定' }
+          { value: '实体光盘', label: '💿 实体光盘' },
+          { value: '数字版', label: '☁️ 数字版' },
+          { value: '典藏限定', label: '✨ 典藏限定' }
         ];
       } else if (p.includes('Steam') || p.includes('PC') || p.includes('Epic')) {
         return [
-          { value: '数字版', label: '数字版' }
+          { value: '数字版', label: '☁️ 数字版' }
         ];
       }
       return [
-        { value: '实体光盘', label: '实体光盘' },
-        { value: '实体卡带', label: '实体卡带' },
-        { value: '数字版', label: '数字版' },
-        { value: '典藏限定', label: '典藏限定' }
+        { value: '实体光盘', label: '💿 实体光盘' },
+        { value: '实体卡带', label: '🕹️ 实体卡带' },
+        { value: '数字版', label: '☁️ 数字版' },
+        { value: '典藏限定', label: '✨ 典藏限定' }
       ];
     };
 
@@ -5053,47 +5068,47 @@ createApp({
 
       if (p.includes('PlayStation') || p.includes('PS')) {
         officialGroup.options = [
-          { value: 'PlayStation Store', label: 'PlayStation Store (PSN 官方商店)' },
-          { value: 'PlayStation Plus', label: 'PlayStation Plus (PS+ 会员库 / 会免)' }
+          { value: 'PlayStation Store', label: '🎮 PlayStation Store (PSN 官方商店)' },
+          { value: 'PlayStation Plus', label: '🎮 PlayStation Plus (PS+ 会员库 / 会免)' }
         ];
       } else if (p.includes('Switch') || p.includes('NS')) {
         officialGroup.options = [
-          { value: 'Nintendo eShop', label: 'Nintendo eShop (任天堂官方商店)' }
+          { value: 'Nintendo eShop', label: '🔴 Nintendo eShop (任天堂官方商店)' }
         ];
       } else if (p.includes('Xbox')) {
         officialGroup.options = [
-          { value: 'Xbox Store', label: 'Xbox Store (微软官方商店)' },
-          { value: 'Xbox Game Pass', label: 'Xbox Game Pass (XGP / XGPU 订阅库)' }
+          { value: 'Xbox Store', label: '🟢 Xbox Store (微软官方商店)' },
+          { value: 'Xbox Game Pass', label: '🟢 Xbox Game Pass (XGP / XGPU 订阅库)' }
         ];
       } else if (p.includes('Steam') || p.includes('PC')) {
         officialGroup.options = [
-          { value: 'Steam', label: 'Steam (PC 官方商店)' },
-          { value: '小黑盒', label: '小黑盒 (Heybox)' },
-          { value: '杉果游戏', label: '杉果游戏 (Sonkwo)' },
-          { value: 'Epic Games Store', label: 'Epic Games Store' },
-          { value: 'GOG.com', label: 'GOG.com (CDPR 官方无加密)' },
-          { value: 'Ubisoft Connect', label: 'Ubisoft Connect (育碧官方)' },
-          { value: 'EA App', label: 'EA App (EA 官方)' }
+          { value: 'Steam', label: '🖥️ Steam (PC 官方商店)' },
+          { value: '小黑盒', label: '🖥️ 小黑盒 (Heybox)' },
+          { value: '杉果游戏', label: '🖥️ 杉果游戏 (Sonkwo)' },
+          { value: 'Epic Games Store', label: '🖥️ Epic Games Store' },
+          { value: 'GOG.com', label: '🖥️ GOG.com (CDPR 官方无加密)' },
+          { value: 'Ubisoft Connect', label: '🖥️ Ubisoft Connect (育碧官方)' },
+          { value: 'EA App', label: '🖥️ EA App (EA 官方)' }
         ];
       }
 
       const commonRetail = {
         group: '主流电商零售平台',
         options: [
-          { value: '拼多多', label: '拼多多 (百亿补贴)' },
-          { value: '京东自营', label: '京东 (自营 / 旗舰店)' },
-          { value: '淘宝/天猫', label: '淘宝 / 天猫' },
-          { value: '闲鱼', label: '闲鱼 (二手转让)' },
-          { value: '抖音电商', label: '抖音电商' }
+          { value: '拼多多', label: '🛒 拼多多 (百亿补贴)' },
+          { value: '京东自营', label: '🛒 京东 (自营 / 旗舰店)' },
+          { value: '淘宝/天猫', label: '🛒 淘宝 / 天猫' },
+          { value: '闲鱼', label: '🛒 闲鱼 (二手转让)' },
+          { value: '抖音电商', label: '🛒 抖音电商' }
         ]
       };
 
       const overseasAndOffline = {
         group: '海外代购与线下电玩店',
         options: [
-          { value: '海外海淘', label: '海外海淘 (日亚 / 美亚 / Play-Asia)' },
-          { value: '线下电玩实体店', label: '线下电玩实体店' },
-          { value: '其他', label: '其他渠道 (手动输入备注)' }
+          { value: '海外海淘', label: '✈️ 海外海淘 (日亚 / 美亚 / Play-Asia)' },
+          { value: '线下电玩实体店', label: '🏪 线下电玩实体店' },
+          { value: '其他', label: '➕ 其他渠道' }
         ]
       };
 
@@ -5108,182 +5123,112 @@ createApp({
       return getChannelsForPlatform(formData.value.collection.platform);
     });
 
-    const currentModalMediaTypes = computed(() => {
-      return getMediaTypesForPlatform(collectionFormData.value.platform);
-    });
+    const getPlayStatusLabel = (status) => ({
+      unplayed: '未开始', playing: '游玩中', completed: '已通关', platinum: '已白金 / 全成就', abandoned: '已弃坑', sold: '已出售'
+    }[status] || status || '未记录');
 
-    const currentModalChannels = computed(() => {
-      return getChannelsForPlatform(collectionFormData.value.platform);
-    });
+    const getPlayStatusColor = (status) => ({
+      unplayed: 'collection-status--unplayed', playing: 'collection-status--playing', completed: 'collection-status--completed',
+      platinum: 'collection-status--platinum', abandoned: 'collection-status--abandoned', sold: 'collection-status--sold'
+    }[status] || 'text-slate-800');
 
-    const onCollectionPlatformChange = () => {
-      const allowedMedia = currentModalMediaTypes.value.map(m => m.value);
-      if (!allowedMedia.includes(collectionFormData.value.media_type)) {
-        collectionFormData.value.media_type = allowedMedia[0];
-      }
-      validateAndCorrectModalChannel();
-    };
+    const getCollectionBusinessFields = (col) => [
+      { key: 'platform', label: '所属平台:', value: col.platform || '未记录', className: 'collection-field--platform', mobileHidden: true },
+      { key: 'region', label: '发行区服:', value: col.region ? `${getRegionFlag(col.region)} ${col.region}` : '未记录', className: 'collection-field--region' },
+      { key: 'media_type', label: '介质版本:', value: col.media_type || '未记录', className: 'collection-field--media' },
+      { key: 'purchase_date', label: '入手日期:', value: col.purchase_date || '未记录' },
+      { key: 'purchase_platform', label: '入手渠道:', value: col.purchase_platform || '未记录', className: 'collection-field--channel' },
+      { key: 'reference_price', label: '参考价格:', value: `${col.purchase_currency || 'CNY'} ${Number(col.reference_price || 0).toFixed(2)}`, className: 'collection-field--price' },
+      { key: 'purchase_currency', label: '交易币种:', value: col.purchase_currency || '未记录', mobileHidden: true },
+      { key: 'status', label: '游玩状态:', value: getPlayStatusLabel(col.status), className: getPlayStatusColor(col.status), mobileHidden: true },
+      { key: 'play_hours', label: '游玩时长:', value: `${Number(col.play_hours || 0)} 小时`, className: 'collection-field--hours' },
+      { key: 'storage_box', label: '实体卡收纳盒位:', value: col.storage_box || '未记录', mobileHidden: true },
+      { key: 'notes', label: '评语 / 备忘录:', value: col.notes || '未记录', mobileHidden: true }
+    ];
 
-    const onCollectionMediaTypeChange = () => {
-      validateAndCorrectModalChannel();
-    };
-
-    const validateAndCorrectModalChannel = () => {
-      const allAllowed = [];
-      currentModalChannels.value.forEach(g => {
-        g.options.forEach(opt => allAllowed.push(opt.value));
-      });
-      if (!allAllowed.includes(modalSelectedChannel.value)) {
-        modalSelectedChannel.value = allAllowed[0] || '拼多多';
-        collectionFormData.value.purchase_platform = modalSelectedChannel.value;
-      }
-    };
-
-    const onModalChannelChange = () => {
-      if (modalSelectedChannel.value !== '其他') {
-        collectionFormData.value.purchase_platform = modalSelectedChannel.value;
-      } else {
-        collectionFormData.value.purchase_platform = modalCustomChannel.value || '其他';
-      }
-    };
-
-    const openEditCollectionModal = (col) => {
-      closeAllDrawers();
-      collectionModalMode.value = 'edit';
-      editingCollectionId.value = col.id;
-      editableGameTitle.value = activeGame.value?.title || '';
-      collectionFormData.value = {
+    const startInlineCollectionEdit = (col) => {
+      inlineEditingCollectionId.value = col.id;
+      const allowedChannels = getChannelsForPlatform(col.platform).flatMap(group => group.options.map(option => option.value));
+      inlineCollectionForm.value = {
         platform: col.platform,
         media_type: col.media_type,
         region: col.region,
-        reference_price: col.reference_price,
+        reference_price: col.reference_price ?? 0,
         purchase_currency: col.purchase_currency || 'CNY',
-        purchase_platform: col.purchase_platform || '拼多多',
-        // 早期同步记录可能没有订单日期；编辑时以该游戏的发售日补齐，
-        // 使 Epic 等数字版的默认值与新同步记录保持一致。
-        purchase_date: col.purchase_date || activeGame.value?.release_date || new Date().toISOString().split('T')[0]
+        purchase_platform: allowedChannels.includes(col.purchase_platform) ? col.purchase_platform : '其他',
+        purchase_date: col.purchase_date || '',
+        status: col.status || 'unplayed',
+        play_hours: col.play_hours ?? 0,
+        storage_box: col.storage_box || '',
+        notes: col.notes || ''
       };
-
-      const allAllowed = [];
-      getChannelsForPlatform(col.platform).forEach(g => {
-        g.options.forEach(opt => allAllowed.push(opt.value));
-      });
-
-      if (allAllowed.includes(col.purchase_platform)) {
-        modalSelectedChannel.value = col.purchase_platform;
-        modalCustomChannel.value = '';
-      } else {
-        modalSelectedChannel.value = '其他';
-        modalCustomChannel.value = col.purchase_platform || '';
-      }
-
-      showCollectionModal.value = true;
       refreshIcons();
     };
 
-    const openAddCollectionModal = () => {
-      closeAllDrawers();
-      collectionModalMode.value = 'add';
-      editingCollectionId.value = null;
-      editableGameTitle.value = activeGame.value?.title || '';
-      collectionFormData.value = defaultCollectionForm();
-      collectionFormData.value.purchase_date = activeGame.value?.release_date || collectionFormData.value.purchase_date;
-      modalSelectedChannel.value = '拼多多';
-      modalCustomChannel.value = '';
-      showCollectionModal.value = true;
-      refreshIcons();
+    const cancelInlineCollectionEdit = () => {
+      inlineEditingCollectionId.value = null;
+      inlineCollectionForm.value = null;
     };
 
-    const closeCollectionModal = () => {
-      showCollectionModal.value = false;
-      editingCollectionId.value = null;
-      editableGameTitle.value = '';
+    const onInlineCollectionPlatformChange = () => {
+      const allowedMedia = getMediaTypesForPlatform(inlineCollectionForm.value.platform).map(media => media.value);
+      if (!allowedMedia.includes(inlineCollectionForm.value.media_type)) inlineCollectionForm.value.media_type = allowedMedia[0];
+      const allowedChannels = getChannelsForPlatform(inlineCollectionForm.value.platform).flatMap(group => group.options.map(option => option.value));
+      if (!allowedChannels.includes(inlineCollectionForm.value.purchase_platform)) inlineCollectionForm.value.purchase_platform = '其他';
     };
 
-    const submitCollectionForm = async () => {
-      if (modalSelectedChannel.value === '其他') {
-        collectionFormData.value.purchase_platform = modalCustomChannel.value.trim() || '其他';
-      } else {
-        collectionFormData.value.purchase_platform = modalSelectedChannel.value;
-      }
+    const prepareInlineSelect = (event) => {
+      // 原生 select 的展开方向由浏览器决定；先将控件移至可视区域中上部，
+      // 使长选项列表优先向下展开，而不是遮挡当前控件。
+      event.currentTarget.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
+    };
 
-      const c = collectionFormData.value;
-      const nextGameTitle = editableGameTitle.value.trim();
-      if (collectionModalMode.value === 'edit' && !nextGameTitle) return showToast('请填写游戏名称', 'warning');
-      if (!c.platform) return showToast('请选择所属平台', 'warning');
-      if (!c.media_type) return showToast('请选择介质版本', 'warning');
-      if (!c.region) return showToast('请选择发行区服', 'warning');
-      if (c.reference_price !== '' && (c.reference_price === null || isNaN(c.reference_price) || c.reference_price < 0)) {
-        return showToast('请填写合法的参考价格', 'warning');
-      }
-      if (!c.purchase_platform) return showToast('请选择或填写入手平台/渠道', 'warning');
+    const saveInlineCollection = async (collectionId) => {
+      const form = inlineCollectionForm.value;
+      if (!form || form.reference_price === null || form.reference_price === '' || Number(form.reference_price) < 0) return showToast('请填写合法的参考价格', 'warning');
+      if (form.play_hours !== null && form.play_hours !== '' && Number(form.play_hours) < 0) return showToast('游玩时长不能小于 0', 'warning');
 
-      savingCollection.value = true;
+      savingInlineCollection.value = true;
       try {
         const payload = {
-          platform: c.platform,
-          media_type: c.media_type,
-          region: c.region,
-          reference_price: c.reference_price === '' ? 0 : parseFloat(c.reference_price),
-          purchase_currency: c.purchase_currency || 'CNY',
-          purchase_platform: c.purchase_platform,
-          purchase_date: c.purchase_date || null
+          ...form,
+          reference_price: Number(form.reference_price),
+          play_hours: form.play_hours === '' || form.play_hours === null ? 0 : Number(form.play_hours),
+          purchase_date: form.purchase_date || null,
+          purchase_platform: form.purchase_platform || null,
+          storage_box: form.storage_box || null,
+          notes: form.notes || null
         };
-
-        if (collectionModalMode.value === 'edit') {
-          const res = await axios.put(`${API_BASE}/games/collections/${editingCollectionId.value}`, payload);
-          if (activeGame.value && activeGame.value.collections) {
-            const idx = activeGame.value.collections.findIndex(item => item.id === editingCollectionId.value);
-            if (idx !== -1) {
-              activeGame.value.collections[idx] = res.data;
-            }
-          }
-          if (activeGame.value && nextGameTitle !== activeGame.value.title) {
-            const gameRes = await axios.patch(`${API_BASE}/games/${activeGame.value.id}`, { title: nextGameTitle });
-            activeGame.value.title = gameRes.data.title;
-            const listedGame = games.value.find(item => item.id === activeGame.value.id);
-            if (listedGame) listedGame.title = gameRes.data.title;
-          }
-        } else {
-          const res = await axios.post(`${API_BASE}/games/${activeGame.value.id}/collections`, payload);
-          if (activeGame.value && activeGame.value.collections) {
-            activeGame.value.collections.push(res.data);
-          }
-        }
-
-        await fetchGames();
-        await fetchStats();
-        closeCollectionModal();
+        const res = await axios.put(`${API_BASE}/games/collections/${collectionId}`, payload);
+        const index = activeGame.value?.collections?.findIndex(item => item.id === collectionId);
+        if (index !== undefined && index !== -1) activeGame.value.collections[index] = res.data;
+        await Promise.all([fetchGames(), fetchStats()]);
+        cancelInlineCollectionEdit();
         refreshIcons();
       } catch (e) {
         showToast('保存藏品版本失败，请检查输入', 'error');
       } finally {
-        savingCollection.value = false;
+        savingInlineCollection.value = false;
       }
     };
 
-    const deleteCollectionFromModal = async () => {
-      if (!editingCollectionId.value) return;
-      if (!await requestConfirmation('确定要删除该藏品版本吗？')) return;
-
-      savingCollection.value = true;
+    const deleteInlineCollection = async (collectionId) => {
+      const isOnlyVersion = (activeGame.value?.collections?.length || 0) === 1;
+      if (!await requestConfirmation(isOnlyVersion ? '这是该游戏的唯一版本，删除后游戏将从库中移除。确定继续吗？' : '确定要删除该藏品版本吗？')) return;
+      savingInlineCollection.value = true;
       try {
-        await axios.delete(`${API_BASE}/games/collections/${editingCollectionId.value}`);
-        
-        if (activeGame.value && activeGame.value.collections) {
-          activeGame.value.collections = activeGame.value.collections.filter(item => item.id !== editingCollectionId.value);
-          if (activeGame.value.collections.length === 0) {
-            backToHome();
-          }
+        await axios.delete(`${API_BASE}/games/collections/${collectionId}`);
+        if (activeGame.value?.collections) {
+          activeGame.value.collections = activeGame.value.collections.filter(item => item.id !== collectionId);
+          if (activeGame.value.collections.length === 0) backToHome();
         }
-        await fetchGames();
-        await fetchStats();
-        closeCollectionModal();
+        await Promise.all([fetchGames(), fetchStats()]);
+        cancelInlineCollectionEdit();
         refreshIcons();
       } catch (e) {
         showToast('删除藏品版本失败', 'error');
       } finally {
-        savingCollection.value = false;
+        savingInlineCollection.value = false;
       }
     };
 
@@ -5462,7 +5407,10 @@ createApp({
 
     const fetchStats = async () => {
       try {
-        const res = await axios.get(`${API_BASE}/stats/dashboard`);
+        const res = await axios.get(`${API_BASE}/stats/dashboard`, {
+          headers: { 'Cache-Control': 'no-cache' },
+          params: { _: Date.now() }
+        });
         stats.value = res.data;
       } catch (e) {
         console.error('获取统计失败', e);
@@ -5790,7 +5738,9 @@ createApp({
       if (p.includes('Switch') || p.includes('NS') || p.includes('Nintendo')) return 'bg-red-600 text-white border-red-400 font-bold';
       if (p.includes('Xbox')) return 'bg-emerald-600 text-white border-emerald-400 font-bold';
       if (p.includes('Steam')) return 'bg-slate-800 text-white border-slate-600 font-bold';
-      if (p.includes('Epic')) return 'bg-zinc-800 text-white border-zinc-600 font-bold';
+      // 本项目的预编译 Tailwind 未包含 zinc 色系；使用已收录的 slate 色系，
+      // 避免 PC / Epic 徽章退化为白底白字。
+      if (p.includes('Epic')) return 'bg-slate-900 text-white border-slate-600 font-bold';
       return 'bg-slate-700 text-white border-slate-600';
     };
 
@@ -6204,11 +6154,17 @@ createApp({
       if (window.location.hash.includes('steam_auth_success')) {
         window.location.hash = '';
         await fetchAllPlatformsReadyStatus();
+        authPlatformTab.value = 'Steam';
+        platformSyncState.value = {
+          status: 'authorization_completed', total_games: 0, processed: 0, new_added: 0, updated: 0,
+          excluded_tools: 0, current_title: '', current_app_name: '', progress_percent: 0, error_msg: ''
+        };
         showPlatformSyncModal.value = true;
-        showToast('🎉 Steam 官方账号授权登录成功！', 'success');
       } else if (window.location.hash.includes('steam_auth_error')) {
         window.location.hash = '';
-        showToast('Steam 官方授权验证失败，请重试', 'error');
+        authPlatformTab.value = 'Steam';
+        setPlatformSyncFailure('Steam 官方授权验证失败，请重新授权。');
+        showPlatformSyncModal.value = true;
       }
 
       // 4. 页面就绪
@@ -6233,10 +6189,6 @@ createApp({
             previewImageUrl.value = null;
           } else if (showAddDrawer.value || showAddHardwareDrawer.value || showGameCalibrationDrawer.value || showHardwareCalibrationDrawer.value) {
             closeAllDrawers();
-          } else if (showCollectionModal.value) {
-            closeCollectionModal();
-          } else if (showHardwareAssetModal.value) {
-            closeHardwareAssetModal();
           } else if (showPlatformSyncModal.value) {
             closePlatformSyncModal();
           } else if (currentView.value === 'detail') {
@@ -6251,13 +6203,13 @@ createApp({
     return {
       games, loading, loadingMore, hasMore, stats, searchQuery, selectedPlatform, selectedMedia, selectedSort,
       currentPage, pageSize, totalGames, totalPages, scrollContainer, scrollSentinel, handleContainerScroll, loadMoreGames,
-      pullDistance, isPullRefreshing, handleTouchStart, handleTouchMove, handleTouchEnd,
+      pullDistance, isPullRefreshing, handleTouchStart, handleTouchMove, handleTouchEnd, startEdgeBackGesture, finishEdgeBackGesture, cancelEdgeBackGesture,
       platformTabs, mediaFilterOptions, currentCategoryTitle, currentView, showAddDrawer, showGameCalibrationDrawer, activeGame, previewImageUrl,
       showMobileMenu, showMobileAddSheet, showMobileStatsModal,
-      showCollectionModal, collectionModalMode, collectionFormData, savingCollection, editableGameTitle, modalSelectedChannel, modalCustomChannel,
-      currentModalMediaTypes, currentModalChannels, onCollectionPlatformChange, onCollectionMediaTypeChange, onModalChannelChange,
+      collectionPlatformOptions, collectionRegionOptions,
       copiedText, toastMessage, copyText,
-      openEditCollectionModal, openAddCollectionModal, closeCollectionModal, submitCollectionForm, deleteCollectionFromModal,
+      inlineEditingCollectionId, inlineCollectionForm, savingInlineCollection, getCollectionBusinessFields,
+      getMediaTypesForPlatform, getChannelsForPlatform, startInlineCollectionEdit, cancelInlineCollectionEdit, onInlineCollectionPlatformChange, prepareInlineSelect, saveInlineCollection, deleteInlineCollection,
       scrapeKeyword, scrapeLoading, scrapeSearched, scrapeSource, scrapeSourceOptions, scrapeResults, showAllScrapeResults, selectedScrapeItem, formData, submitting,
       selectedPurchaseChannel, customPurchaseChannel, currentAvailableMediaTypes, currentAvailablePurchaseChannels,
       onPurchaseChannelSelectChange, getRegionFlag, onPlatformChange, onMediaTypeChange, getPlatformCount, getPlatformIcon, platformDistributionTotal,
@@ -6283,7 +6235,7 @@ createApp({
       platformReadyMap, isCurrentPlatformReadyToSync, fetchAllPlatformsReadyStatus,
       psnTokenInput, xboxApiKeyInput, nintendoSessionInput,
       submitSteamIdAndSync, submitPsnTokenAndSync, submitNintendoTokenAndSync, submitXboxKeyAndSync,
-      currentPlatformEnvVarName, currentPlatformSessionError, currentPlatformSyncType, platformSyncState, platformSyncProgressPercent, platformSyncModalLoading, steamIdInput, steamConnecting, steamAuthorizationFeedback, epicAuthorizationCode, epicAuthorizationInput, epicConnecting, epicAuthorizationFeedback, nintendoAuthorizationUrl, nintendoSessionId, nintendoRedirectUrl, nintendoAuthorizationLoading, nintendoConnecting, nintendoAuthorizationFeedback, confirmation,
+      currentPlatformEnvVarName, currentPlatformSessionError, currentPlatformSyncType, platformSyncState, platformSyncProgressPercent, platformSyncSummary, platformSyncModalLoading, steamIdInput, steamConnecting, steamAuthorizationFeedback, epicAuthorizationCode, epicAuthorizationInput, epicConnecting, epicAuthorizationFeedback, nintendoAuthorizationUrl, nintendoSessionId, nintendoRedirectUrl, nintendoAuthorizationLoading, nintendoConnecting, nintendoAuthorizationFeedback, confirmation,
       openCurrentPlatformSyncModal, closePlatformSyncModal, unbindCurrentPlatformAccount,
       startCurrentPlatformSync, cancelCurrentPlatformSync, connectSteamAccount, connectEpicAccount, openNintendoAuthorization, connectNintendoAccount, requestConfirmation, resolveConfirmation, formatDateTime, formatSyncDate,
 
@@ -6293,11 +6245,11 @@ createApp({
       showHardwareStatusDropdown, currentHardwareStatusLabel, toggleHardwareStatusDropdown, selectHardwareStatus,
       activeHardware, showAddHardwareDrawer, showHardwareCalibrationDrawer,
       hardwareScrapeKeyword, hardwareScrapeLoading, hardwareScrapeSearched, hardwareScrapeResults, selectedHwChannel, customHwChannel,
-      hardwareSubmitting, showHardwareAssetModal, hardwareAssetModalMode, hardwareAssetFormData, modalSelectedHwChannel, modalCustomHwChannel,
-      savingHardwareAsset, hardwareFormData, filteredHardwareList, onSelectHardwareCategory, openHardwareDetail, backToHardwareHome,
+      hardwareSubmitting, hardwareFormData, filteredHardwareList, onSelectHardwareCategory, openHardwareDetail, backToHardwareHome,
+      inlineEditingHardwareProfile, inlineHardwareProfileForm, savingInlineHardwareProfile, startInlineHardwareProfileEdit, cancelInlineHardwareProfileEdit, saveInlineHardwareProfile,
+      inlineEditingHardwareAssetId, inlineHardwareAssetForm, inlineSelectedHwChannel, inlineCustomHwChannel, savingInlineHardwareAsset, startInlineHardwareAssetEdit, cancelInlineHardwareAssetEdit, saveInlineHardwareAsset, deleteInlineHardwareAsset,
       openAddHardwareDrawer, searchHardwareScrape, selectHardwareScrapeItem, submitCreateHardware, deleteHardware,
       openHardwareCalibrationDrawer, searchHardwareCalibration, applyHardwareCalibration, hardwareCalibrationKeyword, hardwareCalibrationLoading, hardwareCalibrationSearched, hardwareCalibrationResults, selectedHardwareCalibrationItem, hardwareCalibrationSaving,
-      openAddHardwareAssetModal, openEditHardwareAssetModal, closeHardwareAssetModal, submitHardwareAssetForm, deleteHardwareAssetFromModal,
       getHardwareCategoryCount, getHardwareStatusLabel, getHardwareStatusDotClass, getHardwareStatusBadgeClass, getHardwareTotalValue
     };
   }

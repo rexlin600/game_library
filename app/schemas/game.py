@@ -83,6 +83,8 @@ class CollectionUpdate(BaseModel):
 class CollectionOut(CollectionBase):
     id: int
     game_id: int
+    game_repo_id: int
+    sync_external_id: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     is_deleted: int = 0

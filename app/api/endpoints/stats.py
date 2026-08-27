@@ -56,8 +56,12 @@ async def get_dashboard_stats(db: AsyncSession = Depends(get_db)):
     media_counter = Counter(item.media_type for item in all_collections if item.media_type)
     physical_count = media_counter.get("实体光盘", 0) + media_counter.get("实体卡带", 0)
     digital_count = media_counter.get("数字版", 0)
+    # “总投入”只统计用户实际录入/购买的游戏版本。平台同步记录中的
+    # reference_price 是官方参考价，不代表用户已支付金额，不能计入支出。
     global_game_cost = 0.0
     for item in all_collections:
+        if item.entry_type == "sync":
+            continue
         rate = CURRENCY_EXCHANGE_RATES.get((item.purchase_currency or "CNY").upper(), 1.0)
         global_game_cost += (item.reference_price or 0.0) * rate
     global_game_cost_cny = round(global_game_cost, 2)

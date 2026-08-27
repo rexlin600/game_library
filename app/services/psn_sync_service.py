@@ -11,7 +11,13 @@ from app.core.database import AsyncSessionLocal
 from app.core.config import settings
 from app.services.igdb_service import igdb_service
 from app.services.image_service import image_service
-from app.services.price_service import official_price_text_from_payload, sync_reference_price
+from app.services.price_service import (
+    official_price_text_from_payload,
+    sync_reference_price,
+    is_missing_official_price,
+    usable_official_price,
+)
+from app.services.store_price_service import resolve_official_store_price
 from app.services.sync_reconciliation import remove_stale_synced_digital_collections
 from app.core.sync_logging import log_sync_failure
 
@@ -446,6 +452,7 @@ class PSNSyncService:
 
             concurrency = settings.effective_sync_concurrency
             semaphore = asyncio.Semaphore(concurrency)
+            store_semaphore = asyncio.Semaphore(min(concurrency, 5))
             lock = asyncio.Lock()
             processed_count = 0
 
@@ -486,8 +493,14 @@ class PSNSyncService:
                     if existing_game and existing_game.is_deleted:
                         existing_game.is_deleted = 0
 
-                    # 2. 官方清单决定身份、标题和封面；IGDB/RAWG 补全元数据和展示用官方价。
+                    # 2. 官方清单决定身份、标题和封面；商店标准版发售价优先于 IGDB 猜测价。
                     if not existing_game:
+                        async with store_semaphore:
+                            if self._sync_state["status"] == "cancelled":
+                                return
+                            store_price = await resolve_official_store_price(
+                                platform, [name], None
+                            )
                         async with semaphore:
                             if self._sync_state["status"] == "cancelled":
                                 return
@@ -498,6 +511,11 @@ class PSNSyncService:
                                 cover_url, "covers", platform=platform, game_title=name, original_title=name
                             )
                             screenshots_raw = scraped.screenshots if (scraped and scraped.screenshots) else json.dumps([banner_url])
+                            official_price = (
+                                store_price
+                                or usable_official_price(scraped.official_price if scraped else None)
+                                or usable_official_price(item.get("official_price"))
+                            )
 
                         async with lock:
                             if self._sync_state["status"] == "cancelled":
@@ -512,7 +530,7 @@ class PSNSyncService:
                                 genres=scraped.genres if scraped else "PlayStation 游戏",
                                 release_date=scraped.release_date if scraped else None,
                                 critic_rating=scraped.critic_rating if scraped else None,
-                                official_price=scraped.official_price if scraped else item.get("official_price"),
+                                official_price=official_price,
                                 director=scraped.director if scraped else "核心主创团队",
                                 protagonist=scraped.protagonist if scraped else "自定义主角 / 团队主角",
                                 franchise=scraped.franchise if scraped else "独立世界观作品",
@@ -531,6 +549,17 @@ class PSNSyncService:
                             await db.flush()
                             existing_game = new_game
                             existing_games[external_id] = new_game
+                    elif is_missing_official_price(existing_game.official_price):
+                        async with store_semaphore:
+                            if self._sync_state["status"] == "cancelled":
+                                return
+                            store_price = await resolve_official_store_price(
+                                platform,
+                                [name, existing_game.original_title],
+                                existing_game.official_price,
+                            )
+                        if store_price:
+                            existing_game.official_price = store_price
 
                     # 3. 处理 game_user_repo 绑定关系 (数字版, entry_type=sync)
                     is_ps_plus = item.get("is_ps_plus", False)
@@ -540,10 +569,9 @@ class PSNSyncService:
                         if self._sync_state["status"] == "cancelled":
                             return
 
-                        # 使用当前同步选择的补全源价格；已有参考价不覆盖。
-                        official_price = item.get("official_price")
-                        if official_price and not existing_game.official_price:
-                            existing_game.official_price = official_price
+                        # 商店标准版发售价回填空档；已有真实参考价不覆盖。
+                        if item.get("official_price") and is_missing_official_price(existing_game.official_price):
+                            existing_game.official_price = item["official_price"]
 
                         collection_key = (platform, external_id)
                         existing_col = existing_collections.get(collection_key)

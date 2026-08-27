@@ -57,7 +57,7 @@ async def list_games(
     media_type: Optional[str] = Query(None, description="介质筛选"),
     region: Optional[str] = Query(None, description="区服筛选"),
     q: Optional[str] = Query(None, description="搜索关键字（标题/原名/开发商/发行商/系列/主角/标签）"),
-    sort_by: str = Query("created_at_desc", description="排序方式: created_at_desc (默认), release_date_desc, price_desc, title_asc, title_desc, rating_desc"),
+    sort_by: str = Query("play_hours_desc", description="排序方式: play_hours_desc (默认), created_at_desc, release_date_desc, price_desc, title_asc, title_desc, rating_desc"),
     db: AsyncSession = Depends(get_db)
 ):
     game_conditions = [GameRepo.is_deleted == 0]
@@ -115,7 +115,13 @@ async def list_games(
     if game_conditions:
         stmt = stmt.where(*game_conditions)
 
-    if sort_by in ["title_asc", "name_asc"]:
+    if sort_by in ["play_hours_desc", "play_hours"]:
+        subq_where = [GameUserRepo.game_repo_id == GameRepo.id, GameUserRepo.is_deleted == 0]
+        if platform and platform.strip():
+            subq_where.append(_get_platform_condition(platform))
+        play_hours_subq = select(func.coalesce(func.sum(GameUserRepo.play_hours), 0.0)).where(*subq_where).correlate(GameRepo).scalar_subquery()
+        stmt = stmt.order_by(desc(play_hours_subq), desc(GameRepo.id))
+    elif sort_by in ["title_asc", "name_asc"]:
         stmt = stmt.order_by(GameRepo.title.asc(), GameRepo.original_title.asc())
     elif sort_by in ["title_desc", "name_desc"]:
         stmt = stmt.order_by(GameRepo.title.desc(), GameRepo.original_title.desc())
@@ -362,12 +368,23 @@ async def delete_collection(
     collection_id: int,
     db: AsyncSession = Depends(get_db)
 ):
-    stmt = select(GameUserRepo).where(GameUserRepo.id == collection_id)
+    stmt = select(GameUserRepo).where(GameUserRepo.id == collection_id, GameUserRepo.is_deleted == 0)
     res = await db.execute(stmt)
     col = res.scalar_one_or_none()
     if not col:
         raise HTTPException(status_code=404, detail="Collection item not found")
 
     col.is_deleted = 1
+    remaining_collection_count = await db.scalar(
+        select(func.count(GameUserRepo.id)).where(
+            GameUserRepo.game_repo_id == col.game_repo_id,
+            GameUserRepo.is_deleted == 0,
+        )
+    )
+    # 最后一个版本被删除时，游戏本体也从游戏库中软删除，避免留下无版本孤儿记录。
+    if not remaining_collection_count:
+        game = await db.get(GameRepo, col.game_repo_id)
+        if game:
+            game.is_deleted = 1
     await db.commit()
     return {"message": "Collection item deleted"}

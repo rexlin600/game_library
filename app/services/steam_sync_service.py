@@ -14,7 +14,12 @@ from app.core.database import AsyncSessionLocal
 from app.core.config import settings
 from app.services.igdb_service import igdb_service
 from app.services.image_service import image_service
-from app.services.price_service import sync_reference_price
+from app.services.price_service import (
+    extract_steam_standard_official_price,
+    is_missing_official_price,
+    official_price_to_cny,
+    sync_reference_price,
+)
 from app.services.sync_reconciliation import remove_stale_synced_digital_collections
 from app.core.sync_logging import log_sync_failure
 
@@ -504,67 +509,29 @@ class SteamSyncService:
                 pass
         return None
 
-    async def fetch_steam_app_details(self, appid: int) -> dict:
-        """从 Steam 官方 Store API 获取游戏完整的全景元数据档案 (中文名、简介、发售日、开发商、发行商、分类、发售价、1080P剧照等)"""
-        url = f"https://store.steampowered.com/api/appdetails?appids={appid}&cc=cn&l=schinese"
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
-        }
-        for opt in [{"trust_env": True}, {"trust_env": False}]:
-            try:
-                async with httpx.AsyncClient(timeout=6.0, headers=headers, **opt) as client:
-                    res = await client.get(url)
-                    if res.status_code == 200:
-                        data = res.json()
-                        app_data = data.get(str(appid), {}).get("data", {})
-                        if app_data:
-                            # 提取价格
-                            price_info = app_data.get("price_overview", {})
-                            initial_cents = price_info.get("initial", 0) or price_info.get("final", 0) if price_info else 0
-                            launch_price = round(initial_cents / 100.0, 2) if initial_cents else 0.0
-
-                            # 提取高清剧照
-                            raw_screenshots = app_data.get("screenshots", [])
-                            screenshots = [s.get("path_full") for s in raw_screenshots if s.get("path_full")]
-
-                            # 提取开发商与发行商
-                            devs = ", ".join(app_data.get("developers", []))
-                            pubs = ", ".join(app_data.get("publishers", []))
-
-                            # 提取分类标签
-                            genres = ", ".join([g.get("description") for g in app_data.get("genres", []) if g.get("description")])
-
-                            # 提取发售日期
-                            release_date_str = app_data.get("release_date", {}).get("date", "")
-                            release_date = self._parse_steam_date(release_date_str)
-
-                            # 提取媒体评分
-                            metacritic = app_data.get("metacritic", {})
-                            critic_rating = float(metacritic.get("score")) if metacritic.get("score") else None
-
-                            # 提取中文简介与横幅背景
-                            short_desc = app_data.get("short_description") or app_data.get("about_the_game") or ""
-                            clean_desc = re.sub(r'<[^>]+>', '', short_desc).strip()
-                            banner_url = app_data.get("header_image") or f"https://steamcdn-a.akamaihd.net/steam/apps/{appid}/header.jpg"
-                            chinese_name = app_data.get("name")
-
-                            return {
-                                "chinese_name": chinese_name,
-                                "summary": clean_desc,
-                                "developer": devs or "Steam 认证厂商",
-                                "publisher": pubs or "Steam 精选发行",
-                                "genres": genres or "Steam 游戏",
-                                "release_date": release_date,
-                                "critic_rating": critic_rating,
-                                "launch_price": launch_price,
-                                "official_price": f"¥{launch_price:.2f}" if launch_price > 0 else "",
-                                "banner_url": banner_url,
-                                "screenshots": json.dumps(screenshots) if screenshots else json.dumps([banner_url])
-                            }
-            except Exception:
+    def _steam_http_options(self) -> List[dict]:
+        """与 GetOwnedGames 相同的代理探测顺序，商店详情接口必须走配置的代理。"""
+        options: List[dict] = []
+        if settings.effective_proxy_url:
+            options.append({"proxy": settings.effective_proxy_url})
+        options.extend([
+            {"trust_env": True},
+            {"proxy": "http://127.0.0.1:7897"},
+            {"proxy": "http://127.0.0.1:7890"},
+            {"trust_env": False},
+        ])
+        deduped = []
+        seen = set()
+        for opt in options:
+            key = tuple(sorted(opt.items()))
+            if key in seen:
                 continue
+            seen.add(key)
+            deduped.append(opt)
+        return deduped
 
+    def _empty_steam_meta(self, appid: int) -> dict:
+        banner_url = f"https://steamcdn-a.akamaihd.net/steam/apps/{appid}/header.jpg"
         return {
             "chinese_name": None,
             "summary": f"Steam 个人游戏库入库作品 (AppID: {appid})。",
@@ -575,9 +542,90 @@ class SteamSyncService:
             "critic_rating": None,
             "launch_price": 0.0,
             "official_price": "",
-            "banner_url": f"https://steamcdn-a.akamaihd.net/steam/apps/{appid}/header.jpg",
-            "screenshots": json.dumps([f"https://steamcdn-a.akamaihd.net/steam/apps/{appid}/header.jpg"])
+            "banner_url": banner_url,
+            "screenshots": json.dumps([banner_url]),
         }
+
+    def _meta_from_app_data(self, appid: int, app_data: dict, official_price: Optional[str]) -> dict:
+        raw_screenshots = app_data.get("screenshots", [])
+        screenshots = [s.get("path_full") for s in raw_screenshots if s.get("path_full")]
+        short_desc = app_data.get("short_description") or app_data.get("about_the_game") or ""
+        clean_desc = re.sub(r"<[^>]+>", "", short_desc).strip()
+        banner_url = app_data.get("header_image") or f"https://steamcdn-a.akamaihd.net/steam/apps/{appid}/header.jpg"
+        metacritic = app_data.get("metacritic") or {}
+        launch_cny = official_price_to_cny(official_price)
+        return {
+            "chinese_name": app_data.get("name"),
+            "summary": clean_desc,
+            "developer": ", ".join(app_data.get("developers", [])) or "Steam 认证厂商",
+            "publisher": ", ".join(app_data.get("publishers", [])) or "Steam 精选发行",
+            "genres": ", ".join(
+                [g.get("description") for g in app_data.get("genres", []) if g.get("description")]
+            ) or "Steam 游戏",
+            "release_date": self._parse_steam_date(app_data.get("release_date", {}).get("date", "")),
+            "critic_rating": float(metacritic["score"]) if metacritic.get("score") else None,
+            "launch_price": launch_cny if launch_cny is not None else 0.0,
+            "official_price": official_price or "",
+            "banner_url": banner_url,
+            "screenshots": json.dumps(screenshots) if screenshots else json.dumps([banner_url]),
+        }
+
+    async def _request_steam_appdetails(
+        self, appid: int, cc: str, headers: dict, cookies: dict, client_opt: dict
+    ) -> Optional[dict]:
+        url = f"https://store.steampowered.com/api/appdetails?appids={appid}&cc={cc}&l=schinese"
+        for attempt in range(3):
+            try:
+                async with httpx.AsyncClient(
+                    timeout=15.0, headers=headers, cookies=cookies, **client_opt
+                ) as client:
+                    res = await client.get(url)
+                if res.status_code == 429:
+                    retry_after = res.headers.get("Retry-After")
+                    try:
+                        wait_s = min(float(retry_after), 8.0) if retry_after else (2 ** attempt)
+                    except ValueError:
+                        wait_s = 2 ** attempt
+                    await asyncio.sleep(wait_s)
+                    continue
+                if res.status_code != 200:
+                    return None
+                payload = res.json() or {}
+                block = payload.get(str(appid)) or {}
+                if not block.get("success"):
+                    return None
+                return block.get("data") or None
+            except Exception:
+                if attempt < 2:
+                    await asyncio.sleep(0.5 * (attempt + 1))
+        return None
+
+    async def fetch_steam_app_details(self, appid: int) -> dict:
+        """从 Steam 官方 Store API 获取游戏完整的全景元数据档案 (中文名、简介、发售日、开发商、发行商、分类、标准版发售价、1080P剧照等)"""
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        }
+        cookies = {
+            "Steam_Language": "schinese",
+            "birthtime": "283993201",
+            "mature_content": "1",
+        }
+        last_app_data = None
+        for opt in self._steam_http_options():
+            for cc in ("cn", "us"):
+                app_data = await self._request_steam_appdetails(appid, cc, headers, cookies, opt)
+                if not app_data:
+                    continue
+                last_app_data = app_data
+                official_price = extract_steam_standard_official_price(app_data)
+                if official_price is not None:
+                    return self._meta_from_app_data(appid, app_data, official_price)
+            if last_app_data:
+                return self._meta_from_app_data(
+                    appid, last_app_data, extract_steam_standard_official_price(last_app_data)
+                )
+        return self._empty_steam_meta(appid)
 
     async def _run_sync_pipeline(self, steam_id: str, api_key: Optional[str] = None):
         """后台全流程增量入库管道"""
@@ -622,6 +670,8 @@ class SteamSyncService:
                 total_games = len(raw_games)
                 concurrency = settings.effective_sync_concurrency
                 semaphore = asyncio.Semaphore(concurrency)
+                # Steam 商店详情接口限流严格，单独限制并发，避免大批量同步把发售价打空。
+                store_semaphore = asyncio.Semaphore(min(concurrency, 5))
                 lock = asyncio.Lock()
                 processed_count = 0
 
@@ -652,15 +702,14 @@ class SteamSyncService:
 
                     # 2. Steam 官方接口建立身份、标题、商店封面与基础字段；IGDB/RAWG 只补充扩展信息。
                     if not existing_game:
-                        async with semaphore:
+                        async with store_semaphore:
                             if self._sync_state["status"] == "cancelled":
                                 return
                             meta = await self.fetch_steam_app_details(appid)
+                        async with semaphore:
+                            if self._sync_state["status"] == "cancelled":
+                                return
                             fallback = await igdb_service.scrape_igdb_then_rawg(app_name, platform="PC / Steam")
-                            launch_price = meta.get("launch_price", 0.0)
-                            r_date = meta.get("release_date")
-                            purchase_date = r_date if isinstance(r_date, date) else datetime.now().date()
-
                             cover_600x900 = f"https://steamcdn-a.akamaihd.net/steam/apps/{appid}/library_600x900_2x.jpg"
                             banner_url = meta.get("banner_url") or f"https://steamcdn-a.akamaihd.net/steam/apps/{appid}/header.jpg"
                             cover_local = await image_service.download_and_cache_image(
@@ -692,7 +741,7 @@ class SteamSyncService:
                                 banner_url=banner_url,
                                 cover_local_path=cover_local,
                                 banner_local_path=None,
-                                official_price=meta.get("official_price") or f"¥{launch_price:.2f}",
+                                official_price=meta.get("official_price") or None,
                                 screenshots=screenshots_raw,
                                 is_deleted=0
                             )
@@ -700,6 +749,15 @@ class SteamSyncService:
                             await db.flush()
                             existing_game = new_game
                             existing_games[external_id] = new_game
+                    elif is_missing_official_price(existing_game.official_price):
+                        # 已入库但发售价缺失（含历史 ¥0.00 占位）时补拉标准版官方价，不覆盖其它字段。
+                        async with store_semaphore:
+                            if self._sync_state["status"] == "cancelled":
+                                return
+                            meta = await self.fetch_steam_app_details(appid)
+                        official_price = (meta or {}).get("official_price")
+                        if official_price:
+                            existing_game.official_price = official_price
 
                     # 3. 处理 game_user_repo 绑定关系 (数字版, entry_type=sync)
                     async with lock:
@@ -712,7 +770,7 @@ class SteamSyncService:
                             existing_col.game_repo_id = existing_game.id
 
                         if existing_col:
-                            # 仅更新游玩时长、状态与空的参考价格。
+                            # 仅更新游玩时长、状态与空的参考价格（默认官方标准版发售价）。
                             synced_price = sync_reference_price(existing_game.official_price, existing_col.reference_price)
                             if synced_price is not None:
                                 existing_col.reference_price = synced_price
