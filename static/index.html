@@ -1060,6 +1060,7 @@
          @touchstart="handleTouchStart"
          @touchmove="handleTouchMove"
          @touchend="handleTouchEnd"
+         @touchcancel="handleTouchEnd"
          class="mobile-scroll-view flex-1 min-h-0 overflow-y-auto no-scrollbar p-3.5 sm:p-6 space-y-4 sm:space-y-6 pb-28 md:pb-6">
 
       <!-- 移动端下拉刷新视觉指示器 -->
@@ -1401,6 +1402,7 @@
          @touchstart="handleTouchStart"
          @touchmove="handleTouchMove"
          @touchend="handleTouchEnd"
+         @touchcancel="handleTouchEnd"
          class="mobile-scroll-view flex-1 min-h-0 overflow-y-auto no-scrollbar p-3.5 sm:p-6 space-y-4 sm:space-y-6 pb-28 md:pb-6">
 
       <!-- 移动端下拉刷新视觉指示器 -->
@@ -1601,6 +1603,7 @@
          @touchstart="handleTouchStart"
          @touchmove="handleTouchMove"
          @touchend="handleTouchEnd"
+         @touchcancel="handleTouchEnd"
          class="mobile-scroll-view flex-1 min-h-0 overflow-y-auto no-scrollbar p-3.5 sm:p-6 space-y-4 sm:space-y-6 pb-28 md:pb-6">
 
       <!-- 移动端下拉刷新指示器 -->
@@ -1675,7 +1678,18 @@
 
     <!-- 5. 授权信息独立全屏页面 (Auth View) -->
     <div v-else-if="currentView === 'auth_view'" id="authScrollContainer"
+         @touchstart="handleTouchStart"
+         @touchmove="handleTouchMove"
+         @touchend="handleTouchEnd"
+         @touchcancel="handleTouchEnd"
          class="mobile-scroll-view flex-1 min-h-0 overflow-y-auto no-scrollbar p-3.5 sm:p-6 space-y-4 sm:space-y-6 pb-28 md:pb-6">
+
+      <div v-if="pullDistance > 0 || isPullRefreshing"
+           class="mobile-only flex items-center justify-center gap-2 text-xs font-semibold text-slate-500 transition-all duration-150"
+           :style="{ height: (isPullRefreshing ? 36 : pullDistance) + 'px', overflow: 'hidden' }">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-600" :class="{ 'animate-spin': isPullRefreshing || pullDistance >= 45 }"></i>
+        <span>{{ isPullRefreshing ? '正在刷新授权状态...' : (pullDistance >= 45 ? '释放立即刷新' : '下拉刷新授权状态') }}</span>
+      </div>
 
       <!-- 当前选中平台授权详情卡片 -->
       <div class="p-5 sm:p-6 rounded-3xl bg-white border border-slate-200/80 shadow-sm space-y-5">
@@ -4697,6 +4711,8 @@ createApp({
       const diff = currentY - touchStartY;
       const container = e.currentTarget;
       if (diff > 0 && container && container.scrollTop <= 0) {
+        // 内容已在顶部时接管下拉手势，避免被浏览器默认刷新抢走。
+        if (e.cancelable) e.preventDefault();
         pullDistance.value = Math.min(diff * 0.4, 75);
       } else {
         pullDistance.value = 0;
@@ -4710,7 +4726,7 @@ createApp({
         isPullRefreshing.value = true;
         pullDistance.value = 45;
         try {
-          await refreshAll();
+          await refreshCurrentView();
           showToast('已刷新最新数据', 'success');
         } catch (err) {
           console.error(err);
@@ -4983,6 +4999,22 @@ createApp({
     const refreshAll = () => {
       fetchGames();
       fetchStats();
+    };
+
+    const refreshCurrentView = async () => {
+      if (currentView.value === 'hardware_home') {
+        await Promise.all([fetchHardware(), fetchStats()]);
+      } else if (currentView.value === 'stats_view') {
+        await fetchStats();
+      } else if (currentView.value === 'auth_view') {
+        await Promise.all([
+          fetchCurrentPlatformAccount(),
+          fetchAllPlatformsReadyStatus(),
+          fetchCurrentPlatformSyncStatus()
+        ]);
+      } else {
+        await Promise.all([fetchGames(), fetchStats()]);
+      }
     };
 
     const getMediaTypesForPlatform = (p) => {
