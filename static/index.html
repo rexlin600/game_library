@@ -3450,13 +3450,47 @@ createApp({
       });
     };
 
+    // 在 Vue 首次渲染前恢复路由，避免先闪现默认 PSN 页面再跳转到目标页。
+    const getInitialRouteState = () => {
+      let hash = window.location.hash || '';
+      if (!hash) {
+        try {
+          hash = localStorage.getItem('game_vault_last_hash') || '';
+        } catch (e) {}
+      }
+
+      const queryPart = hash.includes('?') ? hash.split('?')[1] : '';
+      const params = new URLSearchParams(queryPart);
+      if (hash.startsWith('#/recommend') || hash === '#recommend') {
+        return { view: 'recommend_home', platform: 'PSN', media: '', authPlatform: 'PSN', hardwareCategory: '全部', hardwareStatus: '' };
+      }
+      if (hash.startsWith('#/stats') || hash === '#stats') {
+        return { view: 'stats_view', platform: 'PSN', media: '', authPlatform: 'PSN', hardwareCategory: '全部', hardwareStatus: '' };
+      }
+      if (hash.startsWith('#/auth') || hash === '#auth') {
+        return { view: 'auth_view', platform: 'PSN', media: '', authPlatform: params.get('platform') || 'PSN', hardwareCategory: '全部', hardwareStatus: '' };
+      }
+      if (hash.startsWith('#/game/') || hash.startsWith('#game-')) {
+        return { view: 'detail', platform: 'PSN', media: '', authPlatform: 'PSN', hardwareCategory: '全部', hardwareStatus: '' };
+      }
+      if (hash.startsWith('#/hardware/') || hash.startsWith('#hardware-')) {
+        return { view: 'hardware_detail', platform: '', media: '', authPlatform: 'PSN', hardwareCategory: '全部', hardwareStatus: '' };
+      }
+      if (hash.startsWith('#/hardware') || hash.startsWith('#hardware')) {
+        return { view: 'hardware_home', platform: '', media: '', authPlatform: 'PSN', hardwareCategory: params.get('category') || '全部', hardwareStatus: params.get('status') || '' };
+      }
+      return { view: 'home', platform: params.get('platform') || 'PSN', media: params.get('media') || '', authPlatform: 'PSN', hardwareCategory: '全部', hardwareStatus: '' };
+    };
+
+    const initialRouteState = getInitialRouteState();
+
     // 核心全局视图与路由筛选状态
-    const currentView = ref('home');
-    const selectedPlatform = ref('PSN');
-    const selectedMedia = ref('');
+    const currentView = ref(initialRouteState.view);
+    const selectedPlatform = ref(initialRouteState.platform);
+    const selectedMedia = ref(initialRouteState.media);
     const selectedSort = ref('created_at_desc');
     const searchQuery = ref('');
-    const authPlatformTab = ref('PSN');
+    const authPlatformTab = ref(initialRouteState.authPlatform);
     const games = ref([]);
     const loading = ref(true);
     const activeGame = ref(null);
@@ -4162,8 +4196,8 @@ createApp({
 
     const hardwareList = ref([]);
     const hardwareCategoryCounts = ref({});
-    const selectedHardwareCategory = ref('全部');
-    const selectedHardwareStatus = ref('');
+    const selectedHardwareCategory = ref(initialRouteState.hardwareCategory);
+    const selectedHardwareStatus = ref(initialRouteState.hardwareStatus);
     const showHardwareStatusDropdown = ref(false);
     const currentHardwareStatusLabel = computed(() => {
       const opt = hardwareStatusOptions.find(o => o.value === selectedHardwareStatus.value);
