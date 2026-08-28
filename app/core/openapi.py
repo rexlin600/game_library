@@ -18,7 +18,7 @@ OPENAPI_TAGS = [
 ]
 
 OPENAPI_DESCRIPTION = """
-个人全平台游戏与硬件资产媒体库的 HTTP API 契约。
+个人全平台游戏与硬件资产海报墙的 HTTP API 契约。
 
 前后端同进程：Web 单页由根路径提供，业务接口统一挂在 `/api` 下。本页只包含当前进程可调用的 JSON 接口。
 

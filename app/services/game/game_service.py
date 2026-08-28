@@ -306,7 +306,7 @@ class GameService:
             async with AsyncSessionLocal() as db:
                 await game_service.enrich_game_metadata(db, game_id)
         except Exception as exc:
-            print(f"⚠️ [Game Library NAS] 游戏 {game_id} 后台资料补全失败: {exc}")
+            print(f"⚠️ [Game Library] 游戏 {game_id} 后台资料补全失败: {exc}")
 
     async def get_game_detail(self, db: AsyncSession, game_id: int) -> GameDetailOut:
         stmt = select(GameRepo).where(GameRepo.id == game_id, GameRepo.is_deleted == 0)

@@ -56,7 +56,7 @@ class ImageService:
         # 异步下载图片
         try:
             async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
-                resp = await client.get(url, headers={"User-Agent": "Mozilla/5.0 GameNASVault/1.0"})
+                resp = await client.get(url, headers={"User-Agent": "Mozilla/5.0 GameLibrary/1.0"})
                 if resp.status_code == 200:
                     with open(target_path, "wb") as f:
                         f.write(resp.content)

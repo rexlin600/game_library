@@ -21,7 +21,7 @@ async def lifespan(app: FastAPI):
     await init_db()
     from app.services.sync.session_store import sync_session_store
     sync_session_store.migrate_if_needed()
-    print("🚀 [Game Library NAS] 数据库初始化就绪")
+    print("🚀 [Game Library] 数据库初始化就绪")
 
     async def _auto_calibrate_prices_bg():
         await asyncio.sleep(2.0)
@@ -31,13 +31,13 @@ async def lifespan(app: FastAPI):
             async with AsyncSessionLocal() as db:
                 res = await price_calibration_service.calibrate_zero_prices(db)
                 if res.get("updated", 0) > 0:
-                    print(f"💰 [Game Library NAS] 自动校准全库价格完成: {res.get('message')}")
+                    print(f"💰 [Game Library] 自动校准全库价格完成: {res.get('message')}")
         except Exception as e:
-            print(f"⚠️ [Game Library NAS] 自动校准价格后台任务异常: {e}")
+            print(f"⚠️ [Game Library] 自动校准价格后台任务异常: {e}")
 
     _start_background_price_calibration(_auto_calibrate_prices_bg)
     yield
-    print("🛑 [Game Library NAS] 服务已停止")
+    print("🛑 [Game Library] 服务已停止")
 
 
 def _start_background_price_calibration(coro_factory):
