@@ -41,7 +41,9 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+/lib/
+!static/js/lib/
+!static/js/lib/**
 lib64/
 parts/
 sdist/
