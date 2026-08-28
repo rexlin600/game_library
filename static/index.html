@@ -47,8 +47,12 @@
       grid-column: 1 / -1;
     }
 
-    /* macOS 优雅卡片微交互 */
-    .poster-card {
+    .collection-version-star {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      display: block;
+    }
       transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     }
     .poster-card:hover {
@@ -143,31 +147,36 @@
       }
     }
 
+    .hardware-assets-card-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.875rem;
+    }
+    @media (min-width: 1024px) {
+      .hardware-assets-card-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+      }
+    }
+
     .hardware-asset-kv-grid,
     .hardware-asset-edit-grid {
       display: grid;
       grid-template-columns: 1fr;
       row-gap: 0.625rem;
-      column-gap: 1.25rem;
+      column-gap: 1rem;
     }
     @media (min-width: 480px) {
       .hardware-asset-kv-grid,
       .hardware-asset-edit-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        column-gap: 1.5rem;
+        column-gap: 1.25rem;
       }
     }
     @media (min-width: 768px) {
       .hardware-asset-kv-grid,
       .hardware-asset-edit-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        column-gap: 1.75rem;
-      }
-    }
-    @media (min-width: 1024px) {
-      .hardware-asset-kv-grid,
-      .hardware-asset-edit-grid {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
         column-gap: 1.5rem;
       }
     }
@@ -1074,13 +1083,17 @@
           </div>
 
           <div class="p-3.5 rounded-2xl bg-white border border-slate-200/90 flex flex-col shadow-2xs">
-            <!-- 版本列表：完整展示 game_user_repo 字段；编辑直接在当前版本卡片内完成。 -->
             <div class="space-y-2.5">
               <div v-for="col in activeGame.collections" :key="col.id" 
                    class="detail-collection-card p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 transition space-y-2 text-xs">
                 
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2 flex-wrap">
+                    <span class="inline-flex items-center shrink-0" title="当前版本" aria-label="当前版本">
+                      <svg class="collection-version-star" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#c2410c" transform="translate(12 12) scale(1.07) translate(-12 -12)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                      </svg>
+                    </span>
                     <span :class="['px-2 py-0.5 rounded-lg text-xs font-bold border shrink-0', getPlatformBadgeClass(col.platform)]">
                       {{ col.platform }}
                     </span>
@@ -1211,6 +1224,31 @@
                     </div>
                   </div>
                 </form>
+              </div>
+            </div>
+
+            <div v-if="otherPlatformCollectionEntries.length" class="space-y-2.5 mt-4 pt-4 border-t border-slate-200/80">
+              <div v-for="entry in otherPlatformCollectionEntries" :key="`${entry.game.id}-${entry.col.id}`"
+                   @click="openGameDetail(entry.game)"
+                   class="detail-collection-card p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 transition space-y-2 text-xs cursor-pointer">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="inline-flex items-center shrink-0" aria-hidden="true">
+                    <svg class="collection-version-star" viewBox="0 0 24 24" aria-hidden="true">
+                      <path fill="none" stroke="#c2410c" stroke-width="2" stroke-linejoin="round" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                    </svg>
+                  </span>
+                  <span :class="['px-2 py-0.5 rounded-lg text-xs font-bold border shrink-0', getPlatformBadgeClass(entry.col.platform)]">
+                    {{ entry.col.platform }}
+                  </span>
+                </div>
+                <div class="pt-2 border-t border-slate-200/60 space-y-2.5">
+                  <div class="collection-kv-grid grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-[11px]">
+                    <div v-for="field in getCollectionBusinessFields(entry.col)" :key="field.key" :class="['min-w-0 flex items-baseline gap-1.5', field.gridSpan || '']">
+                      <span class="text-slate-500 shrink-0">{{ field.label }}</span>
+                      <span :class="['font-medium break-words', field.className || 'text-slate-800']">{{ field.value }}</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -1397,25 +1435,18 @@
         </div>
       </section>
 
-      <!-- 4.3 单个个人硬件资产：紧凑键值展示，点击后原位编辑。 -->
+      <!-- 4.3 单个个人硬件资产：卡片式展示 -->
       <section class="space-y-3">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
-          <div class="flex items-center gap-2">
-            <i data-lucide="layers" class="w-5 h-5 text-blue-600"></i>
-            <h3 class="font-bold text-sm text-slate-900">我的个人硬件资产 ({{ (activeHardware?.assets || []).length }} 个版本)</h3>
-          </div>
-        </div>
-
-        <div v-if="activeHardware && activeHardware.assets && activeHardware.assets.length > 0" class="divide-y divide-slate-200">
+        <div v-if="activeHardware && activeHardware.assets && activeHardware.assets.length > 0" class="hardware-assets-card-grid">
           <div v-for="asset in activeHardware.assets" :key="asset.id"
-               class="py-3.5 space-y-3">
-            <div class="flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-slate-900 text-sm">{{ activeHardware.model_version || '标准版' }}</span>
-                <span v-if="activeHardware.color" class="text-xs text-slate-500">{{ activeHardware.color }}</span>
+               class="detail-collection-card p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-3 text-xs">
+            <div class="flex items-center justify-between gap-3 pb-2 border-b border-slate-200/70">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-bold text-slate-900 text-sm truncate">{{ activeHardware.model_version || '标准版' }}</span>
+                <span v-if="activeHardware.color" class="text-xs text-slate-500 truncate">{{ activeHardware.color }}</span>
               </div>
 
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 shrink-0">
                 <span :class="['px-2 py-0.5 rounded text-[10px] font-bold border flex items-center gap-1', getHardwareStatusBadgeClass(asset.status)]">
                   <span class="w-1.5 h-1.5 rounded-full" :class="getHardwareStatusDotClass(asset.status)"></span>
                   <span>{{ getHardwareStatusLabel(asset.status) }}</span>
@@ -1442,6 +1473,7 @@
               </div>
             </div>
 
+            <!-- 卡片内 3 字段/行：查看模式 -->
             <div v-if="inlineEditingHardwareAssetId !== asset.id" class="hardware-asset-kv-grid text-[11px] pt-1">
               <div class="flex items-baseline gap-1.5 min-w-0"><span class="text-slate-500 shrink-0">服役状态:</span><span class="font-bold text-slate-800">{{ getHardwareStatusLabel(asset.status) }}</span></div>
               <div class="flex items-baseline gap-1.5 min-w-0"><span class="text-slate-500 shrink-0">设备成色:</span><span class="font-bold text-amber-600 break-words">{{ asset.condition }}</span></div>
@@ -1449,10 +1481,11 @@
               <div class="flex items-baseline gap-1.5 min-w-0"><span class="text-slate-500 shrink-0">入手渠道:</span><span class="font-medium text-slate-800 break-words">{{ asset.purchase_platform || '未记录' }}</span></div>
               <div class="flex items-baseline gap-1.5 min-w-0"><span class="text-slate-500 shrink-0">入手日期:</span><span class="font-mono text-slate-700 break-words">{{ asset.purchase_date || '未记录' }}</span></div>
               <div class="flex items-baseline gap-1.5 min-w-0"><span class="text-slate-500 shrink-0">摆放/收纳:</span><span class="text-slate-700 break-words">{{ asset.storage_location || '未记录' }}</span></div>
-              <div class="flex items-baseline gap-1.5 min-w-0 col-span-1 min-[480px]:col-span-2 md:col-span-1 min-[1024px]:col-span-2"><span class="text-slate-500 shrink-0">SN 序列号:</span><span class="font-mono text-slate-700 break-all">{{ asset.serial_number || '未记录' }}</span></div>
-              <div class="flex items-baseline gap-1.5 min-w-0 col-span-1 min-[480px]:col-span-2 md:col-span-2 min-[1024px]:col-span-4"><span class="text-slate-500 shrink-0">评语/备忘:</span><span class="text-slate-700 whitespace-pre-wrap break-words leading-relaxed">{{ asset.notes || '未记录' }}</span></div>
+              <div class="flex items-baseline gap-1.5 min-w-0 min-[768px]:col-span-1"><span class="text-slate-500 shrink-0">SN 序列号:</span><span class="font-mono text-slate-700 break-all">{{ asset.serial_number || '未记录' }}</span></div>
+              <div class="flex items-baseline gap-1.5 min-w-0 min-[768px]:col-span-2"><span class="text-slate-500 shrink-0">评语/备忘:</span><span class="text-slate-700 whitespace-pre-wrap break-words leading-relaxed">{{ asset.notes || '未记录' }}</span></div>
             </div>
 
+            <!-- 卡片内 3 字段/行：编辑模式 -->
             <form v-else @submit.prevent="saveInlineHardwareAsset(asset.id)" class="hardware-asset-edit-grid text-[11px] pt-1">
               <!-- 1. 服役状态 -->
               <div class="flex items-center min-w-0 gap-2">
@@ -1504,14 +1537,14 @@
                 <input v-model.trim="inlineHardwareAssetForm.storage_location" placeholder="未记录" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800">
               </div>
 
-              <!-- 7. SN 序列号 (跨2列) -->
-              <div class="flex items-center min-w-0 col-span-1 min-[480px]:col-span-2 md:col-span-1 min-[1024px]:col-span-2 gap-2">
+              <!-- 7. SN 序列号 -->
+              <div class="flex items-center min-w-0 min-[768px]:col-span-1 gap-2">
                 <span class="text-slate-500 shrink-0">SN 序列号:</span>
                 <input v-model.trim="inlineHardwareAssetForm.serial_number" placeholder="未记录" class="seamless-inline-input min-w-0 flex-1 font-mono text-slate-700">
               </div>
 
-              <!-- 8. 评语 / 备忘 (跨4列) -->
-              <div class="flex items-center min-w-0 col-span-1 min-[480px]:col-span-2 md:col-span-2 min-[1024px]:col-span-4 gap-2">
+              <!-- 8. 评语 / 备忘 -->
+              <div class="flex items-center min-w-0 min-[768px]:col-span-2 gap-2">
                 <span class="text-slate-500 shrink-0">评语/备忘:</span>
                 <input v-model.trim="inlineHardwareAssetForm.notes" placeholder="未记录" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800">
               </div>
@@ -3985,6 +4018,7 @@ createApp({
     const totalHardwarePages = ref(1);
     const hardwareLoading = ref(initialRouteState.view === 'hardware_home');
     const hardwareLoadingMore = ref(false);
+    const hasMoreHardware = computed(() => hardwareList.value.length < totalHardware.value);
     const hardwareScrollContainer = ref(null);
     const hardwareScrollSentinel = ref(null);
     let hardwareObserver = null;
@@ -4073,8 +4107,6 @@ createApp({
       (searchQuery.value || '').trim()
     ].join('|');
 
-    const hasMoreHardware = computed(() => hardwareList.value.length < totalHardware.value);
-
     const fetchHardware = async (isAppend = false) => {
       const pageKey = isAppend ? hardwareCurrentPage.value + 1 : 1;
       const inflightKey = `hardware:${currentHardwareQueryKey()}|${isAppend ? 1 : 0}|${pageKey}`;
@@ -4088,7 +4120,6 @@ createApp({
         } else {
           hardwareLoading.value = true;
           hardwareCurrentPage.value = 1;
-          hardwareList.value = [];
         }
 
         try {
@@ -4173,14 +4204,15 @@ createApp({
 
     const onSelectHardwareCategory = (cat) => {
       closeAllDrawers();
-      selectedHardwareCategory.value = cat;
+      const viewChanged = currentView.value !== 'hardware_home';
+      selectedHardwareCategory.value = cat || hardwareCategoryAll();
       selectedHardwareStatus.value = '';
       searchQuery.value = '';
       selectedPlatform.value = '';
       selectedMedia.value = '';
       currentView.value = 'hardware_home';
       activeHardware.value = null;
-      syncRouteHash();
+      syncRouteHash(viewChanged);
       fetchHardware();
       refreshIcons();
     };
@@ -4190,7 +4222,7 @@ createApp({
       inlineEditingHardwareProfile.value = false;
       inlineEditingHardwareAssetId.value = null;
       currentView.value = 'hardware_detail';
-      syncRouteHash();
+      syncRouteHash(true);
       refreshIcons();
     };
 
@@ -4199,7 +4231,12 @@ createApp({
       inlineEditingHardwareAssetId.value = null;
       currentView.value = 'hardware_home';
       activeHardware.value = null;
-      syncRouteHash();
+      if (window.history.length > 1 && window.history.state && window.history.state.inApp) {
+        window.history.back();
+      } else {
+        syncRouteHash(true);
+      }
+      if (!hardwareList.value.length) fetchHardware();
       refreshIcons();
     };
 
@@ -4682,21 +4719,23 @@ createApp({
       closeAllDrawers();
       selectedMedia.value = val;
       currentPage.value = 1;
-      if (currentView.value === 'detail') currentView.value = 'home';
-      syncRouteHash();
+      const viewChanged = currentView.value === 'detail';
+      if (viewChanged) currentView.value = 'home';
+      syncRouteHash(viewChanged);
       fetchGames();
     };
 
     const onSelectPlatform = (platform) => {
       closeAllDrawers();
+      const viewChanged = currentView.value !== 'home';
       selectedPlatform.value = platform || defaultFilterTab();
       selectedMedia.value = '';
       searchQuery.value = '';
       selectedHardwareCategory.value = '';
       selectedHardwareStatus.value = '';
       currentPage.value = 1;
-      if (currentView.value !== 'home') currentView.value = 'home';
-      syncRouteHash();
+      if (viewChanged) currentView.value = 'home';
+      syncRouteHash(viewChanged);
       fetchGames();
       refreshIcons();
     };
@@ -4924,6 +4963,18 @@ createApp({
       { key: 'notes', label: '评语 / 备忘录:', value: col.notes || '未记录', gridSpan: 'min-[420px]:col-span-1 sm:col-span-2' }
     ];
 
+    const otherPlatformCollectionEntries = computed(() => {
+      const relatedGames = activeGame.value?.other_platform_games || [];
+      const entries = [];
+      for (const game of relatedGames) {
+        for (const col of (game.collections || [])) {
+          if (col.is_deleted) continue;
+          entries.push({ game, col });
+        }
+      }
+      return entries;
+    });
+
     const startInlineCollectionEdit = (col) => {
       inlineEditingCollectionId.value = col.id;
       const allowedChannels = getChannelsForPlatform(col.platform).flatMap(group => group.options.map(option => option.value));
@@ -5080,12 +5131,10 @@ createApp({
       if (!activeGame.value || !gameTitleDraft.value.trim()) return showToast('请填写游戏名称', 'warning');
       savingGameTitle.value = true;
       try {
-        const res = await axios.patch(`${API_BASE}/games/${activeGame.value.id}`, {
+        await axios.patch(`${API_BASE}/games/${activeGame.value.id}`, {
           title: gameTitleDraft.value.trim()
         });
-        activeGame.value = res.data;
-        const listIndex = games.value.findIndex(item => item.id === res.data.id);
-        if (listIndex >= 0) games.value[listIndex] = res.data;
+        await refreshActiveGameDetail(activeGame.value.id);
         editingGameTitle.value = false;
         showToast('显示名称已更新', 'success');
         nextTick(() => refreshIcons());
@@ -5316,10 +5365,8 @@ createApp({
       if (!activeGame.value || !selectedCalibrationItem.value) return;
       calibrationSaving.value = true;
       try {
-        const res = await axios.post(`${API_BASE}/games/${activeGame.value.id}/calibrate`, selectedCalibrationItem.value);
-        activeGame.value = res.data;
-        const listIndex = games.value.findIndex(item => item.id === res.data.id);
-        if (listIndex >= 0) games.value[listIndex] = res.data;
+        await axios.post(`${API_BASE}/games/${activeGame.value.id}/calibrate`, selectedCalibrationItem.value);
+        await refreshActiveGameDetail(activeGame.value.id);
         closeAllDrawers();
         showToast('游戏公共资料已校准，显示名和原始名称未改动', 'success');
         refreshIcons();
@@ -5462,6 +5509,17 @@ createApp({
       refreshIcons();
     };
 
+    const refreshActiveGameDetail = async (gameId) => {
+      const res = await axios.get(`${API_BASE}/games/${gameId}`);
+      activeGame.value = res.data;
+      detailScreenshotLoading.value = getGameScreenshots(res.data).length ? { 0: true } : {};
+      currentDetailScreenshotIndex.value = 0;
+      const listIndex = games.value.findIndex(item => item.id === gameId);
+      if (listIndex >= 0) games.value[listIndex] = res.data;
+      refreshIcons();
+      return res.data;
+    };
+
     const openGameDetail = async (game) => {
       closeAllDrawers();
       // v-if 切换到详情页会销毁列表滚动容器，进入前先保存当前位置。
@@ -5473,17 +5531,11 @@ createApp({
       gameTitleDraft.value = '';
       activeGame.value = game;
       currentView.value = 'detail';
-      syncRouteHash();
+      syncRouteHash(true);
       refreshIcons();
       try {
         // 详情图不落盘，点击详情时才请求完整档案并由浏览器按需加载远程图片。
-        const res = await axios.get(`${API_BASE}/games/${game.id}`);
-        activeGame.value = res.data;
-        detailScreenshotLoading.value = getGameScreenshots(res.data).length ? { 0: true } : {};
-        currentDetailScreenshotIndex.value = 0;
-        const listIndex = games.value.findIndex(item => item.id === game.id);
-        if (listIndex >= 0) games.value[listIndex] = res.data;
-        refreshIcons();
+        await refreshActiveGameDetail(game.id);
       } catch (e) {
         showToast('详情图片加载失败，已显示基础档案', 'warning');
       } finally {
@@ -5493,19 +5545,23 @@ createApp({
 
     const backToHome = () => {
       closeAllDrawers();
-      currentView.value = 'home';
-      activeGame.value = null;
       editingGameTitle.value = false;
       gameTitleDraft.value = '';
-      syncRouteHash();
-      if (!games.value.length) fetchGames();
-      // 等列表容器重新挂载、海报网格完成渲染后再恢复位置。
-      nextTick(() => {
-        if (scrollContainer.value) {
-          scrollContainer.value.scrollTop = gameListScrollTop.value;
-        }
-        refreshIcons();
-      });
+      if (window.history.length > 1 && window.history.state && window.history.state.inApp) {
+        window.history.back();
+      } else {
+        currentView.value = 'home';
+        activeGame.value = null;
+        syncRouteHash(true);
+        if (!games.value.length) fetchGames();
+        // 等列表容器重新挂载、海报网格完成渲染后再恢复位置。
+        nextTick(() => {
+          if (scrollContainer.value) {
+            scrollContainer.value.scrollTop = gameListScrollTop.value;
+          }
+          refreshIcons();
+        });
+      }
     };
 
     let searchTimer = null;
@@ -5866,8 +5922,8 @@ createApp({
       }
     };
 
-    // 更新浏览器 Hash 及本地持久化，确保刷新或前进后退保持当前状态
-    const syncRouteHash = () => {
+    // 更新浏览器 Hash 及本地持久化，确保刷新或前进后退（包括 macOS 触控板手势返回）保持历史记录
+    const syncRouteHash = (isPush = false) => {
       let hash = '#/games';
       if (currentView.value === 'detail' && activeGame.value) {
         hash = `#/game/${activeGame.value.id}`;
@@ -5875,7 +5931,9 @@ createApp({
         hash = `#/hardware/${activeHardware.value.id}`;
       } else if (currentView.value === 'hardware_home') {
         const params = new URLSearchParams();
-        if (selectedHardwareCategory.value) params.set('category', selectedHardwareCategory.value);
+        if (selectedHardwareCategory.value && selectedHardwareCategory.value !== hardwareCategoryAll()) {
+          params.set('category', selectedHardwareCategory.value);
+        }
         if (selectedHardwareStatus.value) params.set('status', selectedHardwareStatus.value);
         const queryStr = params.toString();
         hash = queryStr ? `#/hardware?${queryStr}` : '#/hardware';
@@ -5896,98 +5954,126 @@ createApp({
       }
 
       if (window.location.hash !== hash) {
-        history.replaceState(null, '', hash);
+        const stateObj = { inApp: true, hash, view: currentView.value };
+        if (isPush) {
+          history.pushState(stateObj, '', hash);
+        } else {
+          history.replaceState(stateObj, '', hash);
+        }
       }
       try {
         localStorage.setItem('game_vault_last_hash', hash);
       } catch (e) {}
     };
 
+    let isHandlingRoute = false;
     const handleHashRoute = async () => {
-      closeAllDrawers();
-      let hash = window.location.hash || '';
-      if (!hash) {
-        try {
-          hash = localStorage.getItem('game_vault_last_hash') || '';
-        } catch (e) {}
-      }
-
-      if (hash.startsWith('#/stats') || hash === '#stats') {
-        currentView.value = 'stats_view';
-        await loadPageData('stats_view');
-      } else if (hash.startsWith('#/auth') || hash === '#auth') {
-        currentView.value = 'auth_view';
-        const queryPart = hash.includes('?') ? hash.split('?')[1] : '';
-        const urlParams = new URLSearchParams(queryPart);
-        if (urlParams.get('platform')) authPlatformTab.value = urlParams.get('platform');
-        await loadPageData('auth_view');
-      } else if (hash.startsWith('#/game/') || hash.startsWith('#game-')) {
-        const gameIdStr = hash.replace('#/game/', '').replace('#game-', '').split('?')[0];
-        const gameId = parseInt(gameIdStr, 10);
-        if (gameId) {
-          currentView.value = 'detail';
-          const found = games.value.find(g => g.id === gameId);
-          if (found) {
-            activeGame.value = found;
-          }
+      if (isHandlingRoute) return;
+      isHandlingRoute = true;
+      try {
+        closeAllDrawers();
+        let hash = window.location.hash || '';
+        if (!hash) {
           try {
-            const res = await axios.get(`${API_BASE}/games/${gameId}`);
-            activeGame.value = res.data;
-          } catch (e) {
-            if (!found) {
-              currentView.value = 'home';
-              syncRouteHash();
-              await loadPageData('home');
-            }
-          }
-          refreshIcons();
-          return;
+            hash = localStorage.getItem('game_vault_last_hash') || '';
+          } catch (e) {}
         }
-      } else if (hash.startsWith('#/hardware/') || hash.startsWith('#hardware-')) {
-        const hwIdStr = hash.replace('#/hardware/', '').replace('#hardware-', '').split('?')[0];
-        const hwId = parseInt(hwIdStr, 10);
-        if (hwId) {
-          currentView.value = 'hardware_detail';
-          const found = hardwareList.value.find(h => h.id === hwId);
-          if (found) {
-            activeHardware.value = found;
-          } else {
+
+        if (hash.startsWith('#/stats') || hash === '#stats') {
+          currentView.value = 'stats_view';
+          await loadPageData('stats_view');
+        } else if (hash.startsWith('#/auth') || hash === '#auth') {
+          currentView.value = 'auth_view';
+          const queryPart = hash.includes('?') ? hash.split('?')[1] : '';
+          const urlParams = new URLSearchParams(queryPart);
+          if (urlParams.get('platform')) authPlatformTab.value = urlParams.get('platform');
+          await loadPageData('auth_view');
+        } else if (hash.startsWith('#/game/') || hash.startsWith('#game-')) {
+          const gameIdStr = hash.replace('#/game/', '').replace('#game-', '').split('?')[0];
+          const gameId = parseInt(gameIdStr, 10);
+          if (gameId) {
+            currentView.value = 'detail';
+            const found = games.value.find(g => g.id === gameId);
+            if (found) {
+              activeGame.value = found;
+            }
             try {
-              const res = await axios.get(`${API_BASE}/hardware/${hwId}`);
-              activeHardware.value = res.data;
+              const res = await axios.get(`${API_BASE}/games/${gameId}`);
+              activeGame.value = res.data;
             } catch (e) {
-              currentView.value = 'hardware_home';
-              syncRouteHash();
-              await loadPageData('hardware_home');
+              if (!found) {
+                currentView.value = 'home';
+                syncRouteHash(false);
+                await loadPageData('home');
+              }
             }
+            refreshIcons();
+            return;
           }
+        } else if (hash.startsWith('#/hardware/') || hash.startsWith('#hardware-')) {
+          const hwIdStr = hash.replace('#/hardware/', '').replace('#hardware-', '').split('?')[0];
+          const hwId = parseInt(hwIdStr, 10);
+          if (hwId) {
+            currentView.value = 'hardware_detail';
+            const found = hardwareList.value.find(h => h.id === hwId);
+            if (found) {
+              activeHardware.value = found;
+            } else {
+              try {
+                const res = await axios.get(`${API_BASE}/hardware/${hwId}`);
+                activeHardware.value = res.data;
+              } catch (e) {
+                currentView.value = 'hardware_home';
+                syncRouteHash(false);
+                await loadPageData('hardware_home');
+              }
+            }
+            refreshIcons();
+            return;
+          }
+        } else if (hash.startsWith('#/hardware') || hash.startsWith('#hardware')) {
+          currentView.value = 'hardware_home';
+          activeHardware.value = null;
+          inlineEditingHardwareProfile.value = false;
+          inlineEditingHardwareAssetId.value = null;
+          selectedPlatform.value = '';
+          selectedMedia.value = '';
+          const queryPart = hash.includes('?') ? hash.split('?')[1] : '';
+          const urlParams = new URLSearchParams(queryPart);
+          const rawCat = urlParams.get('category');
+          selectedHardwareCategory.value = (rawCat && rawCat.trim()) || hardwareCategoryAll();
+          selectedHardwareStatus.value = urlParams.get('status') || '';
+          await loadPageData('hardware_home');
           refreshIcons();
           return;
+        } else {
+          const wasDetail = currentView.value === 'detail';
+          currentView.value = 'home';
+          activeGame.value = null;
+          editingGameTitle.value = false;
+          gameTitleDraft.value = '';
+          const queryPart = hash.includes('?') ? hash.split('?')[1] : '';
+          const urlParams = new URLSearchParams(queryPart);
+          const p = urlParams.get('platform') || defaultFilterTab();
+          const m = urlParams.get('media') || '';
+          selectedPlatform.value = p || defaultFilterTab();
+          selectedMedia.value = m;
+          selectedHardwareCategory.value = '';
+          selectedHardwareStatus.value = '';
+          await loadPageData('home');
+          if (wasDetail) {
+            nextTick(() => {
+              if (scrollContainer.value) {
+                scrollContainer.value.scrollTop = gameListScrollTop.value;
+              }
+              refreshIcons();
+            });
+          }
         }
-      } else if (hash.startsWith('#/hardware') || hash.startsWith('#hardware')) {
-        currentView.value = 'hardware_home';
-        selectedPlatform.value = '';
-        selectedMedia.value = '';
-        const queryPart = hash.includes('?') ? hash.split('?')[1] : '';
-        const urlParams = new URLSearchParams(queryPart);
-        selectedHardwareCategory.value = urlParams.get('category') || '';
-        selectedHardwareStatus.value = urlParams.get('status') || '';
-        await loadPageData('hardware_home');
         refreshIcons();
-        return;
-      } else {
-        currentView.value = 'home';
-        const queryPart = hash.includes('?') ? hash.split('?')[1] : '';
-        const urlParams = new URLSearchParams(queryPart);
-        const p = urlParams.get('platform') || defaultFilterTab();
-        const m = urlParams.get('media') || '';
-        selectedPlatform.value = p || defaultFilterTab();
-        selectedMedia.value = m;
-        selectedHardwareCategory.value = '';
-        selectedHardwareStatus.value = '';
-        await loadPageData('home');
+      } finally {
+        isHandlingRoute = false;
       }
-      refreshIcons();
     };
 
     onMounted(async () => {
@@ -6002,11 +6088,22 @@ createApp({
         showToast('Steam 官方授权验证失败，请重新授权', 'error');
       }
 
-      syncRouteHash();
+      // 初始化当前 history state，为 macOS 触控板手势返回建立基准记录
+      if (!history.state || !history.state.inApp) {
+        history.replaceState({ inApp: true, hash: window.location.hash || '#/games', view: currentView.value }, '', window.location.hash || '#/games');
+      }
       refreshIcons();
       setupIntersectionObserver();
       
-      window.addEventListener('hashchange', handleHashRoute);
+      let routeTimer = null;
+      const debouncedHandleRoute = () => {
+        clearTimeout(routeTimer);
+        routeTimer = setTimeout(() => {
+          handleHashRoute();
+        }, 10);
+      };
+      window.addEventListener('hashchange', debouncedHandleRoute);
+      window.addEventListener('popstate', debouncedHandleRoute);
 
       window.addEventListener('message', async (e) => {
         if (e.data && e.data.type === 'STEAM_AUTH_SUCCESS') {
@@ -6057,7 +6154,7 @@ createApp({
       platformTabs, mediaFilterOptions, currentView, showAddDrawer, showGameCalibrationDrawer, activeGame, previewImageUrl,
       collectionPlatformOptions, collectionRegionOptions,
       copiedText, copyText, editingGameTitle, gameTitleDraft, savingGameTitle, startEditGameTitle, cancelEditGameTitle, saveGameTitle,
-      inlineEditingCollectionId, inlineCollectionForm, savingInlineCollection, getCollectionBusinessFields,
+      inlineEditingCollectionId, inlineCollectionForm, savingInlineCollection, getCollectionBusinessFields, otherPlatformCollectionEntries,
       getPlayStatusColor, getPlayStatusLabel,
       getMediaTypesForPlatform, getChannelsForPlatform, startInlineCollectionEdit, cancelInlineCollectionEdit, onInlineCollectionPlatformChange, prepareInlineSelect, saveInlineCollection,
       scrapeKeyword, scrapeLoading, scrapeSearched, scrapeSource, scrapeSourceOptions, scrapeResults, showAllScrapeResults, selectedScrapeItem, formData, submitting,

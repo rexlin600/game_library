@@ -177,6 +177,15 @@ class GameOut(BaseModel):
     collections: List[CollectionOut] = Field(default_factory=list, description="个人藏品版本列表")
 
 
+class GameDetailOut(GameOut):
+    model_config = ConfigDict(from_attributes=True, use_enum_values=True, title="游戏详情（含其他平台）")
+
+    other_platform_games: List[GameOut] = Field(
+        default_factory=list,
+        description="同标题的其他平台游戏主档（只读关联展示，不参与合并或写入）",
+    )
+
+
 class DashboardStatsOut(BaseModel):
     model_config = ConfigDict(title="资产看板统计")
 

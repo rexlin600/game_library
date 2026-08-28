@@ -10,6 +10,7 @@ from app.schemas.game import (
     CollectionOut,
     CollectionUpdate,
     GameCreate,
+    GameDetailOut,
     GameOut,
     GamePlatformCountsOut,
     GameUpdate,
@@ -48,7 +49,7 @@ async def create_game(payload: GameCreate, db: AsyncSession = Depends(get_db)):
     return ApiResponse.ok(await game_service.create_game(db, payload))
 
 
-@router.get("/{game_id}", response_model=ApiResponse[GameOut], summary="游戏详情")
+@router.get("/{game_id}", response_model=ApiResponse[GameDetailOut], summary="游戏详情")
 async def get_game_detail(game_id: int, db: AsyncSession = Depends(get_db)):
     return ApiResponse.ok(await game_service.get_game_detail(db, game_id))
 

@@ -12,6 +12,8 @@ from app.schemas.game import (
     CollectionCreate,
     CollectionUpdate,
     GameCreate,
+    GameDetailOut,
+    GameOut,
     GameUpdate,
     ScrapedGameItem,
 )
@@ -224,7 +226,25 @@ class GameService:
         await db.refresh(target_game)
         return target_game
 
-    async def get_game_detail(self, db: AsyncSession, game_id: int):
+    async def list_other_platform_games_by_title(
+        self, db: AsyncSession, *, game_id: int, title: Optional[str]
+    ) -> list[GameRepo]:
+        """按 title 精确匹配其他游戏主档，仅用于详情页只读关联展示。"""
+        normalized_title = (title or "").strip()
+        if not normalized_title:
+            return []
+        stmt = (
+            select(GameRepo)
+            .where(
+                GameRepo.title == normalized_title,
+                GameRepo.id != game_id,
+                GameRepo.is_deleted == 0,
+            )
+            .order_by(GameRepo.id)
+        )
+        return list((await db.execute(stmt)).scalars().unique().all())
+
+    async def get_game_detail(self, db: AsyncSession, game_id: int) -> GameDetailOut:
         stmt = select(GameRepo).where(GameRepo.id == game_id, GameRepo.is_deleted == 0)
         game = (await db.execute(stmt)).scalar_one_or_none()
         if not game:
@@ -260,7 +280,14 @@ class GameService:
                 game.screenshots = None
             await db.commit()
             await db.refresh(game)
-        return game
+
+        other_platform_games = await self.list_other_platform_games_by_title(
+            db, game_id=game.id, title=game.title
+        )
+        return GameDetailOut(
+            **GameOut.model_validate(game).model_dump(),
+            other_platform_games=[GameOut.model_validate(item) for item in other_platform_games],
+        )
 
     async def update_game(self, db: AsyncSession, game_id: int, payload: GameUpdate):
         stmt = select(GameRepo).where(GameRepo.id == game_id, GameRepo.is_deleted == 0)
