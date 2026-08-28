@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS `game_repo` (
   KEY `ix_game_repo_source_id` (`source_id`),
   KEY `ix_game_repo_title` (`title`),
   KEY `ix_game_repo_is_deleted` (`is_deleted`),
+  KEY `ix_game_repo_title_is_deleted` (`title`, `is_deleted`),
+  KEY `ix_game_repo_is_deleted_id` (`is_deleted`, `id`),
   UNIQUE KEY `uq_game_repo_source_source_id` (`source`, `source_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公共游戏档案信息表';
 
@@ -72,6 +74,7 @@ CREATE TABLE IF NOT EXISTS `game_user_repo` (
   `is_deleted` INT NOT NULL DEFAULT 0 COMMENT '逻辑删除标记（0-未删除 1-已删除）',
   PRIMARY KEY (`id`),
   KEY `ix_game_user_repo_game_repo_id` (`game_repo_id`),
+  KEY `ix_game_user_repo_game_repo_id_is_deleted` (`game_repo_id`, `is_deleted`),
   KEY `ix_game_user_repo_platform` (`platform`),
   KEY `ix_game_user_repo_status` (`status`),
   KEY `ix_game_user_repo_entry_type` (`entry_type`),
@@ -142,3 +145,14 @@ CREATE TABLE IF NOT EXISTS `game_user_hardware` (
   CONSTRAINT `fk_game_user_hardware_hardware_id`
     FOREIGN KEY (`game_hardware_id`) REFERENCES `game_hardware` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户拥有的硬件资产与设备表';
+
+-- ---------------------------------------------------------------------------
+-- 增量索引（已有库升级时执行；索引已存在则跳过对应语句）
+-- 用途：加速详情页同标题关联、列表默认排序、游戏批量软删
+-- ---------------------------------------------------------------------------
+-- ALTER TABLE `game_repo`
+--   ADD INDEX `ix_game_repo_title_is_deleted` (`title`, `is_deleted`),
+--   ADD INDEX `ix_game_repo_is_deleted_id` (`is_deleted`, `id`);
+--
+-- ALTER TABLE `game_user_repo`
+--   ADD INDEX `ix_game_user_repo_game_repo_id_is_deleted` (`game_repo_id`, `is_deleted`);

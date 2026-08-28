@@ -8,7 +8,7 @@ from app.common.enums import HardwareStatusEnum, MediaTypeEnum
 from app.models.game import GameRepo, GameUserRepo
 from app.models.hardware import GameHardware, GameUserHardware
 from app.schemas.game import DashboardStatsOut
-from app.services.game.price_service import sum_reference_value_cny
+from app.services.game.price_service import reference_value_to_cny
 
 
 class StatsService:
@@ -32,19 +32,43 @@ class StatsService:
             if row[0]
         }
 
-        stmt_all_collections = (
-            select(GameUserRepo)
+        stmt_media_dist = (
+            select(GameUserRepo.media_type, func.count(GameUserRepo.id))
             .join(GameRepo, GameUserRepo.game_repo_id == GameRepo.id)
             .where(GameUserRepo.is_deleted == 0, GameRepo.is_deleted == 0)
+            .group_by(GameUserRepo.media_type)
         )
-        all_collections = (await db.execute(stmt_all_collections)).scalars().all()
-        media_counter = Counter(item.media_type for item in all_collections if item.media_type)
+        media_rows = (await db.execute(stmt_media_dist)).all()
+        media_counter = Counter({row[0]: row[1] for row in media_rows if row[0]})
         physical_count = media_counter.get(MediaTypeEnum.PHYSICAL_DISC.value, 0) + media_counter.get(
             MediaTypeEnum.PHYSICAL_CARTRIDGE.value, 0
         )
         digital_count = media_counter.get(MediaTypeEnum.DIGITAL.value, 0)
-        global_game_cost_cny = sum_reference_value_cny(all_collections)
-        total_play_hours = round(sum(float(item.play_hours or 0) for item in all_collections), 1)
+
+        stmt_collection_totals = (
+            select(
+                func.count(GameUserRepo.id),
+                func.coalesce(func.sum(GameUserRepo.play_hours), 0.0),
+            )
+            .join(GameRepo, GameUserRepo.game_repo_id == GameRepo.id)
+            .where(GameUserRepo.is_deleted == 0, GameRepo.is_deleted == 0)
+        )
+        collection_total, total_play_hours_raw = (await db.execute(stmt_collection_totals)).one()
+        global_total_collections = int(collection_total or 0)
+        total_play_hours = round(float(total_play_hours_raw or 0.0), 1)
+
+        stmt_reference_prices = (
+            select(GameUserRepo.reference_price, GameUserRepo.purchase_currency)
+            .join(GameRepo, GameUserRepo.game_repo_id == GameRepo.id)
+            .where(GameUserRepo.is_deleted == 0, GameRepo.is_deleted == 0)
+        )
+        global_game_cost_cny = round(
+            sum(
+                reference_value_to_cny(row[0], row[1])
+                for row in (await db.execute(stmt_reference_prices)).all()
+            ),
+            2,
+        )
 
         total_hardware_count = (
             await db.execute(select(func.count(GameHardware.id)).where(GameHardware.is_deleted == 0))
@@ -66,7 +90,7 @@ class StatsService:
 
         return DashboardStatsOut(
             global_total_games=global_total_games,
-            global_total_collections=len(all_collections),
+            global_total_collections=global_total_collections,
             physical_count=physical_count,
             digital_count=digital_count,
             total_games=global_total_games,

@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from typing import Optional, List
-from sqlalchemy import String, Integer, Float, Date, DateTime, ForeignKey, Text, Index, UniqueConstraint
+from sqlalchemy import String, Integer, Float, Date, DateTime, ForeignKey, Text, Index, UniqueConstraint, and_
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 from app.common.consts import (
@@ -61,7 +61,9 @@ class GameRepo(Base):
     collections: Mapped[List["GameUserRepo"]] = relationship(
         back_populates="game",
         cascade="all, delete-orphan",
-        lazy="selectin"
+        lazy="selectin",
+        primaryjoin=lambda: and_(GameRepo.id == GameUserRepo.game_repo_id, GameUserRepo.is_deleted == 0),
+        foreign_keys=lambda: [GameUserRepo.game_repo_id],
     )
 
     __table_args__ = (

@@ -1947,8 +1947,9 @@
               <input v-model="steamApiKeyInput" type="text" placeholder="粘贴 Steam Web API Key"
                      class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none">
               <button @click="submitSteamIdAndSync" :disabled="steamConnecting || !steamIdInput.trim() || !steamApiKeyInput.trim()"
-                      class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition cursor-pointer shrink-0 disabled:opacity-50">
-                {{ steamConnecting ? '正在验证...' : '绑定' }}
+                      class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
+                <i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin" v-if="steamConnecting"></i>
+                <span>{{ steamConnecting ? '绑定中...' : '绑定' }}</span>
               </button>
             </div>
             <p class="text-[11px] text-slate-400">前往
@@ -1966,8 +1967,10 @@
             <div class="flex items-center gap-2">
               <input v-model="psnTokenInput" type="text" placeholder="粘贴页面返回的 64 位 npsso 字符串" 
                      class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none">
-              <button @click="submitPsnTokenAndSync" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition cursor-pointer shrink-0">
-                绑定
+              <button @click="submitPsnTokenAndSync" :disabled="psnConnecting || !psnTokenInput.trim()"
+                      class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
+                <i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin" v-if="psnConnecting"></i>
+                <span>{{ psnConnecting ? '绑定中...' : '绑定' }}</span>
               </button>
             </div>
             <p class="text-[11px] text-slate-400">提示：先打开
@@ -1985,8 +1988,10 @@
             <div class="flex items-center gap-2">
               <input v-model="nintendoSessionInput" type="text" placeholder="或粘贴 Session Token / 授权代码" 
                      class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none">
-              <button @click="submitNintendoTokenAndSync" class="px-4 py-2 bg-rose-600 text-white rounded-xl font-bold text-xs hover:bg-rose-700 transition cursor-pointer shrink-0">
-                绑定
+              <button @click="submitNintendoTokenAndSync" :disabled="nintendoConnecting || !nintendoSessionInput.trim()"
+                      class="px-4 py-2 bg-rose-600 text-white rounded-xl font-bold text-xs hover:bg-rose-700 transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
+                <i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin" v-if="nintendoConnecting"></i>
+                <span>{{ nintendoConnecting ? '绑定中...' : '绑定' }}</span>
               </button>
             </div>
           </div>
@@ -2001,8 +2006,10 @@
             <div class="flex items-center gap-2">
               <input v-model="xboxApiKeyInput" type="text" placeholder="粘贴 OpenXBL API Key" 
                      class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-emerald-500 outline-none">
-              <button @click="submitXboxKeyAndSync" class="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs hover:bg-emerald-700 transition cursor-pointer shrink-0">
-                绑定
+              <button @click="submitXboxKeyAndSync" :disabled="xboxConnecting || !xboxApiKeyInput.trim()"
+                      class="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs hover:bg-emerald-700 transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
+                <i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin" v-if="xboxConnecting"></i>
+                <span>{{ xboxConnecting ? '绑定中...' : '绑定' }}</span>
               </button>
             </div>
             <p class="text-[11px] text-slate-400">提示：使用微软账号登录 OpenXBL 后，在 Dashboard 复制 API Key 粘贴即可绑定 Xbox 账号。</p>
@@ -2018,8 +2025,10 @@
             <div class="flex items-center gap-2">
               <input v-model="epicAuthorizationInput" type="text" placeholder="粘贴 authorizationCode 的值" 
                      class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-slate-500 outline-none">
-              <button @click="connectEpicAccount" class="px-4 py-2 bg-slate-900 text-white rounded-xl font-bold text-xs hover:bg-slate-800 transition cursor-pointer shrink-0">
-                绑定
+              <button @click="connectEpicAccount" :disabled="epicConnecting || !String(epicAuthorizationInput || '').trim()"
+                      class="px-4 py-2 bg-slate-900 text-white rounded-xl font-bold text-xs hover:bg-slate-800 transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
+                <i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin" v-if="epicConnecting"></i>
+                <span>{{ epicConnecting ? '绑定中...' : '绑定' }}</span>
               </button>
             </div>
             <p class="text-[11px] text-slate-400">提示：登录 Epic 后页面会返回 JSON，只复制 <code>authorizationCode</code> 对应的值并立刻确认（有效期很短）。</p>
@@ -2042,8 +2051,8 @@
             <i data-lucide="link-2-off" class="w-3.5 h-3.5"></i>
             <span>解除绑定</span>
           </button>
-          <button @click="startCurrentPlatformSync" :disabled="platformSyncState.status === 'running' || platformSyncState.status === 'syncing'"
-                  class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-60 shrink-0">
+          <button @click="startCurrentPlatformSync" :disabled="isPlatformBindingInProgress || platformSyncState.status === 'running' || platformSyncState.status === 'syncing'"
+                  class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-60 shrink-0 disabled:cursor-not-allowed">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5" :class="{ 'animate-spin': platformSyncState.status === 'running' || platformSyncState.status === 'syncing' }"></i>
             <span>{{ (platformSyncState.status === 'running' || platformSyncState.status === 'syncing') ? '正在后台同步...' : '立即同步' }}</span>
           </button>
@@ -2673,9 +2682,9 @@
       <!-- 平台切换栏 -->
       <div class="w-full bg-slate-100/90 rounded-2xl p-1 border border-slate-200/80 flex items-center justify-between">
         <template v-for="(tab, idx) in platformTabs" :key="'modal-auth-' + tab.value">
-          <button type="button" @click="onSelectAuthPlatform(tab.value)"
+          <button type="button" @click="onSelectAuthPlatform(tab.value)" :disabled="isPlatformBindingInProgress"
                   :class="[
-                    'flex-1 py-1.5 px-1 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer select-none',
+                    'flex-1 py-1.5 px-1 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer select-none disabled:opacity-50 disabled:cursor-not-allowed',
                     authPlatformTab === tab.value
                       ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80 font-black scale-[1.02]'
                       : 'text-slate-500 hover:text-slate-800 font-semibold'
@@ -2951,15 +2960,18 @@
               <span class="text-[11px] text-slate-400 font-normal">SteamID64 / 主页链接 + API Key</span>
             </div>
             <input v-model="steamIdInput" @keyup.enter="submitSteamIdAndSync" type="text"
+                   :disabled="steamConnecting"
                    placeholder="输入 17位数字 SteamID64 或个人主页链接"
-                   class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:border-blue-500 outline-none">
+                   class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:border-blue-500 outline-none disabled:opacity-60">
             <div class="flex items-center gap-2">
               <input v-model="steamApiKeyInput" @keyup.enter="submitSteamIdAndSync" type="text"
+                     :disabled="steamConnecting"
                      placeholder="粘贴 Steam Web API Key"
-                     class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:border-blue-500 outline-none">
+                     class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:border-blue-500 outline-none disabled:opacity-60">
               <button @click="submitSteamIdAndSync" :disabled="steamConnecting || !steamIdInput.trim() || !steamApiKeyInput.trim()"
-                      class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition cursor-pointer shrink-0 disabled:opacity-50">
-                <span>{{ steamConnecting ? '正在验证...' : '绑定并同步' }}</span>
+                      class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
+                <i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin" v-if="steamConnecting"></i>
+                <span>{{ steamConnecting ? '绑定中...' : '绑定' }}</span>
               </button>
             </div>
             <p class="text-[11px] leading-4 text-slate-400">
@@ -2974,8 +2986,9 @@
           </div>
 
           <button @click="connectSteamAccount" :disabled="steamConnecting"
-                  class="w-full py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs">
-            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                  class="w-full py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed">
+            <i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin" v-if="steamConnecting"></i>
+            <i v-else data-lucide="external-link" class="w-3.5 h-3.5"></i>
             <span>{{ steamConnecting ? '正在前往 Steam 授权...' : '前往 Steam 官方一键 OAuth 登录绑定' }}</span>
           </button>
         </div>
@@ -2989,9 +3002,12 @@
           </a>
           <div class="flex items-center gap-2">
             <input v-model="psnTokenInput" type="text" placeholder="粘贴页面返回的 64 位 npsso 字符串"
-                   class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none">
-            <button @click="submitPsnTokenAndSync" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition cursor-pointer shrink-0">
-              绑定
+                   :disabled="psnConnecting"
+                   class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none disabled:opacity-60">
+            <button @click="submitPsnTokenAndSync" :disabled="psnConnecting || !psnTokenInput.trim()"
+                    class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700 transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
+              <i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin" v-if="psnConnecting"></i>
+              <span>{{ psnConnecting ? '绑定中...' : '绑定' }}</span>
             </button>
           </div>
           <p class="text-[11px] text-slate-400">提示：先打开
@@ -3008,25 +3024,31 @@
           </button>
           <div class="flex items-center gap-2">
             <input v-model="nintendoSessionInput" type="text" placeholder="或粘贴 Session Token / 授权代码"
-                   class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none">
-            <button @click="submitNintendoTokenAndSync" class="px-4 py-2 bg-rose-600 text-white rounded-xl font-bold text-xs hover:bg-rose-700 transition cursor-pointer shrink-0">
-              绑定
+                   :disabled="nintendoConnecting"
+                   class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-blue-500 outline-none disabled:opacity-60">
+            <button @click="submitNintendoTokenAndSync" :disabled="nintendoConnecting || !nintendoSessionInput.trim()"
+                    class="px-4 py-2 bg-rose-600 text-white rounded-xl font-bold text-xs hover:bg-rose-700 transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
+              <i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin" v-if="nintendoConnecting"></i>
+              <span>{{ nintendoConnecting ? '绑定中...' : '绑定' }}</span>
             </button>
           </div>
         </div>
 
         <!-- Xbox 操作 -->
         <div v-else-if="authPlatformTab === 'Xbox'" class="space-y-3">
-          <button @click="openXboxAuthorization"
-                  class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs">
+          <button @click="openXboxAuthorization" :disabled="xboxConnecting"
+                  class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed">
             <i data-lucide="external-link" class="w-4 h-4"></i>
             <span>前往 OpenXBL 授权并获取 API Key</span>
           </button>
           <div class="flex items-center gap-2">
             <input v-model="xboxApiKeyInput" type="text" placeholder="粘贴 OpenXBL API Key"
-                   class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-emerald-500 outline-none">
-            <button @click="submitXboxKeyAndSync" class="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs hover:bg-emerald-700 transition cursor-pointer shrink-0">
-              绑定
+                   :disabled="xboxConnecting"
+                   class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-emerald-500 outline-none disabled:opacity-60">
+            <button @click="submitXboxKeyAndSync" :disabled="xboxConnecting || !xboxApiKeyInput.trim()"
+                    class="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-xs hover:bg-emerald-700 transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
+              <i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin" v-if="xboxConnecting"></i>
+              <span>{{ xboxConnecting ? '绑定中...' : '绑定' }}</span>
             </button>
           </div>
           <p class="text-[11px] text-slate-400">提示：使用微软账号登录 OpenXBL 后，在 Dashboard 复制 API Key 粘贴即可绑定 Xbox 账号。</p>
@@ -3034,16 +3056,19 @@
 
         <!-- Epic 操作 -->
         <div v-else-if="authPlatformTab === 'Epic'" class="space-y-3">
-          <button @click="openEpicAuthorization"
-                  class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs">
+          <button @click="openEpicAuthorization" :disabled="epicConnecting"
+                  class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed">
             <i data-lucide="external-link" class="w-4 h-4"></i>
             <span>前往 Epic 官方授权页获取授权码</span>
           </button>
           <div class="flex items-center gap-2">
             <input v-model="epicAuthorizationInput" type="text" placeholder="粘贴 authorizationCode 的值"
-                   class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-slate-500 outline-none">
-            <button @click="connectEpicAccount" class="px-4 py-2 bg-slate-900 text-white rounded-xl font-bold text-xs hover:bg-slate-800 transition cursor-pointer shrink-0">
-              绑定
+                   :disabled="epicConnecting"
+                   class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:border-slate-500 outline-none disabled:opacity-60">
+            <button @click="connectEpicAccount" :disabled="epicConnecting || !String(epicAuthorizationInput || '').trim()"
+                    class="px-4 py-2 bg-slate-900 text-white rounded-xl font-bold text-xs hover:bg-slate-800 transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
+              <i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin" v-if="epicConnecting"></i>
+              <span>{{ epicConnecting ? '绑定中...' : '绑定' }}</span>
             </button>
           </div>
           <p class="text-[11px] text-slate-400">提示：登录 Epic 后页面会返回 JSON，只复制 <code>authorizationCode</code> 对应的值并立刻确认（有效期很短）。</p>
@@ -3062,17 +3087,17 @@
       <!-- 底部操作与同步栏 -->
       <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
         <div>
-          <button v-if="isCurrentPlatformReadyToSync || currentPlatformAccount" @click="unbindCurrentPlatformAccount(authPlatformTab)" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/60 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shrink-0">
+          <button v-if="isCurrentPlatformReadyToSync || currentPlatformAccount" @click="unbindCurrentPlatformAccount(authPlatformTab)" :disabled="isPlatformBindingInProgress" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/60 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed">
             <i data-lucide="link-2-off" class="w-3.5 h-3.5"></i>
             <span>解除绑定</span>
           </button>
         </div>
         <div>
           <button @click="startCurrentPlatformSync" 
-                  :disabled="platformSyncState.status === 'running' || platformSyncState.status === 'syncing' || (!currentPlatformAccount && !isCurrentPlatformReadyToSync && !canTriggerBottomSync)"
+                  :disabled="isPlatformBindingInProgress || platformSyncState.status === 'running' || platformSyncState.status === 'syncing' || (!isCurrentPlatformReadyToSync && !currentPlatformAccount)"
                   class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5" :class="{ 'animate-spin': platformSyncState.status === 'running' || platformSyncState.status === 'syncing' }"></i>
-            <span>{{ (platformSyncState.status === 'running' || platformSyncState.status === 'syncing') ? '正在同步中...' : (currentPlatformAccount || isCurrentPlatformReadyToSync ? '立即同步' : '绑定并同步') }}</span>
+            <span>{{ (platformSyncState.status === 'running' || platformSyncState.status === 'syncing') ? '正在同步中...' : ((isCurrentPlatformReadyToSync || currentPlatformAccount) ? '立即同步' : '请先绑定账号') }}</span>
           </button>
         </div>
       </div>
@@ -3344,6 +3369,8 @@ createApp({
     const steamIdInput = ref('');
     const steamApiKeyInput = ref('');
     const steamConnecting = ref(false);
+    const psnConnecting = ref(false);
+    const xboxConnecting = ref(false);
     const steamAuthorizationFeedback = ref(null);
     const epicAuthorizationCode = ref('');
     const epicAuthorizationInput = ref(null);
@@ -3385,17 +3412,13 @@ createApp({
       return !!platformReadyMap.value[pType] || !!platformAccountsMap.value[pType];
     });
 
-    const canTriggerBottomSync = computed(() => {
-      if (isCurrentPlatformReadyToSync.value || currentPlatformAccount.value) return true;
-      const pType = currentPlatformSyncType.value;
-      if (pType === 'STEAM') return !!steamIdInput.value.trim() && !!steamApiKeyInput.value.trim();
-      if (pType === 'PSN') return !!psnTokenInput.value.trim();
-      if (pType === 'XBOX') return !!xboxApiKeyInput.value.trim();
-      if (pType === 'NINTENDO') return !!nintendoSessionInput.value.trim();
-      const epicInputVal = typeof epicAuthorizationInput.value === 'string' ? epicAuthorizationInput.value : (epicAuthorizationInput.value?.value || '');
-      if (pType === 'EPIC') return !!epicInputVal.trim();
-      return false;
-    });
+    const isPlatformBindingInProgress = computed(() =>
+      steamConnecting.value
+      || psnConnecting.value
+      || xboxConnecting.value
+      || nintendoConnecting.value
+      || epicConnecting.value
+    );
 
     const fetchAllPlatformsReadyStatus = async () => {
       return onceInflight('sync:ready-status', async () => {
@@ -3670,11 +3693,13 @@ createApp({
     };
 
     const submitSteamIdAndSync = async () => {
+      if (steamConnecting.value) return;
       if (!steamIdInput.value.trim() || !steamApiKeyInput.value.trim()) {
         setPlatformSyncFailure('请同时填写 SteamID 与 Steam Web API Key。');
         return;
       }
       try {
+        steamConnecting.value = true;
         const res = await axios.post(`${API_BASE}/sync/authorize`, {
           platform: 'STEAM',
           steam_id: steamIdInput.value.trim(),
@@ -3685,15 +3710,20 @@ createApp({
         }
       } catch (e) {
         setPlatformSyncFailure(apiFailMsg(e, 'Steam 绑定失败，请在弹窗重新授权。'));
+      } finally {
+        steamConnecting.value = false;
+        nextTick(() => refreshIcons());
       }
     };
 
     const submitPsnTokenAndSync = async () => {
+      if (psnConnecting.value) return;
       if (!psnTokenInput.value.trim()) {
         setPlatformSyncFailure('请输入 64 位 PSN NPSSO Token。');
         return;
       }
       try {
+        psnConnecting.value = true;
         const res = await axios.post(`${API_BASE}/sync/bind`, {
           platform: 'PSN',
           token: psnTokenInput.value.trim()
@@ -3701,6 +3731,9 @@ createApp({
         applyPlatformAccountEnvelope('PSN', res.data);
       } catch (e) {
         setPlatformSyncFailure(apiFailMsg(e, 'PSN 授权验证失败。'));
+      } finally {
+        psnConnecting.value = false;
+        nextTick(() => refreshIcons());
       }
     };
 
@@ -3722,6 +3755,7 @@ createApp({
         setPlatformSyncFailure(apiFailMsg(e, 'Epic 授权码无效或已过期。'));
       } finally {
         epicConnecting.value = false;
+        nextTick(() => refreshIcons());
       }
     };
 
@@ -3751,6 +3785,7 @@ createApp({
     };
 
     const connectNintendoAccount = async () => {
+      if (nintendoConnecting.value) return;
       const token = nintendoSessionInput.value.trim() || nintendoRedirectUrl.value.trim();
       if (!token) {
         setPlatformSyncFailure('请输入 Session Token 或授权代码。');
@@ -3768,17 +3803,20 @@ createApp({
         setPlatformSyncFailure(apiFailMsg(e, '任天堂授权验证失败。'));
       } finally {
         nintendoConnecting.value = false;
+        nextTick(() => refreshIcons());
       }
     };
 
     const submitNintendoTokenAndSync = connectNintendoAccount;
 
     const submitXboxKeyAndSync = async () => {
+      if (xboxConnecting.value) return;
       if (!xboxApiKeyInput.value.trim()) {
         setPlatformSyncFailure('请输入 Xbox API Key / Token。');
         return;
       }
       try {
+        xboxConnecting.value = true;
         const res = await axios.post(`${API_BASE}/sync/bind`, {
           platform: 'XBOX',
           token: xboxApiKeyInput.value.trim()
@@ -3786,6 +3824,9 @@ createApp({
         applyPlatformAccountEnvelope('XBOX', res.data);
       } catch (e) {
         setPlatformSyncFailure(apiFailMsg(e, 'Xbox 授权验证失败。'));
+      } finally {
+        xboxConnecting.value = false;
+        nextTick(() => refreshIcons());
       }
     };
 
@@ -3820,24 +3861,12 @@ createApp({
     };
 
     const startCurrentPlatformSync = async () => {
-      const pType = currentPlatformSyncType.value;
+      if (isPlatformBindingInProgress.value) return;
       if (!isCurrentPlatformReadyToSync.value && !currentPlatformAccount.value) {
-        if (pType === 'STEAM' && steamIdInput.value.trim() && steamApiKeyInput.value.trim()) {
-          return submitSteamIdAndSync();
-        }
-        if (pType === 'PSN' && psnTokenInput.value.trim()) {
-          return submitPsnTokenAndSync();
-        }
-        if (pType === 'XBOX' && xboxApiKeyInput.value.trim()) {
-          return submitXboxKeyAndSync();
-        }
-        if (pType === 'NINTENDO' && nintendoSessionInput.value.trim()) {
-          return submitNintendoTokenAndSync();
-        }
-        if (pType === 'EPIC' && epicAuthorizationInput.value && epicAuthorizationInput.value.trim()) {
-          return connectEpicAccount();
-        }
+        setPlatformSyncFailure('请先完成账号绑定后再同步。');
+        return;
       }
+      const pType = currentPlatformSyncType.value;
       try {
         await axios.post(`${API_BASE}/sync/run`, {
           platform: pType
@@ -5486,12 +5515,18 @@ createApp({
 
     const deleteGame = async (id) => {
       if (!await requestConfirmation('确定要删除这款游戏的全部资产记录和本地缓存吗？此操作不可逆！')) return;
+      const previousGames = games.value;
+      const previousTotal = totalGames.value;
       try {
+        games.value = games.value.filter(g => g.id !== id);
+        if (totalGames.value > 0) totalGames.value -= 1;
+        activeGame.value = null;
         await axios.delete(`${API_BASE}/games/${id}`);
         backToHome();
-        await fetchGames();
-        await fetchStats();
+        void fetchSidebarCounts();
       } catch (e) {
+        games.value = previousGames;
+        totalGames.value = previousTotal;
         showToast('删除失败', 'error');
       }
     };
@@ -5520,6 +5555,20 @@ createApp({
       return res.data;
     };
 
+    const gameDetailNeedsMediaRefresh = (game) => {
+      if (!game) return false;
+      const hasBanner = !!(game.banner_url || game.banner_local_path);
+      const hasScreenshots = getGameScreenshots(game).length > 0;
+      return !hasBanner && !hasScreenshots;
+    };
+
+    const scheduleDetailMediaRefresh = (gameId) => {
+      window.setTimeout(() => {
+        if (currentView.value !== 'detail' || activeGame.value?.id !== gameId) return;
+        refreshActiveGameDetail(gameId).catch(() => {});
+      }, 2500);
+    };
+
     const openGameDetail = async (game) => {
       closeAllDrawers();
       // v-if 切换到详情页会销毁列表滚动容器，进入前先保存当前位置。
@@ -5535,7 +5584,10 @@ createApp({
       refreshIcons();
       try {
         // 详情图不落盘，点击详情时才请求完整档案并由浏览器按需加载远程图片。
-        await refreshActiveGameDetail(game.id);
+        const data = await refreshActiveGameDetail(game.id);
+        if (gameDetailNeedsMediaRefresh(data)) {
+          scheduleDetailMediaRefresh(game.id);
+        }
       } catch (e) {
         showToast('详情图片加载失败，已显示基础档案', 'warning');
       } finally {
@@ -5887,6 +5939,7 @@ createApp({
     };
 
     const onSelectAuthPlatform = (p) => {
+      if (isPlatformBindingInProgress.value) return;
       if (authPlatformTab.value === p) return;
       authPlatformTab.value = p;
       if (currentView.value === 'auth_view' || showPlatformSyncModal.value) {
@@ -6178,8 +6231,8 @@ createApp({
       authPlatformTab, onSelectAuthPlatform,
       openAuthViewForPlatform, getPlatformDisplayLabel,
       showPlatformSyncModal, currentPlatformAccount,
-      platformReadyMap, isCurrentPlatformReadyToSync, canTriggerBottomSync, fetchAllPlatformsReadyStatus,
-      psnTokenInput, xboxApiKeyInput, nintendoSessionInput,
+      platformReadyMap, isCurrentPlatformReadyToSync, isPlatformBindingInProgress, fetchAllPlatformsReadyStatus,
+      psnTokenInput, xboxApiKeyInput, nintendoSessionInput, psnConnecting, xboxConnecting,
       submitSteamIdAndSync, submitPsnTokenAndSync, submitNintendoTokenAndSync, submitXboxKeyAndSync,
       currentPlatformSessionError, currentPlatformSyncType, platformSyncState, platformSyncProgressPercent, platformSyncSummary, platformSyncModalLoading, steamIdInput, steamApiKeyInput, steamConnecting, steamAuthorizationFeedback, epicAuthorizationCode, epicAuthorizationInput, epicConnecting, epicAuthorizationFeedback, nintendoAuthorizationUrl, nintendoSessionId, nintendoRedirectUrl, nintendoAuthorizationLoading, nintendoConnecting, nintendoAuthorizationFeedback, confirmation,
       openCurrentPlatformSyncModal, closePlatformSyncModal, unbindCurrentPlatformAccount,

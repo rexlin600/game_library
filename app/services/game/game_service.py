@@ -1,7 +1,8 @@
+import asyncio
 from typing import Optional
 
 from fastapi import HTTPException
-from sqlalchemy import desc, exists, func, or_, select
+from sqlalchemy import desc, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import FilterTabEnum
@@ -161,6 +162,7 @@ class GameService:
                 select(GameUserRepo.game_repo_id, GameUserRepo.platform)
                 .join(GameRepo, GameUserRepo.game_repo_id == GameRepo.id)
                 .where(GameRepo.is_deleted == 0, GameUserRepo.is_deleted == 0)
+                .distinct()
             )
         ).all()
         platforms = {tab.value: 0 for tab in FilterTabEnum}
@@ -244,42 +246,76 @@ class GameService:
         )
         return list((await db.execute(stmt)).scalars().unique().all())
 
+    @staticmethod
+    def _needs_remote_detail_media(game: GameRepo) -> bool:
+        screenshot_value = game.screenshots or ""
+        return (
+            bool(game.banner_local_path)
+            or "/static/" in screenshot_value
+            or screenshot_value in ("", "[]")
+        )
+
+    @classmethod
+    def _needs_remote_metadata(cls, game: GameRepo) -> bool:
+        return cls._needs_remote_detail_media(game) or any(
+            GameMetadataUtil.is_blank(getattr(game, field, None)) for field in METADATA_FETCH_FIELDS
+        )
+
+    async def enrich_game_metadata(self, db: AsyncSession, game_id: int) -> bool:
+        """后台补全缺失的公共资料与媒体字段，仅在本地有空字段时写入。"""
+        stmt = select(GameRepo).where(GameRepo.id == game_id, GameRepo.is_deleted == 0)
+        game = (await db.execute(stmt)).scalar_one_or_none()
+        if not game or not self._needs_remote_metadata(game):
+            return False
+
+        screenshot_value = game.screenshots or ""
+        needs_remote_detail_media = self._needs_remote_detail_media(game)
+        metadata = await game_scraper_service.scrape_game_metadata(game.original_title or game.title)
+        game.banner_local_path = None
+        changed = False
+        if metadata:
+            changed = GameMetadataUtil.apply_remote_if_blank(game, metadata) or changed
+            if metadata.banner_url and (
+                needs_remote_detail_media or GameMetadataUtil.is_blank(game.banner_url)
+            ):
+                game.banner_url = metadata.banner_url
+                changed = True
+            if metadata.screenshots and (
+                needs_remote_detail_media or GameMetadataUtil.is_blank(game.screenshots)
+            ):
+                game.screenshots = metadata.screenshots
+                changed = True
+            if GameMetadataUtil.is_blank(game.cover_local_path) and game.cover_url:
+                game.cover_local_path = await image_service.download_and_cache_image(
+                    game.cover_url, "covers", game_title=game.title, original_title=game.original_title
+                )
+                changed = True
+        elif "/static/" in screenshot_value:
+            game.screenshots = None
+            changed = True
+
+        if changed:
+            await db.commit()
+        return changed
+
+    @staticmethod
+    async def _schedule_metadata_enrichment(game_id: int) -> None:
+        try:
+            from app.core.database import AsyncSessionLocal
+
+            async with AsyncSessionLocal() as db:
+                await game_service.enrich_game_metadata(db, game_id)
+        except Exception as exc:
+            print(f"⚠️ [Game Library NAS] 游戏 {game_id} 后台资料补全失败: {exc}")
+
     async def get_game_detail(self, db: AsyncSession, game_id: int) -> GameDetailOut:
         stmt = select(GameRepo).where(GameRepo.id == game_id, GameRepo.is_deleted == 0)
         game = (await db.execute(stmt)).scalar_one_or_none()
         if not game:
             raise HTTPException(status_code=404, detail="游戏档案未找到")
 
-        screenshot_value = game.screenshots or ""
-        needs_remote_detail_media = (
-            bool(game.banner_local_path)
-            or "/static/" in screenshot_value
-            or screenshot_value in ("", "[]")
-        )
-        needs_remote_metadata = needs_remote_detail_media or any(
-            GameMetadataUtil.is_blank(getattr(game, field, None)) for field in METADATA_FETCH_FIELDS
-        )
-        if needs_remote_metadata:
-            metadata = await game_scraper_service.scrape_game_metadata(game.original_title or game.title)
-            game.banner_local_path = None
-            if metadata:
-                GameMetadataUtil.apply_remote_if_blank(game, metadata)
-                if metadata.banner_url and (
-                    needs_remote_detail_media or GameMetadataUtil.is_blank(game.banner_url)
-                ):
-                    game.banner_url = metadata.banner_url
-                if metadata.screenshots and (
-                    needs_remote_detail_media or GameMetadataUtil.is_blank(game.screenshots)
-                ):
-                    game.screenshots = metadata.screenshots
-                if GameMetadataUtil.is_blank(game.cover_local_path) and game.cover_url:
-                    game.cover_local_path = await image_service.download_and_cache_image(
-                        game.cover_url, "covers", game_title=game.title, original_title=game.original_title
-                    )
-            elif "/static/" in screenshot_value:
-                game.screenshots = None
-            await db.commit()
-            await db.refresh(game)
+        if self._needs_remote_metadata(game):
+            asyncio.create_task(self._schedule_metadata_enrichment(game_id))
 
         other_platform_games = await self.list_other_platform_games_by_title(
             db, game_id=game.id, title=game.title
@@ -330,13 +366,17 @@ class GameService:
         return game
 
     async def delete_game(self, db: AsyncSession, game_id: int) -> dict:
-        stmt = select(GameRepo).where(GameRepo.id == game_id)
-        game = (await db.execute(stmt)).scalar_one_or_none()
-        if not game:
+        exists_stmt = select(GameRepo.id).where(GameRepo.id == game_id, GameRepo.is_deleted == 0)
+        if not (await db.execute(exists_stmt)).scalar_one_or_none():
             raise HTTPException(status_code=404, detail="游戏档案未找到")
-        game.is_deleted = 1
-        for col in game.collections:
-            col.is_deleted = 1
+        await db.execute(
+            update(GameUserRepo)
+            .where(GameUserRepo.game_repo_id == game_id, GameUserRepo.is_deleted == 0)
+            .values(is_deleted=1)
+        )
+        await db.execute(
+            update(GameRepo).where(GameRepo.id == game_id, GameRepo.is_deleted == 0).values(is_deleted=1)
+        )
         await db.commit()
         return {"message": "游戏已删除"}
 

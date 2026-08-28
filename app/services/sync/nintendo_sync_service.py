@@ -488,20 +488,30 @@ class NintendoSyncService:
                     PlatformEnum.SWITCH.value: [],
                     PlatformEnum.SWITCH2.value: [],
                 }
-                for index, item in enumerate(titles, 1):
+                for item in titles:
+                    platform = item["platform"]
+                    remote_ids_by_platform.setdefault(platform, []).append(item["sync_id"])
+
+                total_games = len(titles)
+                concurrency = settings.effective_sync_concurrency
+                semaphore = asyncio.Semaphore(concurrency)
+                store_semaphore = asyncio.Semaphore(min(concurrency, 5))
+                lock = asyncio.Lock()
+                processed_count = 0
+
+                async def process_one_nintendo_title(item: dict):
+                    nonlocal processed_count
                     if self._sync_state["status"] == "cancelled":
                         return
+
                     title = item["title"]
                     sync_id = item["sync_id"]
                     platform = item["platform"]
-                    remote_ids_by_platform.setdefault(platform, []).append(sync_id)
-                    self._sync_state.update(
-                        processed=index,
-                        progress_percent=round(index / len(titles) * 100, 1),
-                        current_title=f"正在入库 ({index}/{len(titles)}): 《{title}》",
-                    )
+
                     try:
-                        async with db.begin_nested():
+                        async with lock:
+                            if self._sync_state["status"] == "cancelled":
+                                return
                             manual_matches = manual_collections_by_title.get(
                                 (platform, NintendoTitleUtil.match_key(title)), []
                             )
@@ -514,119 +524,196 @@ class NintendoSyncService:
                                     self._sync_state["updated"] += 1
                                 else:
                                     self._sync_state["unchanged"] += 1
-                            else:
-                                game = existing_games.get(sync_id)
-                                if game and game.is_deleted:
-                                    game.is_deleted = 0
-                                if not game:
-                                    try:
-                                        metadata = await game_scraper_service.scrape_igdb_then_rawg(title, platform=platform)
-                                    except Exception as scrape_error:
-                                        log_sync_failure(SyncPlatformEnum.NINTENDO.value, f"刮削《{title}》", scrape_error, exc_info=True)
-                                        metadata = None
-                                    try:
-                                        store_price = await resolve_official_store_price(
-                                            platform,
-                                            [title, metadata.title if metadata else None, metadata.original_title if metadata else None],
-                                            None,
-                                        )
-                                    except Exception as price_error:
-                                        log_sync_failure(SyncPlatformEnum.NINTENDO.value, f"询价《{title}》", price_error, exc_info=True)
-                                        store_price = None
-                                    cover_url = item["image_url"] or (metadata.cover_url if metadata else "")
-                                    ingested_title, ingested_original = GameMetadataUtil.pair_from_source(
-                                        (metadata.title if metadata and metadata.title else title)
-                                    )
-                                    cover_local = await image_service.download_and_cache_image(
-                                        cover_url, "covers", platform=platform, game_title=ingested_title, original_title=ingested_original
-                                    )
-                                    game = existing_games.get(sync_id)
-                                    if game:
-                                        if game.is_deleted:
-                                            game.is_deleted = 0
-                                    else:
-                                        game = GameRepo(
-                                            source=SourceEnum.NINTENDO.value, source_id=sync_id,
-                                            title=ingested_title,
-                                            original_title=ingested_original,
-                                            summary=metadata.summary if metadata else f"Nintendo Account 游玩记录 ({title})。",
-                                            developer=metadata.developer if metadata else "Nintendo",
-                                            publisher=metadata.publisher if metadata else "Nintendo",
-                                            genres=metadata.genres if metadata else "Nintendo Switch 游戏",
-                                            release_date=metadata.release_date if metadata else None,
-                                            critic_rating=metadata.critic_rating if metadata else None,
-                                            official_price=(
-                                                store_price
-                                                or usable_official_price(metadata.official_price if metadata else None)
-                                            ),
-                                            cover_url=cover_url,
-                                            banner_url=metadata.banner_url if metadata else cover_url,
-                                            cover_local_path=cover_local,
-                                            banner_local_path=None,
-                                            screenshots=metadata.screenshots if metadata else None,
-                                            is_deleted=0,
-                                        )
-                                        db.add(game)
-                                        await db.flush()
-                                        existing_games[sync_id] = game
-                                elif is_missing_official_price(game.official_price):
-                                    try:
-                                        store_price = await resolve_official_store_price(
-                                            platform,
-                                            [title, game.title, game.original_title],
-                                            game.official_price,
-                                        )
-                                    except Exception as price_error:
-                                        log_sync_failure(SyncPlatformEnum.NINTENDO.value, f"询价《{title}》", price_error, exc_info=True)
-                                        store_price = None
-                                    if store_price:
-                                        game.official_price = store_price
+                                processed_count += 1
+                                self._sync_state["processed"] = processed_count
+                                self._sync_state["current_title"] = (
+                                    f"正在并发入库 ({processed_count}/{total_games}): 《{title}》"
+                                )
+                                self._sync_state["progress_percent"] = round(
+                                    (processed_count / total_games) * 100, 1
+                                )
+                                if processed_count % 10 == 0 or processed_count == total_games:
+                                    await db.commit()
+                                return
 
-                                collection_key = (platform, sync_id)
-                                collection = existing_collections.get(collection_key)
-                                if collection:
-                                    SyncReconciliationUtil.revive_deleted_sync_collection(collection, game.id)
-                                    if not collection.is_deleted:
-                                        synced_price = sync_reference_price(
-                                            game.official_price,
-                                            collection.reference_price,
-                                        )
-                                        if SyncReconciliationUtil.apply_sync_live_fields(
-                                            collection,
-                                            play_hours=item["play_hours"],
-                                            reference_price=synced_price,
-                                            digital_status=PlayStatusEnum.PLAYING.value,
-                                        ):
-                                            self._sync_state["updated"] += 1
-                                        else:
-                                            self._sync_state["unchanged"] += 1
+                        game = existing_games.get(sync_id)
+                        if game and game.is_deleted:
+                            async with lock:
+                                game.is_deleted = 0
+
+                        metadata = None
+                        store_price = None
+                        cover_url = item["image_url"]
+                        cover_local = None
+                        ingested_title = title
+                        ingested_original = None
+
+                        if not game:
+                            async with semaphore:
+                                if self._sync_state["status"] == "cancelled":
+                                    return
+                                try:
+                                    metadata = await game_scraper_service.scrape_igdb_then_rawg(
+                                        title, platform=platform
+                                    )
+                                except Exception as scrape_error:
+                                    log_sync_failure(
+                                        SyncPlatformEnum.NINTENDO.value,
+                                        f"刮削《{title}》",
+                                        scrape_error,
+                                        exc_info=True,
+                                    )
+                                    metadata = None
+                                cover_url = item["image_url"] or (metadata.cover_url if metadata else "")
+                                ingested_title, ingested_original = GameMetadataUtil.pair_from_source(
+                                    (metadata.title if metadata and metadata.title else title)
+                                )
+                                cover_local = await image_service.download_and_cache_image(
+                                    cover_url,
+                                    "covers",
+                                    platform=platform,
+                                    game_title=ingested_title,
+                                    original_title=ingested_original,
+                                )
+                            async with store_semaphore:
+                                if self._sync_state["status"] == "cancelled":
+                                    return
+                                try:
+                                    store_price = await resolve_official_store_price(
+                                        platform,
+                                        [
+                                            title,
+                                            metadata.title if metadata else None,
+                                            metadata.original_title if metadata else None,
+                                        ],
+                                        None,
+                                    )
+                                except Exception as price_error:
+                                    log_sync_failure(
+                                        SyncPlatformEnum.NINTENDO.value,
+                                        f"询价《{title}》",
+                                        price_error,
+                                        exc_info=True,
+                                    )
+                                    store_price = None
+                        elif is_missing_official_price(game.official_price):
+                            async with store_semaphore:
+                                if self._sync_state["status"] == "cancelled":
+                                    return
+                                try:
+                                    store_price = await resolve_official_store_price(
+                                        platform,
+                                        [title, game.title, game.original_title],
+                                        game.official_price,
+                                    )
+                                except Exception as price_error:
+                                    log_sync_failure(
+                                        SyncPlatformEnum.NINTENDO.value,
+                                        f"询价《{title}》",
+                                        price_error,
+                                        exc_info=True,
+                                    )
+                                    store_price = None
+
+                        async with lock:
+                            if self._sync_state["status"] == "cancelled":
+                                return
+                            game = existing_games.get(sync_id)
+                            if game and game.is_deleted:
+                                game.is_deleted = 0
+                            if not game:
+                                game = GameRepo(
+                                    source=SourceEnum.NINTENDO.value,
+                                    source_id=sync_id,
+                                    title=ingested_title,
+                                    original_title=ingested_original,
+                                    summary=(
+                                        metadata.summary
+                                        if metadata
+                                        else f"Nintendo Account 游玩记录 ({title})。"
+                                    ),
+                                    developer=metadata.developer if metadata else "Nintendo",
+                                    publisher=metadata.publisher if metadata else "Nintendo",
+                                    genres=metadata.genres if metadata else "Nintendo Switch 游戏",
+                                    release_date=metadata.release_date if metadata else None,
+                                    critic_rating=metadata.critic_rating if metadata else None,
+                                    official_price=(
+                                        store_price
+                                        or usable_official_price(metadata.official_price if metadata else None)
+                                    ),
+                                    cover_url=cover_url,
+                                    banner_url=metadata.banner_url if metadata else cover_url,
+                                    cover_local_path=cover_local,
+                                    banner_local_path=None,
+                                    screenshots=metadata.screenshots if metadata else None,
+                                    is_deleted=0,
+                                )
+                                db.add(game)
+                                await db.flush()
+                                existing_games[sync_id] = game
+                            elif store_price:
+                                game.official_price = store_price
+
+                            collection_key = (platform, sync_id)
+                            collection = existing_collections.get(collection_key)
+                            if collection:
+                                SyncReconciliationUtil.revive_deleted_sync_collection(collection, game.id)
+                                if not collection.is_deleted:
+                                    synced_price = sync_reference_price(
+                                        game.official_price,
+                                        collection.reference_price,
+                                    )
+                                    if SyncReconciliationUtil.apply_sync_live_fields(
+                                        collection,
+                                        play_hours=item["play_hours"],
+                                        reference_price=synced_price,
+                                        digital_status=PlayStatusEnum.PLAYING.value,
+                                    ):
+                                        self._sync_state["updated"] += 1
                                     else:
                                         self._sync_state["unchanged"] += 1
                                 else:
-                                    synced_price = sync_reference_price(game.official_price, None)
-                                    collection = GameUserRepo(
-                                        game_repo_id=game.id,
-                                        platform=platform,
-                                        region=RegionEnum.GLOBAL.value,
-                                        media_type=MediaTypeEnum.DIGITAL.value,
-                                        purchase_platform=PurchaseChannelEnum.ESHOP.value,
-                                        reference_price=synced_price if synced_price is not None else 0.0,
-                                        purchase_currency=DEFAULT_CURRENCY,
-                                        purchase_date=game.release_date or datetime.now().date(),
-                                        status=play_status_from_hours(item["play_hours"]),
-                                        play_hours=item["play_hours"],
-                                        entry_type=EntryTypeEnum.SYNC.value,
-                                        sync_external_id=sync_id,
-                                        is_deleted=0,
-                                    )
-                                    db.add(collection)
-                                    existing_collections[collection_key] = collection
-                                    self._sync_state["new_added"] += 1
+                                    self._sync_state["unchanged"] += 1
+                            else:
+                                synced_price = sync_reference_price(game.official_price, None)
+                                collection = GameUserRepo(
+                                    game_repo_id=game.id,
+                                    platform=platform,
+                                    region=RegionEnum.GLOBAL.value,
+                                    media_type=MediaTypeEnum.DIGITAL.value,
+                                    purchase_platform=PurchaseChannelEnum.ESHOP.value,
+                                    reference_price=synced_price if synced_price is not None else 0.0,
+                                    purchase_currency=DEFAULT_CURRENCY,
+                                    purchase_date=game.release_date or datetime.now().date(),
+                                    status=play_status_from_hours(item["play_hours"]),
+                                    play_hours=item["play_hours"],
+                                    entry_type=EntryTypeEnum.SYNC.value,
+                                    sync_external_id=sync_id,
+                                    is_deleted=0,
+                                )
+                                db.add(collection)
+                                existing_collections[collection_key] = collection
+                                self._sync_state["new_added"] += 1
+
+                            processed_count += 1
+                            self._sync_state["processed"] = processed_count
+                            self._sync_state["current_title"] = (
+                                f"正在并发入库 ({processed_count}/{total_games}): 《{title}》"
+                            )
+                            self._sync_state["progress_percent"] = round(
+                                (processed_count / total_games) * 100, 1
+                            )
+                            if processed_count % 10 == 0 or processed_count == total_games:
+                                await db.commit()
                     except Exception as item_error:
-                        log_sync_failure(SyncPlatformEnum.NINTENDO.value, f"入库《{title}》", item_error, exc_info=True)
-                        continue
-                    if index % 10 == 0:
-                        await db.commit()
+                        log_sync_failure(
+                            SyncPlatformEnum.NINTENDO.value,
+                            f"入库《{title}》",
+                            item_error,
+                            exc_info=True,
+                        )
+
+                await asyncio.gather(*(process_one_nintendo_title(item) for item in titles))
 
                 self._sync_state["current_title"] = "正在核对 Nintendo 同步记录..."
                 self._sync_state["removed"] = await remove_stale_synced_digital_collections(

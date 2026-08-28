@@ -414,112 +414,140 @@ class EpicSyncService:
                         GameUserRepo.entry_type == EntryTypeEnum.SYNC.value,
                     ))).scalars().all()
                 )
-                for index, item in enumerate(games, 1):
+                total_games = len(games)
+                concurrency = settings.effective_sync_concurrency
+                semaphore = asyncio.Semaphore(concurrency)
+                store_semaphore = asyncio.Semaphore(min(concurrency, 5))
+                lock = asyncio.Lock()
+                processed_count = 0
+
+                async def process_one_epic_game(item: dict):
+                    nonlocal processed_count
+                    if self._sync_state["status"] == "cancelled":
+                        return
+
                     title = item["title"]
                     external_id = item["id"]
-                    self._sync_state.update(
-                        processed=index,
-                        progress_percent=round(index / len(games) * 100, 1),
-                        current_title=f"正在入库 ({index}/{len(games)}): 《{title}》"
-                    )
 
-                    # 1. Epic catalog ID 是唯一同步身份；同名 Steam/主机作品必须独立保存。
                     game = existing_games.get(external_id)
                     if game and game.is_deleted:
-                        game.is_deleted = 0
+                        async with lock:
+                            game.is_deleted = 0
 
-                    # 2. Epic 官方清单决定身份和标题；IGDB/RAWG 仅补全缺失信息。
                     if not game:
-                        store_price = await resolve_official_store_price(
-                            self.platform, [title], None
-                        )
-                        metadata = await game_scraper_service.scrape_igdb_then_rawg(title, platform=self.platform)
-                        cover_url = metadata.cover_url if metadata else ""
-                        banner_url = metadata.banner_url if metadata else cover_url
-                        ingested_title, ingested_original = GameMetadataUtil.pair_from_source(
-                            (metadata.title if metadata and metadata.title else title)
-                        )
-                        cover_local = await image_service.download_and_cache_image(
-                            cover_url, "covers", platform=self.platform, game_title=ingested_title, original_title=ingested_original
-                        )
-                        game = existing_games.get(external_id)
-                        if game:
-                            if game.is_deleted:
-                                game.is_deleted = 0
+                        async with store_semaphore:
+                            if self._sync_state["status"] == "cancelled":
+                                return
+                            store_price = await resolve_official_store_price(
+                                self.platform, [title], None
+                            )
+                        async with semaphore:
+                            if self._sync_state["status"] == "cancelled":
+                                return
+                            metadata = await game_scraper_service.scrape_igdb_then_rawg(title, platform=self.platform)
+                            cover_url = metadata.cover_url if metadata else ""
+                            banner_url = metadata.banner_url if metadata else cover_url
+                            ingested_title, ingested_original = GameMetadataUtil.pair_from_source(
+                                (metadata.title if metadata and metadata.title else title)
+                            )
+                            cover_local = await image_service.download_and_cache_image(
+                                cover_url, "covers", platform=self.platform, game_title=ingested_title, original_title=ingested_original
+                            )
+
+                        async with lock:
+                            if self._sync_state["status"] == "cancelled":
+                                return
+                            game = existing_games.get(external_id)
+                            if game:
+                                if game.is_deleted:
+                                    game.is_deleted = 0
+                            else:
+                                game = GameRepo(
+                                    source=SourceEnum.EPIC.value,
+                                    source_id=external_id,
+                                    title=ingested_title,
+                                    original_title=ingested_original,
+                                    summary=metadata.summary if metadata else f"Epic Games Store 已拥有游戏 ({title})。",
+                                    developer=metadata.developer if metadata else "Epic Games Store",
+                                    publisher=metadata.publisher if metadata else "Epic Games Store",
+                                    genres=metadata.genres if metadata else "PC 游戏",
+                                    release_date=metadata.release_date if metadata else None,
+                                    critic_rating=metadata.critic_rating if metadata else None,
+                                    official_price=(
+                                        store_price
+                                        or usable_official_price(metadata.official_price if metadata else None)
+                                        or usable_official_price(item.get("official_price"))
+                                    ),
+                                    cover_url=cover_url,
+                                    banner_url=banner_url,
+                                    cover_local_path=cover_local,
+                                    banner_local_path=None,
+                                    screenshots=metadata.screenshots if metadata else None,
+                                    is_deleted=0
+                                )
+                                db.add(game)
+                                await db.flush()
+                                existing_games[external_id] = game
+                    elif is_missing_official_price(game.official_price):
+                        async with store_semaphore:
+                            if self._sync_state["status"] == "cancelled":
+                                return
+                            store_price = await resolve_official_store_price(
+                                self.platform, [title, game.original_title], game.official_price
+                            )
+                        if store_price:
+                            async with lock:
+                                game.official_price = store_price
+
+                    async with lock:
+                        if self._sync_state["status"] == "cancelled":
+                            return
+                        if item.get("official_price") and is_missing_official_price(game.official_price):
+                            usable = usable_official_price(item["official_price"])
+                            if usable:
+                                game.official_price = usable
+                        collection_key = (self.platform, external_id)
+                        existing_collection = existing_collections.get(collection_key)
+                        if existing_collection:
+                            SyncReconciliationUtil.revive_deleted_sync_collection(existing_collection, game.id)
+                            if not existing_collection.is_deleted:
+                                synced_price = sync_reference_price(game.official_price, existing_collection.reference_price)
+                                SyncReconciliationUtil.apply_sync_live_fields(
+                                    existing_collection,
+                                    play_hours=item["play_hours"],
+                                    reference_price=synced_price,
+                                    digital_status=PlayStatusEnum.PLAYING.value,
+                                )
+                            self._sync_state["unchanged"] += 1
                         else:
-                            game = GameRepo(
-                                source=SourceEnum.EPIC.value,
-                                source_id=external_id,
-                                title=ingested_title,
-                                original_title=ingested_original,
-                                summary=metadata.summary if metadata else f"Epic Games Store 已拥有游戏 ({title})。",
-                                developer=metadata.developer if metadata else "Epic Games Store",
-                                publisher=metadata.publisher if metadata else "Epic Games Store",
-                                genres=metadata.genres if metadata else "PC 游戏",
-                                release_date=metadata.release_date if metadata else None,
-                                critic_rating=metadata.critic_rating if metadata else None,
-                                official_price=(
-                                    store_price
-                                    or usable_official_price(metadata.official_price if metadata else None)
-                                    or usable_official_price(item.get("official_price"))
-                                ),
-                                cover_url=cover_url,
-                                banner_url=banner_url,
-                                cover_local_path=cover_local,
-                                banner_local_path=None,
-                                screenshots=metadata.screenshots if metadata else None,
+                            synced_price = sync_reference_price(game.official_price, None)
+                            new_collection = GameUserRepo(
+                                game_repo_id=game.id,
+                                platform=self.platform,
+                                media_type=MediaTypeEnum.DIGITAL.value,
+                                region=RegionEnum.GLOBAL.value,
+                                purchase_platform=PurchaseChannelEnum.EPIC.value,
+                                reference_price=synced_price if synced_price is not None else 0.0,
+                                purchase_currency=DEFAULT_CURRENCY,
+                                purchase_date=game.release_date or datetime.now().date(),
+                                status=play_status_from_hours(item["play_hours"]),
+                                play_hours=item["play_hours"],
+                                entry_type=EntryTypeEnum.SYNC.value,
+                                sync_external_id=external_id,
                                 is_deleted=0
                             )
-                            db.add(game)
-                            await db.flush()
-                            existing_games[external_id] = game
-                    elif is_missing_official_price(game.official_price):
-                        store_price = await resolve_official_store_price(
-                            self.platform, [title, game.original_title], game.official_price
-                        )
-                        if store_price:
-                            game.official_price = store_price
+                            db.add(new_collection)
+                            existing_collections[collection_key] = new_collection
+                            self._sync_state["new_added"] += 1
 
-                    # 3. 按同步身份绑定藏品；已有实体版只回填价格/时长，不改介质。新建才写数字版。
-                    if item.get("official_price") and is_missing_official_price(game.official_price):
-                        usable = usable_official_price(item["official_price"])
-                        if usable:
-                            game.official_price = usable
-                    collection_key = (self.platform, external_id)
-                    existing_collection = existing_collections.get(collection_key)
-                    if existing_collection:
-                        SyncReconciliationUtil.revive_deleted_sync_collection(existing_collection, game.id)
-                        if not existing_collection.is_deleted:
-                            synced_price = sync_reference_price(game.official_price, existing_collection.reference_price)
-                            SyncReconciliationUtil.apply_sync_live_fields(
-                                existing_collection,
-                                play_hours=item["play_hours"],
-                                reference_price=synced_price,
-                                digital_status=PlayStatusEnum.PLAYING.value,
-                            )
-                        self._sync_state["unchanged"] += 1
-                    else:
-                        synced_price = sync_reference_price(game.official_price, None)
-                        new_collection = GameUserRepo(
-                            game_repo_id=game.id,
-                            platform=self.platform,
-                            media_type=MediaTypeEnum.DIGITAL.value,
-                            region=RegionEnum.GLOBAL.value,
-                            purchase_platform=PurchaseChannelEnum.EPIC.value,
-                            reference_price=synced_price if synced_price is not None else 0.0,
-                            purchase_currency=DEFAULT_CURRENCY,
-                            purchase_date=game.release_date or datetime.now().date(),
-                            status=play_status_from_hours(item["play_hours"]),
-                            play_hours=item["play_hours"],
-                            entry_type=EntryTypeEnum.SYNC.value,
-                            sync_external_id=external_id,
-                            is_deleted=0
-                        )
-                        db.add(new_collection)
-                        existing_collections[collection_key] = new_collection
-                        self._sync_state["new_added"] += 1
-                    if index % 10 == 0:
-                        await db.commit()
+                        processed_count += 1
+                        self._sync_state["processed"] = processed_count
+                        self._sync_state["current_title"] = f"正在并发入库 ({processed_count}/{total_games}): 《{title}》"
+                        self._sync_state["progress_percent"] = round((processed_count / total_games) * 100, 1)
+                        if processed_count % 10 == 0 or processed_count == total_games:
+                            await db.commit()
+
+                await asyncio.gather(*(process_one_epic_game(item) for item in games))
                 self._sync_state["current_title"] = "正在清理 Epic 已失效的同步记录..."
                 self._sync_state["removed"] = await remove_stale_synced_digital_collections(
                     db, remote_ids_by_platform={self.platform: (item["id"] for item in games)}
