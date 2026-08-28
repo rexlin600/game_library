@@ -19,10 +19,6 @@ class Settings(BaseSettings):
     STATIC_DIR: Path = STATIC_DIR
     STORAGE_DIR: Path = STORAGE_DIR
     
-    COVERS_DIR: Path = STATIC_DIR / "covers"
-    BANNERS_DIR: Path = STATIC_DIR / "banners"
-    SCREENSHOTS_DIR: Path = STATIC_DIR / "screenshots"
-    
     # MySQL 连接配置（也可用 DATABASE_URL 整串覆盖）
     MYSQL_HOST: str = "127.0.0.1"
     MYSQL_PORT: int = 3306
@@ -128,6 +124,3 @@ settings = Settings()
 # 确保存储目录存在
 settings.STATIC_DIR.mkdir(parents=True, exist_ok=True)
 settings.STORAGE_DIR.mkdir(parents=True, exist_ok=True)
-settings.COVERS_DIR.mkdir(parents=True, exist_ok=True)
-settings.BANNERS_DIR.mkdir(parents=True, exist_ok=True)
-settings.SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)

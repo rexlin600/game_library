@@ -16,7 +16,6 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
       - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./sql/init.sql:/docker-entrypoint-initdb.d/02-init.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-game_library}"]
       interval: 5s
@@ -32,9 +31,7 @@ services:
       - "${GAME_LIBRARY_PORT:-8000}:8000"
     volumes:
       - ./storage:/app/storage
-      - ./static/covers:/app/static/covers
-      - ./static/banners:/app/static/banners
-      - ./static/screenshots:/app/static/screenshots
+      - ./static/games:/app/static/games
       - ./static/hardware:/app/static/hardware
     # 让容器内的 PROXY_URL 可指向宿主机代理（Docker Desktop 与 Linux Docker 均适用）。
     extra_hosts:

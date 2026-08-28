@@ -36,17 +36,16 @@
 ```text
 game_library/
 ├── app/                      # Python 核心业务 (FastAPI + SQLAlchemy)
-│   ├── api/                  # 接口路由 (scrape 刮削, games 资产, hardware 硬件, sync 同步, stats 看板)
+│   ├── api/                  # 接口路由（common / scrape / games / hardware / steam / sync / stats）
 │   ├── core/                 # 核心配置 & MySQL 数据库连接
 │   ├── models/               # 数据库模型 (GameRepo, GameUserRepo, GameHardware, GameUserHardware)
 │   ├── schemas/              # Pydantic 数据验证模型
 │   ├── services/             # 刮削器、多平台同步器、汇率估值与图片本地缓存服务
 │   └── main.py               # FastAPI 服务入口
-├── sql/                      # MySQL 初始化脚本
-│   ├── schema.sql            # 创建数据库与核心表
-│   └── init.sql              # 初始存量数据（可重复导入）
+├── sql/
+│   └── schema.sql            # 创建数据库与四张核心表（可重复执行）
 ├── static/                   # 静态资源与前端单页应用
-│   ├── index.html            # SPA 壳（模板 + 路由容器，~2700 行）
+│   ├── index.html            # SPA 壳（模板 + 路由容器）
 │   ├── css/
 │   │   ├── tailwind.min.css  # 预编译 Tailwind
 │   │   └── app.css           # 项目自定义样式
@@ -55,10 +54,8 @@ game_library/
 │   │   ├── lib/              # 工具模块（api / cache / catalog / constants）
 │   │   ├── composables/      # 编排层 + 通用 UI（toast / ui-shell / core）
 │   │   └── views/            # 各视图业务模块（platform-sync / hardware / games / router）
-│   ├── covers/               # 运行时游戏海报缓存
-│   ├── banners/              # 运行时游戏横幅背景缓存
-│   ├── screenshots/          # 运行时游戏截图缓存
-│   └── hardware/             # 运行时硬件图片缓存
+│   ├── games/                # 运行时游戏媒体缓存（按平台/游戏/covers|banners|screenshots 分层）
+│   └── hardware/             # 运行时硬件图片缓存（按设备/covers|banners|screenshots 分层）
 ├── storage/                  # 平台会话与 Epic legendary 缓存目录
 ├── tests/                    # 单元测试与回归测试集
 ├── requirements.txt          # Python 依赖清单
@@ -84,17 +81,18 @@ pip install -r requirements.txt
 cp .env.example .env
 # 编辑 .env，配置 MySQL、IGDB 与代理；平台同步在应用内授权
 
-# 3. 初始化 MySQL 数据库、表，并导入初始存量数据（需本机已安装并可连接 MySQL）
+# 3. 初始化 MySQL 数据库与表结构（需本机已安装并可连接 MySQL）
 mysql -u root -p --default-character-set=utf8mb4 < sql/schema.sql
-mysql -u root -p --default-character-set=utf8mb4 < sql/init.sql
 
-# 4. 启动服务
+# 4. 启动服务（启动时会再次校验连接，并按模型补齐缺失的表）
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 - Web 前端界面：[http://localhost:8000](http://localhost:8000)
 - Scalar 接口文档：[http://localhost:8000/docs](http://localhost:8000/docs)
 - OpenAPI JSON：[http://localhost:8000/openapi.json](http://localhost:8000/openapi.json)
+
+> **首次使用**：仓库不再附带预置游戏/硬件数据。建库后库表为空，请通过 Web 界面手动录入、IGDB 刮削搜索，或在「平台同步」页完成 Steam / PSN / Xbox / Nintendo / Epic 授权后拉取数字库。
 
 ---
 
@@ -124,7 +122,7 @@ docker compose down
 GAME_LIBRARY_PORT=8080 docker compose up -d
 ```
 
-> **数据持久化说明**：MySQL 数据保存在 Docker volume `mysql_data`（首次启动会依次执行 `sql/schema.sql` 建库建表、`sql/init.sql` 导入存量数据）；平台会话保存在 `./storage/sync_session.json`，Epic Legendary 缓存在 `./storage/epic/`，刮削下载的图片保存在 `./static/` 下的各个资源子目录。容器升级或重启后这些数据不会丢失。若使用外部已有 MySQL，请自行依次执行 `sql/schema.sql` 与 `sql/init.sql`，并在 `.env` 中填写连接信息；同时可去掉 compose 中的 `mysql` 服务与 `MYSQL_HOST: mysql` 覆盖。
+> **数据持久化说明**：MySQL 数据保存在 Docker volume `mysql_data`（**仅首次**初始化空数据卷时会自动执行 `sql/schema.sql` 建库建表；已有数据的 volume 不会重复执行）；平台授权会话保存在 `./storage/sync_session.json`，Epic Legendary 缓存在 `./storage/epic/`，刮削下载的图片保存在 `./static/games/` 与 `./static/hardware/`（按平台/游戏或设备分层）。容器升级或重启后这些数据不会丢失。若使用外部已有 MySQL，请自行执行 `sql/schema.sql`，并在 `.env` 中填写连接信息；同时可去掉 compose 中的 `mysql` 服务与 `MYSQL_HOST: mysql` 覆盖。
 
 ---
 
@@ -143,7 +141,26 @@ GAME_LIBRARY_PORT=8080 docker compose up -d
 | `DATABASE_URL` | 可选，整串覆盖上面的拆分配置（如 `mysql+asyncmy://user:pass@host:3306/game_library?charset=utf8mb4`） | 否 |
 | `TWITCH_CLIENT_ID` | Twitch 开发者 Client ID（用于 IGDB 游戏元数据刮削） | 是（若需刮削） |
 | `TWITCH_CLIENT_SECRET` | Twitch 开发者 Client Secret | 是（若需刮削） |
-| `PROXY_URL` | HTTP/HTTPS 网络代理地址（如 `http://127.0.0.1:7890`） | 否 |
+| `PROXY_URL` | HTTP/HTTPS 网络代理地址（如 `http://127.0.0.1:7890`），供 Steam / PSN / Xbox / Nintendo / Epic / IGDB 访问 | 否 |
+| `SYNC_CONCURRENCY` | 平台同步时的并发请求数（默认 `5`，有效范围 1–20） | 否 |
+| `BACKEND_CORS_ORIGINS` | 跨域白名单（默认 `["*"]`） | 否 |
+
+平台账号（Steam / PSN / Xbox / Nintendo / Epic）**不要**写入 `.env`，请在 Web 界面「平台同步」页完成授权；凭据持久化到 `storage/sync_session.json`。首次启动时，若存在旧版 `.env` 平台字段或 `storage/*_session.json`，会自动迁移到 `sync_session.json`。
+
+---
+
+## 🗄️ 数据库说明
+
+`sql/schema.sql` 创建 `game_library` 库及四张核心表：
+
+| 表名 | 用途 |
+| :--- | :--- |
+| `game_repo` | 公共游戏档案（标题、元数据、封面等） |
+| `game_user_repo` | 个人游戏藏品与游玩记录（平台、介质、价格、同步对账 ID 等） |
+| `game_hardware` | 公共硬件设备档案 |
+| `game_user_hardware` | 个人硬件单品资产（成色、SN、入手价等） |
+
+除手动执行 `schema.sql` 外，应用启动时还会通过 SQLAlchemy `create_all` 补齐缺失表结构，便于本地快速试跑；生产环境仍建议以 `schema.sql` 为准，以保留完整索引与约束定义。
 
 ---
 

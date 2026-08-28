@@ -27,10 +27,7 @@ storage/*.json
 # Legendary 的 Epic 授权会话与元数据缓存（可能包含刷新令牌）
 storage/epic/
 
-# 动态下载的游戏与硬件媒体缓存
-static/covers/
-static/banners/
-static/screenshots/
+# 动态下载的游戏与硬件媒体缓存（按平台/游戏分层存储）
 static/games/
 static/hardware/
 
