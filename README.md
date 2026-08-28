@@ -46,7 +46,15 @@ game_library/
 │   ├── schema.sql            # 创建数据库与核心表
 │   └── init.sql              # 初始存量数据（可重复导入）
 ├── static/                   # 静态资源与前端单页应用
-│   ├── index.html            # 影视 NAS 桌面海报墙 (Vue 3 + Tailwind + Lucide Icons)
+│   ├── index.html            # SPA 壳（模板 + 路由容器，~2700 行）
+│   ├── css/
+│   │   ├── tailwind.min.css  # 预编译 Tailwind
+│   │   └── app.css           # 项目自定义样式
+│   ├── js/
+│   │   ├── main.js           # 入口：挂载 Vue 应用
+│   │   ├── lib/              # 工具模块（api / cache / catalog / constants）
+│   │   ├── composables/      # 编排层 + 通用 UI（toast / ui-shell / core）
+│   │   └── views/            # 各视图业务模块（platform-sync / hardware / games / router）
 │   ├── covers/               # 运行时游戏海报缓存
 │   ├── banners/              # 运行时游戏横幅背景缓存
 │   ├── screenshots/          # 运行时游戏截图缓存

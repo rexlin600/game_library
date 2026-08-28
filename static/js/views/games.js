@@ -1,0 +1,1583 @@
+/**
+ * Games module
+ */
+export function createGames(state) {
+  const {
+    API_BASE,
+    COMMON_OPTIONS_SESSION_KEY,
+    FALLBACK_FILTER_TAB_PLATFORMS,
+    HARDWARE_TOTAL_KEY,
+    PLATFORM_COUNTS_KEY,
+    READY_STATUS_SESSION_KEY,
+    SIDEBAR_STATS_KEY,
+    accountInitial,
+    accountNumber,
+    accountText,
+    activeGame,
+    activeHardware,
+    apiFailMsg,
+    applyCommonCatalog,
+    applyHardwareCalibration,
+    applyPlatformAccountEnvelope,
+    authPlatformTab,
+    authorizeAndOpenExternal,
+    axios,
+    backToHardwareHome,
+    cancelInlineHardwareAssetEdit,
+    cancelInlineHardwareProfileEdit,
+    catalogDefault,
+    catalogDefaults,
+    catalogList,
+    closeAllDrawers,
+    closePlatformSyncModal,
+    collectionPlatformsForFilter,
+    commonCatalog,
+    computed,
+    confirmation,
+    connectEpicAccount,
+    connectNintendoAccount,
+    connectSteamAccount,
+    createIdlePlatformSyncState,
+    currentHardwareQueryKey,
+    currentHardwareStatusLabel,
+    currentPlatformAccount,
+    currentPlatformSessionError,
+    currentPlatformSyncType,
+    currentView,
+    customHwChannel,
+    defaultFilterTab,
+    deleteHardware,
+    deleteInlineHardwareAsset,
+    epicAuthorizationCode,
+    epicAuthorizationFeedback,
+    epicAuthorizationInput,
+    epicConnecting,
+    fetchAllPlatformsReadyStatus,
+    fetchCurrentPlatformAccount,
+    fetchCurrentPlatformSyncStatus,
+    fetchHardware,
+    formatSyncDate,
+    games,
+    getHardwareStatusBadgeClass,
+    getHardwareStatusDotClass,
+    getHardwareStatusLabel,
+    getHardwareTotalValue,
+    getInitialRouteState,
+    getPlatformDisplayLabel,
+    handleHardwareContainerScroll,
+    hardwareCalibrationKeyword,
+    hardwareCalibrationLoading,
+    hardwareCalibrationResults,
+    hardwareCalibrationSaving,
+    hardwareCalibrationSearched,
+    hardwareCategoryAll,
+    hardwareCategoryOptions,
+    hardwareConditionOptions,
+    hardwareCurrentPage,
+    hardwareFetchSeq,
+    hardwareFormData,
+    hardwareList,
+    hardwareLoading,
+    hardwareLoadingMore,
+    hardwareObserver,
+    hardwarePageSize,
+    hardwarePurchaseChannels,
+    hardwareScrapeKeyword,
+    hardwareScrapeLoading,
+    hardwareScrapeResults,
+    hardwareScrapeSearched,
+    hardwareScrollContainer,
+    hardwareScrollSentinel,
+    hardwareStatusOptions,
+    hardwareSubmitting,
+    hardwareTotalCount,
+    hasMoreHardware,
+    initHardwareFormData,
+    initialRouteState,
+    inlineCustomHwChannel,
+    inlineEditingHardwareAssetId,
+    inlineEditingHardwareProfile,
+    inlineHardwareAssetForm,
+    inlineHardwareProfileForm,
+    inlineSelectedHwChannel,
+    isCurrentPlatformReadyToSync,
+    isPlatformBindingInProgress,
+    lastHardwareQueryKey,
+    loadAuthSurface,
+    loadCommonOptions,
+    loadMoreHardware,
+    loading,
+    nextTick,
+    nintendoAuthorizationFeedback,
+    nintendoAuthorizationLoading,
+    nintendoAuthorizationUrl,
+    nintendoConnecting,
+    nintendoRedirectUrl,
+    nintendoSessionId,
+    nintendoSessionInput,
+    onMounted,
+    onSelectHardwareCategory,
+    onceInflight,
+    openAddHardwareDrawer,
+    openAuthViewForPlatform,
+    openCurrentPlatformSyncModal,
+    openEpicAuthorization,
+    openExternalAuthorization,
+    openHardwareCalibrationDrawer,
+    openHardwareDetail,
+    openNintendoAuthorization,
+    openXboxAuthorization,
+    platformAccountsMap,
+    platformNavCounts,
+    platformNavTotal,
+    platformReadyMap,
+    platformSyncModalLoading,
+    platformSyncProgressPercent,
+    platformSyncState,
+    platformSyncStatesMap,
+    platformSyncSummary,
+    platformSyncTimer,
+    pollCurrentPlatformSyncStatus,
+    previewImageUrl,
+    psnConnecting,
+    psnTokenInput,
+    readJsonCache,
+    ref,
+    refreshIcons,
+    removeToast,
+    requestConfirmation,
+    resetPlatformSyncState,
+    resolveConfirmation,
+    resolveFilterTab,
+    resolveSyncPlatformCode,
+    saveInlineHardwareAsset,
+    saveInlineHardwareProfile,
+    savingInlineHardwareAsset,
+    savingInlineHardwareProfile,
+    searchHardwareCalibration,
+    searchHardwareScrape,
+    searchQuery,
+    selectHardwareScrapeItem,
+    selectHardwareStatus,
+    selectedHardwareCalibrationItem,
+    selectedHardwareCategory,
+    selectedHardwareStatus,
+    selectedHwChannel,
+    selectedMedia,
+    selectedPlatform,
+    selectedSort,
+    setPlatformSyncFailure,
+    setupHardwareIntersectionObserver,
+    showAddDrawer,
+    showAddHardwareDrawer,
+    showGameCalibrationDrawer,
+    showHardwareCalibrationDrawer,
+    showHardwareStatusDropdown,
+    showPlatformSyncModal,
+    showToast,
+    startCurrentPlatformSync,
+    startInlineHardwareAssetEdit,
+    startInlineHardwareProfileEdit,
+    steamApiKeyInput,
+    steamAuthorizationFeedback,
+    steamConnecting,
+    steamIdInput,
+    submitCreateHardware,
+    submitNintendoTokenAndSync,
+    submitPsnTokenAndSync,
+    submitSteamIdAndSync,
+    submitXboxKeyAndSync,
+    syncCompletionNotificationArmed,
+    toasts,
+    toggleHardwareStatusDropdown,
+    totalHardware,
+    totalHardwarePages,
+    unbindCurrentPlatformAccount,
+    watch,
+    writeJsonCache,
+    xboxApiKeyInput,
+    xboxConnecting
+  } = state;
+
+const statsDefaults = { global_total_games: 0, global_total_collections: 0, physical_count: 0, digital_count: 0, total_games: 0, total_cost_cny: 0, game_cost_cny: 0, hardware_cost_cny: 0, total_hardware_count: 0, total_hardware_assets: 0, total_play_hours: 0, hardware_status_distribution: {}, hardware_active_count: 0, hardware_idle_count: 0, hardware_collected_count: 0, hardware_repairing_count: 0, hardware_sold_count: 0, platform_distribution: {}, media_distribution: {} };
+const cachedStats = readJsonCache(SIDEBAR_STATS_KEY);
+const stats = ref(cachedStats && typeof cachedStats === 'object' ? { ...statsDefaults, ...cachedStats } : statsDefaults);
+if (!hardwareTotalCount.value && stats.value.total_hardware_count) {
+  hardwareTotalCount.value = Number(stats.value.total_hardware_count) || 0;
+}
+
+// 滚动分页状态 (每排8个，每次查询3排，共24个)
+const currentPage = ref(1);
+const pageSize = ref(24);
+const totalGames = ref(0);
+const totalPages = ref(1);
+const loadingMore = ref(false);
+const scrollContainer = ref(null);
+const scrollSentinel = ref(null);
+const gameListScrollTop = ref(0);
+let observer = null;
+let fetchSeq = 0;
+
+const hasMore = computed(() => {
+  return games.value.length < totalGames.value;
+});
+
+const platformTabs = computed(() => catalogList('filter_tabs', [
+  { label: 'PSN', value: 'PSN' },
+  { label: 'Switch', value: 'Switch' },
+  { label: 'Steam', value: 'Steam' },
+  { label: 'Xbox', value: 'Xbox' },
+  { label: 'Epic', value: 'Epic' },
+]));
+
+const mediaFilterOptions = computed(() => {
+  const filters = commonCatalog.value && commonCatalog.value.media_filters_by_tab;
+  const p = selectedPlatform.value || defaultFilterTab();
+  const tab = resolveFilterTab(p) || p;
+  if (filters) {
+    return filters[tab] || filters.all;
+  }
+  if (tab === 'Switch') {
+    return [
+      { label: '全部介质', value: '' },
+      { label: '实体卡带', value: '实体卡带' },
+      { label: '数字版', value: '数字版' },
+      { label: '典藏限定', value: '典藏限定' }
+    ];
+  } else if (tab === 'PSN' || tab === 'Xbox') {
+    return [
+      { label: '全部介质', value: '' },
+      { label: '实体光盘', value: '实体光盘' },
+      { label: '数字版', value: '数字版' },
+      { label: '典藏限定', value: '典藏限定' }
+    ];
+  } else if (tab === 'Steam' || tab === 'Epic') {
+    return [
+      { label: '全部介质', value: '' },
+      { label: '数字版', value: '数字版' }
+    ];
+  }
+  return [
+    { label: '全部介质', value: '' },
+    { label: '实体光盘', value: '实体光盘' },
+    { label: '实体卡带', value: '实体卡带' },
+    { label: '数字版', value: '数字版' },
+    { label: '典藏限定', value: '典藏限定' }
+  ];
+});
+
+const copiedText = ref('');
+const editingGameTitle = ref(false);
+const gameTitleDraft = ref('');
+const savingGameTitle = ref(false);
+let toastTimer = null;
+
+const calibrationKeyword = ref('');
+const calibrationLoading = ref(false);
+const calibrationSaving = ref(false);
+const calibrationSearched = ref(false);
+const calibrationSource = ref(catalogDefault('scrape_source', 'ALL'));
+const calibrationResults = ref([]);
+const selectedCalibrationItem = ref(null);
+
+const scrapeKeyword = ref('');
+const scrapeLoading = ref(false);
+const scrapeSearched = ref(false);
+const scrapeSource = ref(catalogDefault('scrape_source', 'ALL'));
+const scrapeSourceOptions = computed(() => catalogList('scrape_sources', [
+  { label: '智能聚合', value: 'ALL' },
+  { label: 'IGDB', value: 'IGDB' },
+  { label: 'RAWG', value: 'RAWG' },
+  { label: '索尼 PlayStation', value: 'PLAYSTATION' },
+  { label: '任天堂 Nintendo', value: 'NINTENDO' },
+  { label: '微软 Xbox', value: 'XBOX' },
+  { label: 'Steam', value: 'STEAM' }
+]));
+
+const scrapeResults = ref([]);
+const showAllScrapeResults = ref(false);
+const selectedScrapeItem = ref(null);
+const submitting = ref(false);
+
+const selectedPurchaseChannel = ref(catalogDefault('purchase_channel', '拼多多'));
+const customPurchaseChannel = ref('');
+
+const initFormData = () => {
+  const d = catalogDefaults();
+  return {
+  title: '',
+  original_title: '',
+  summary: '',
+  cover_url: '',
+  banner_url: '',
+  release_date: null,
+  developer: '',
+  publisher: '',
+  genres: '',
+  critic_rating: null,
+  igdb_id: null,
+  director: '',
+  protagonist: '',
+  franchise: '',
+  story_duration: '',
+  completion_duration: '',
+  age_rating: '',
+  official_price: '',
+  screenshots: '',
+  collection: {
+    platform: d.platform || 'PlayStation 5',
+    media_type: d.media_type || '实体光盘',
+    region: d.region || '港区',
+    reference_price: '',
+    purchase_currency: d.currency || 'CNY',
+    purchase_platform: d.purchase_channel || '拼多多',
+    purchase_date: new Date().toISOString().split('T')[0]
+  }
+};
+};
+
+const formData = ref(initFormData());
+
+// 新增和详情内联编辑共用同一套枚举显示，避免图标、顺序或取值出现分叉。
+const collectionPlatformOptions = computed(() => catalogList('platforms', [
+  { value: 'PlayStation 5', label: '🎮 PlayStation 5' },
+  { value: 'PlayStation 4', label: '🎮 PlayStation 4' },
+  { value: 'Nintendo Switch', label: '🔴 Nintendo Switch' },
+  { value: 'Nintendo Switch 2', label: '🔴 Nintendo Switch 2' },
+  { value: 'Xbox Series X|S', label: '🟢 Xbox Series X|S' },
+  { value: 'PC / Steam', label: '🖥️ PC / Steam' },
+  { value: 'PC / Epic', label: '🖥️ PC / Epic' }
+]));
+const collectionRegionOptions = computed(() => catalogList('regions', [
+  { value: '港区', label: '🇭🇰 港区' },
+  { value: '日区', label: '🇯🇵 日区' },
+  { value: '国行', label: '🇨🇳 国行' },
+  { value: '台区', label: '🇨🇳 台区' },
+  { value: '美区', label: '🇺🇸 美区' },
+  { value: '欧区', label: '🇪🇺 欧区' },
+  { value: '韩区', label: '🇰🇷 韩区' },
+  { value: '全区', label: '🌐 全区' }
+]));
+
+const inlineEditingCollectionId = ref(null);
+const inlineCollectionForm = ref(null);
+const savingInlineCollection = ref(false);
+
+const getPlatformIcon = (p) => {
+  if (!p) return 'layout-grid';
+  if (p.includes('PlayStation') || p.includes('PS')) return 'gamepad-2';
+  if (p.includes('Switch') || p.includes('NS')) return 'layers';
+  if (p.includes('Xbox')) return 'box';
+  if (p.includes('PC') || p.includes('Steam')) return 'monitor';
+  return 'disc';
+};
+
+const selectMediaFilter = (val) => {
+  closeAllDrawers();
+  selectedMedia.value = val;
+  currentPage.value = 1;
+  const viewChanged = currentView.value === 'detail';
+  if (viewChanged) currentView.value = 'home';
+  state.syncRouteHash(viewChanged);
+  fetchGames();
+};
+
+const onSelectPlatform = (platform) => {
+  closeAllDrawers();
+  const viewChanged = currentView.value !== 'home';
+  selectedPlatform.value = platform || defaultFilterTab();
+  selectedMedia.value = '';
+  searchQuery.value = '';
+  selectedHardwareCategory.value = '';
+  selectedHardwareStatus.value = '';
+  currentPage.value = 1;
+  if (viewChanged) currentView.value = 'home';
+  state.syncRouteHash(viewChanged);
+  fetchGames();
+  refreshIcons();
+};
+
+const showSortDropdown = ref(false);
+const sortOptions = computed(() => catalogList('sort_options', [
+  { label: '游玩时间', value: 'play_hours_desc' },
+  { label: '最新入库', value: 'created_at_desc' },
+  { label: '发售时间', value: 'release_date_desc' },
+  { label: '参考价格', value: 'price_desc' },
+  { label: '名称 (A-Z)', value: 'title_asc' },
+  { label: '名称 (Z-A)', value: 'title_desc' }
+]));
+
+const currentSortLabel = computed(() => {
+  const opt = sortOptions.value.find(o => o.value === selectedSort.value);
+  return opt ? opt.label : '游玩时间';
+});
+
+const toggleSortDropdown = () => {
+  showSortDropdown.value = !showSortDropdown.value;
+  if (showSortDropdown.value) {
+    setTimeout(() => refreshIcons(), 50);
+  }
+};
+
+const selectSort = (val) => {
+  selectedSort.value = val;
+  showSortDropdown.value = false;
+  onSortDropdownChange();
+  setTimeout(() => refreshIcons(), 50);
+};
+
+const onSortDropdownChange = () => {
+  closeAllDrawers();
+  currentPage.value = 1;
+  if (currentView.value === 'detail') currentView.value = 'home';
+  fetchGames();
+};
+
+const handleSearchKeydown = (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    instantSearch();
+  }
+};
+
+const handleScrapeKeydown = (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    searchScrape();
+  }
+};
+
+const instantSearch = () => {
+  clearTimeout(searchTimer);
+  currentPage.value = 1;
+  if (currentView.value === 'detail') currentView.value = 'home';
+  if (currentView.value === 'hardware_home') {
+    fetchHardware();
+  } else {
+    fetchGames();
+  }
+};
+
+const clearSearch = () => {
+  searchQuery.value = '';
+  currentPage.value = 1;
+  if (currentView.value === 'detail') currentView.value = 'home';
+  if (currentView.value === 'hardware_home') {
+    fetchHardware();
+  } else {
+    fetchGames();
+  }
+};
+
+const refreshAll = () => refreshCurrentView();
+
+const refreshCurrentView = async () => {
+  if (currentView.value === 'hardware_home' || currentView.value === 'hardware_detail') {
+    await fetchHardware();
+  } else if (currentView.value === 'stats_view') {
+    await fetchStats();
+  } else if (currentView.value === 'auth_view') {
+    await loadAuthSurface(true);
+  } else if (currentView.value === 'home') {
+    await fetchGames();
+  }
+};
+
+const getMediaTypesForPlatform = (p) => {
+  p = p || '';
+  const tab = resolveFilterTab(p);
+  const types = commonCatalog.value && commonCatalog.value.media_types;
+  if (types) {
+    if (tab === 'Switch') return types.cartridge_family || types.all || [];
+    if (tab === 'PSN' || tab === 'Xbox') return types.disc_family || types.all || [];
+    if (tab === 'Steam' || tab === 'Epic') return types.digital_only || types.all || [];
+    return types.all || [];
+  }
+  if (tab === 'Switch') {
+    return [
+      { value: '实体卡带', label: '🕹️ 实体卡带' },
+      { value: '数字版', label: '☁️ 数字版' },
+      { value: '典藏限定', label: '✨ 典藏限定' }
+    ];
+  } else if (tab === 'PSN' || tab === 'Xbox') {
+    return [
+      { value: '实体光盘', label: '💿 实体光盘' },
+      { value: '数字版', label: '☁️ 数字版' },
+      { value: '典藏限定', label: '✨ 典藏限定' }
+    ];
+  } else if (tab === 'Steam' || tab === 'Epic') {
+    return [
+      { value: '数字版', label: '☁️ 数字版' }
+    ];
+  }
+  return [
+    { value: '实体光盘', label: '💿 实体光盘' },
+    { value: '实体卡带', label: '🕹️ 实体卡带' },
+    { value: '数字版', label: '☁️ 数字版' },
+    { value: '典藏限定', label: '✨ 典藏限定' }
+  ];
+};
+
+const getChannelsForPlatform = (p) => {
+  p = p || '';
+  const tab = resolveFilterTab(p);
+  const channels = commonCatalog.value && commonCatalog.value.purchase_channels;
+  if (channels) {
+    if (tab === 'PSN') return channels.playstation || [];
+    if (tab === 'Switch') return channels.nintendo || [];
+    if (tab === 'Xbox') return channels.xbox || [];
+    if (tab === 'Steam' || tab === 'Epic') return channels.pc || [];
+  }
+  let officialGroup = {
+    group: '官方数字商店与平台',
+    options: []
+  };
+
+  if (tab === 'PSN') {
+    officialGroup.options = [
+      { value: 'PlayStation Store', label: '🎮 PlayStation Store (PSN 官方商店)' },
+      { value: 'PlayStation Plus', label: '🎮 PlayStation Plus (PS+ 会员库 / 会免)' }
+    ];
+  } else if (tab === 'Switch') {
+    officialGroup.options = [
+      { value: 'Nintendo eShop', label: '🔴 Nintendo eShop (任天堂官方商店)' }
+    ];
+  } else if (tab === 'Xbox') {
+    officialGroup.options = [
+      { value: 'Xbox Store', label: '🟢 Xbox Store (微软官方商店)' },
+      { value: 'Xbox Game Pass', label: '🟢 Xbox Game Pass (XGP / XGPU 订阅库)' }
+    ];
+  } else if (tab === 'Steam' || tab === 'Epic') {
+    officialGroup.options = [
+      { value: 'Steam', label: '🖥️ Steam (PC 官方商店)' },
+      { value: '小黑盒', label: '🖥️ 小黑盒 (Heybox)' },
+      { value: '杉果游戏', label: '🖥️ 杉果游戏 (Sonkwo)' },
+      { value: 'Epic Games Store', label: '🖥️ Epic Games Store' },
+      { value: 'GOG.com', label: '🖥️ GOG.com (CDPR 官方无加密)' },
+      { value: 'Ubisoft Connect', label: '🖥️ Ubisoft Connect (育碧官方)' },
+      { value: 'EA App', label: '🖥️ EA App (EA 官方)' }
+    ];
+  }
+
+  const commonRetail = {
+    group: '主流电商零售平台',
+    options: [
+      { value: '拼多多', label: '🛒 拼多多 (百亿补贴)' },
+      { value: '京东自营', label: '🛒 京东 (自营 / 旗舰店)' },
+      { value: '淘宝/天猫', label: '🛒 淘宝 / 天猫' },
+      { value: '闲鱼', label: '🛒 闲鱼 (二手转让)' },
+      { value: '抖音电商', label: '🛒 抖音电商' }
+    ]
+  };
+
+  const overseasAndOffline = {
+    group: '海外代购与线下电玩店',
+    options: [
+      { value: '海外海淘', label: '✈️ 海外海淘 (日亚 / 美亚 / Play-Asia)' },
+      { value: '线下电玩实体店', label: '🏪 线下电玩实体店' },
+      { value: '其他', label: '➕ 其他渠道' }
+    ]
+  };
+
+  return [officialGroup, commonRetail, overseasAndOffline].filter(g => g.options.length > 0);
+};
+
+const currentAvailableMediaTypes = computed(() => {
+  return getMediaTypesForPlatform(formData.value.collection.platform);
+});
+
+const currentAvailablePurchaseChannels = computed(() => {
+  return getChannelsForPlatform(formData.value.collection.platform);
+});
+
+const getPlayStatusLabel = (status) => {
+  const list = commonCatalog.value && commonCatalog.value.play_statuses;
+  if (Array.isArray(list)) {
+    const hit = list.find(s => s.value === status);
+    if (hit) return hit.label;
+  }
+  return ({
+    unplayed: '未开始', playing: '游玩中', completed: '已通关', platinum: '已白金 / 全成就', abandoned: '已弃坑', sold: '已出售'
+  }[status] || status || '未记录');
+};
+
+const getPlayStatusColor = (status) => ({
+  unplayed: 'collection-status--unplayed', playing: 'collection-status--playing', completed: 'collection-status--completed',
+  platinum: 'collection-status--platinum', abandoned: 'collection-status--abandoned', sold: 'collection-status--sold'
+}[status] || 'text-slate-800');
+
+const getCollectionBusinessFields = (col) => [
+  { key: 'platform', label: '所属平台:', value: col.platform || '未记录', className: 'collection-field--platform' },
+  { key: 'region', label: '发行区服:', value: col.region ? `${getRegionFlag(col.region)} ${col.region}` : '未记录', className: 'collection-field--region' },
+  { key: 'media_type', label: '介质版本:', value: col.media_type || '未记录', className: 'collection-field--media' },
+  { key: 'purchase_date', label: '入手日期:', value: col.purchase_date || '未记录' },
+  { key: 'purchase_platform', label: '入手渠道:', value: col.purchase_platform || '未记录', className: 'collection-field--channel' },
+  { key: 'reference_price', label: '参考价格:', value: `${col.purchase_currency || 'CNY'} ${Number(col.reference_price || 0).toFixed(2)}`, className: 'collection-field--price' },
+  { key: 'purchase_currency', label: '交易币种:', value: col.purchase_currency || '未记录' },
+  { key: 'status', label: '游玩状态:', value: getPlayStatusLabel(col.status), className: getPlayStatusColor(col.status) },
+  { key: 'play_hours', label: '游玩时长:', value: `${Number(col.play_hours || 0)} 小时`, className: 'collection-field--hours' },
+  { key: 'storage_box', label: '实体卡收纳盒位:', value: col.storage_box || '未记录' },
+  { key: 'notes', label: '评语 / 备忘录:', value: col.notes || '未记录', gridSpan: 'min-[420px]:col-span-1 sm:col-span-2' }
+];
+
+const otherPlatformCollectionEntries = computed(() => {
+  const relatedGames = activeGame.value?.other_platform_games || [];
+  const entries = [];
+  for (const game of relatedGames) {
+    for (const col of (game.collections || [])) {
+      if (col.is_deleted) continue;
+      entries.push({ game, col });
+    }
+  }
+  return entries;
+});
+
+const startInlineCollectionEdit = (col) => {
+  inlineEditingCollectionId.value = col.id;
+  const allowedChannels = getChannelsForPlatform(col.platform).flatMap(group => group.options.map(option => option.value));
+  inlineCollectionForm.value = {
+    platform: col.platform,
+    media_type: col.media_type,
+    region: col.region,
+    reference_price: col.reference_price ?? 0,
+    purchase_currency: col.purchase_currency || 'CNY',
+    purchase_platform: allowedChannels.includes(col.purchase_platform) ? col.purchase_platform : '其他',
+    purchase_date: col.purchase_date || '',
+    status: col.status || 'unplayed',
+    play_hours: col.play_hours ?? 0,
+    storage_box: col.storage_box || '',
+    notes: col.notes || ''
+  };
+  refreshIcons();
+};
+
+const cancelInlineCollectionEdit = () => {
+  inlineEditingCollectionId.value = null;
+  inlineCollectionForm.value = null;
+};
+
+const onInlineCollectionPlatformChange = () => {
+  const allowedMedia = getMediaTypesForPlatform(inlineCollectionForm.value.platform).map(media => media.value);
+  if (!allowedMedia.includes(inlineCollectionForm.value.media_type)) inlineCollectionForm.value.media_type = allowedMedia[0];
+  const allowedChannels = getChannelsForPlatform(inlineCollectionForm.value.platform).flatMap(group => group.options.map(option => option.value));
+  if (!allowedChannels.includes(inlineCollectionForm.value.purchase_platform)) inlineCollectionForm.value.purchase_platform = '其他';
+};
+
+const prepareInlineSelect = (event) => {
+  // 原生 select 的展开方向由浏览器决定；先将控件移至可视区域中上部，
+  // 使长选项列表优先向下展开，而不是遮挡当前控件。
+  event.currentTarget.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
+};
+
+const saveInlineCollection = async (collectionId) => {
+  const form = inlineCollectionForm.value;
+  if (!form || form.reference_price === null || form.reference_price === '' || Number(form.reference_price) < 0) return showToast('请填写合法的参考价格', 'warning');
+  if (form.play_hours !== null && form.play_hours !== '' && Number(form.play_hours) < 0) return showToast('游玩时长不能小于 0', 'warning');
+
+  savingInlineCollection.value = true;
+  try {
+    const payload = {
+      ...form,
+      reference_price: Number(form.reference_price),
+      play_hours: form.play_hours === '' || form.play_hours === null ? 0 : Number(form.play_hours),
+      purchase_date: form.purchase_date || null,
+      purchase_platform: form.purchase_platform || null,
+      storage_box: form.storage_box || null,
+      notes: form.notes || null
+    };
+    const res = await axios.patch(`${API_BASE}/games/${activeGame.value.id}/collections/${collectionId}`, payload);
+    const index = activeGame.value?.collections?.findIndex(item => item.id === collectionId);
+    if (index !== undefined && index !== -1) activeGame.value.collections[index] = res.data;
+    await Promise.all([fetchGames(), fetchStats()]);
+    cancelInlineCollectionEdit();
+    refreshIcons();
+  } catch (e) {
+    showToast('保存藏品版本失败，请检查输入', 'error');
+  } finally {
+    savingInlineCollection.value = false;
+  }
+};
+
+const onPlatformChange = () => {
+  const allowed = currentAvailableMediaTypes.value.map(m => m.value);
+  if (!allowed.includes(formData.value.collection.media_type)) {
+    formData.value.collection.media_type = allowed[0];
+  }
+  validateAndCorrectChannel();
+};
+
+const onMediaTypeChange = () => {
+  validateAndCorrectChannel();
+};
+
+const validateAndCorrectChannel = () => {
+  const allAllowed = [];
+  currentAvailablePurchaseChannels.value.forEach(g => {
+    g.options.forEach(opt => allAllowed.push(opt.value));
+  });
+  if (!allAllowed.includes(selectedPurchaseChannel.value)) {
+    selectedPurchaseChannel.value = allAllowed[0] || '拼多多';
+    formData.value.collection.purchase_platform = selectedPurchaseChannel.value;
+  }
+};
+
+const onPurchaseChannelSelectChange = () => {
+  if (selectedPurchaseChannel.value !== '其他') {
+    formData.value.collection.purchase_platform = selectedPurchaseChannel.value;
+  } else {
+    formData.value.collection.purchase_platform = customPurchaseChannel.value || '其他';
+  }
+};
+
+const getRegionFlag = (r) => {
+  const flags = commonCatalog.value && commonCatalog.value.region_flags;
+  if (flags && flags[r]) return flags[r];
+  const map = {
+    '港区': '🇭🇰',
+    '日区': '🇯🇵',
+    '国行': '🇨🇳',
+    '台区': '🇨🇳',
+    '美区': '🇺🇸',
+    '欧区': '🇪🇺',
+    '韩区': '🇰🇷',
+    '全区': '🌐'
+  };
+  return map[r] || '🌐';
+};
+
+const copyText = async (textToCopy, customToast) => {
+  if (!textToCopy) return;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(textToCopy);
+    } else {
+      const textarea = document.createElement('textarea');
+      textarea.value = textToCopy;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    copiedText.value = textToCopy;
+    showToast(customToast || '已成功复制到剪贴板', 'success');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      copiedText.value = '';
+    }, 2000);
+    refreshIcons();
+  } catch (err) {
+    showToast('复制失败，请手动选择复制', 'warning');
+  }
+};
+
+const startEditGameTitle = () => {
+  gameTitleDraft.value = activeGame.value?.title || '';
+  editingGameTitle.value = true;
+  nextTick(() => refreshIcons());
+};
+
+const cancelEditGameTitle = () => {
+  editingGameTitle.value = false;
+  gameTitleDraft.value = '';
+  nextTick(() => refreshIcons());
+};
+
+const saveGameTitle = async () => {
+  if (!activeGame.value || !gameTitleDraft.value.trim()) return showToast('请填写游戏名称', 'warning');
+  savingGameTitle.value = true;
+  try {
+    await axios.patch(`${API_BASE}/games/${activeGame.value.id}`, {
+      title: gameTitleDraft.value.trim()
+    });
+    await refreshActiveGameDetail(activeGame.value.id);
+    editingGameTitle.value = false;
+    showToast('显示名称已更新', 'success');
+    nextTick(() => refreshIcons());
+  } catch (e) {
+    showToast('保存游戏名称失败', 'error');
+  } finally {
+    savingGameTitle.value = false;
+  }
+};
+
+let lastGamesQueryKey = '';
+const currentGamesQueryKey = () => [
+  selectedPlatform.value || '',
+  selectedMedia.value || '',
+  selectedSort.value || '',
+  (searchQuery.value || '').trim()
+].join('|');
+
+const fetchGames = async (isAppend = false) => {
+  const pageKey = isAppend ? currentPage.value + 1 : 1;
+  const inflightKey = `games:${currentGamesQueryKey()}|${isAppend ? 1 : 0}|${pageKey}`;
+  return onceInflight(inflightKey, async () => {
+  const currentSeq = ++fetchSeq;
+
+  if (isAppend) {
+    if (loadingMore.value || !hasMore.value) return;
+    loadingMore.value = true;
+    currentPage.value += 1;
+  } else {
+    loading.value = true;
+    currentPage.value = 1;
+    games.value = [];
+  }
+
+  try {
+    const params = {
+      page: currentPage.value,
+      page_size: pageSize.value
+    };
+    if (selectedPlatform.value && selectedPlatform.value.trim()) {
+      params.platform = selectedPlatform.value.trim();
+    }
+    if (selectedMedia.value && selectedMedia.value.trim()) {
+      params.media_type = selectedMedia.value.trim();
+    }
+    if (selectedSort.value && selectedSort.value.trim()) {
+      params.sort_by = selectedSort.value.trim();
+    }
+    if (searchQuery.value && searchQuery.value.trim()) {
+      params.q = searchQuery.value.trim();
+    }
+
+    const res = await axios.get(`${API_BASE}/games`, { params });
+    
+    if (currentSeq !== fetchSeq) return;
+
+    if (res.data && res.data.items !== undefined) {
+      if (isAppend) {
+        games.value = [...games.value, ...res.data.items];
+      } else {
+        games.value = res.data.items;
+        lastGamesQueryKey = currentGamesQueryKey();
+        if (scrollContainer.value) {
+          scrollContainer.value.scrollTop = 0;
+        }
+      }
+      totalGames.value = res.data.total;
+      totalPages.value = res.data.total_pages;
+      currentPage.value = res.data.page;
+    } else if (Array.isArray(res.data)) {
+      games.value = res.data;
+      totalGames.value = res.data.length;
+      totalPages.value = 1;
+      lastGamesQueryKey = currentGamesQueryKey();
+    }
+  } catch (e) {
+    if (currentSeq === fetchSeq) {
+      console.error('获取游戏失败', e);
+      if (isAppend) currentPage.value -= 1;
+    }
+  } finally {
+    if (currentSeq === fetchSeq) {
+      loading.value = false;
+      loadingMore.value = false;
+      refreshIcons();
+      setupIntersectionObserver();
+    }
+  }
+  });
+};
+
+const loadMoreGames = () => {
+  if (currentView.value === 'home' && hasMore.value && !loading.value && !loadingMore.value) {
+    fetchGames(true);
+  }
+};
+
+const handleContainerScroll = (e) => {
+  const el = e.target;
+  if (!el) return;
+  if (el.scrollHeight - el.scrollTop - el.clientHeight < 300) {
+    loadMoreGames();
+  }
+};
+
+const setupIntersectionObserver = () => {
+  if (observer) {
+    observer.disconnect();
+  }
+  nextTick(() => {
+    if (!scrollSentinel.value) return;
+    observer = new IntersectionObserver((entries) => {
+      if (entries[0] && entries[0].isIntersecting) {
+        loadMoreGames();
+      }
+    }, {
+      root: scrollContainer.value || null,
+      rootMargin: '200px',
+      threshold: 0.1
+    });
+    observer.observe(scrollSentinel.value);
+  });
+};
+
+const fetchGameCounts = async () => {
+  return onceInflight('games:counts', async () => {
+    try {
+      const res = await axios.get(`${API_BASE}/games/counts`);
+      const platforms = (res.data && res.data.platforms) || {};
+      platformNavCounts.value = platforms;
+      platformNavTotal.value = Number(res.data && res.data.total) || 0;
+      writeJsonCache(PLATFORM_COUNTS_KEY, { platforms, total: platformNavTotal.value });
+    } catch (e) {
+      console.error('获取平台数量失败', e);
+    }
+  });
+};
+
+const fetchHardwareCounts = async () => {
+  return onceInflight('hardware:counts', async () => {
+    try {
+      const res = await axios.get(`${API_BASE}/hardware/counts`);
+      const total = Number(res.data && res.data.total != null ? res.data.total : 0) || 0;
+      hardwareTotalCount.value = total;
+      try { localStorage.setItem(HARDWARE_TOTAL_KEY, String(total)); } catch (e) {}
+    } catch (e) {
+      console.error('获取硬件数量失败', e);
+    }
+  });
+};
+
+const fetchSidebarCounts = () => Promise.all([fetchGameCounts(), fetchHardwareCounts()]);
+
+const fetchStats = async () => {
+  return onceInflight('stats:dashboard', async () => {
+    try {
+      const res = await axios.get(`${API_BASE}/stats/dashboard`, {
+        headers: { 'Cache-Control': 'no-cache' },
+        params: { _: Date.now() }
+      });
+      stats.value = res.data;
+      writeJsonCache(SIDEBAR_STATS_KEY, res.data);
+    } catch (e) {
+      console.error('获取统计失败', e);
+    } finally {
+      await fetchSidebarCounts();
+    }
+  });
+};
+
+const searchScrape = async () => {
+  if (!scrapeKeyword.value.trim()) return;
+  scrapeLoading.value = true;
+  scrapeSearched.value = false;
+  scrapeResults.value = []; // 立即清空前一次搜索的内容
+  selectedScrapeItem.value = null;
+  showAllScrapeResults.value = false;
+  try {
+    const res = await axios.get(`${API_BASE}/scrape/games`, { 
+      params: { query: scrapeKeyword.value.trim(), source: scrapeSource.value } 
+    });
+    scrapeResults.value = res.data || [];
+    scrapeSearched.value = true;
+  } catch (e) {
+    console.error('刮削接口异常', e);
+    scrapeResults.value = [];
+    scrapeSearched.value = true;
+  } finally {
+    scrapeLoading.value = false;
+    refreshIcons();
+  }
+};
+
+const searchCalibrationGames = async () => {
+  if (!calibrationKeyword.value.trim()) return;
+  calibrationLoading.value = true;
+  calibrationSearched.value = false;
+  calibrationResults.value = [];
+  selectedCalibrationItem.value = null;
+  try {
+    const res = await axios.get(`${API_BASE}/scrape/games`, {
+      params: { query: calibrationKeyword.value.trim(), source: calibrationSource.value }
+    });
+    calibrationResults.value = res.data || [];
+  } catch (e) {
+    console.error('校准资料搜索失败:', e);
+    showToast('搜索校准资料失败，请稍后重试', 'error');
+  } finally {
+    calibrationLoading.value = false;
+    calibrationSearched.value = true;
+    refreshIcons();
+  }
+};
+
+const openGameCalibrationDrawer = async () => {
+  closeAllDrawers();
+  calibrationKeyword.value = activeGame.value?.title || '';
+  calibrationResults.value = [];
+  selectedCalibrationItem.value = null;
+  calibrationSearched.value = false;
+  calibrationSource.value = catalogDefault('scrape_source', 'ALL');
+  showGameCalibrationDrawer.value = true;
+  refreshIcons();
+  await searchCalibrationGames();
+};
+
+const applyGameCalibration = async () => {
+  if (!activeGame.value || !selectedCalibrationItem.value) return;
+  calibrationSaving.value = true;
+  try {
+    await axios.post(`${API_BASE}/games/${activeGame.value.id}/calibrate`, selectedCalibrationItem.value);
+    await refreshActiveGameDetail(activeGame.value.id);
+    closeAllDrawers();
+    showToast('游戏公共资料已校准，显示名和原始名称未改动', 'success');
+    refreshIcons();
+  } catch (e) {
+    console.error('校准游戏资料失败:', e);
+    showToast('校准失败，请稍后重试', 'error');
+  } finally {
+    calibrationSaving.value = false;
+  }
+};
+
+const selectScrapeItem = (item) => {
+  selectedScrapeItem.value = item;
+  formData.value.title = item.title || '';
+  formData.value.original_title = item.title || '';
+  formData.value.summary = item.summary || '';
+  formData.value.cover_url = item.cover_url || '';
+  formData.value.banner_url = item.banner_url || '';
+  formData.value.release_date = item.release_date || null;
+  formData.value.developer = item.developer || '';
+  formData.value.publisher = item.publisher || '';
+  formData.value.genres = item.genres || '';
+  formData.value.critic_rating = item.critic_rating || null;
+  formData.value.igdb_id = item.igdb_id || null;
+  
+  formData.value.director = item.director || '';
+  formData.value.protagonist = item.protagonist || '';
+  formData.value.franchise = item.franchise || '';
+  formData.value.story_duration = item.story_duration || '';
+  formData.value.completion_duration = item.completion_duration || '';
+  formData.value.age_rating = item.age_rating || '';
+  formData.value.official_price = item.official_price || '';
+  formData.value.screenshots = item.screenshots || '';
+
+  // 1. 入手日期默认改为游戏发售日期 (若抓取无发售日则默认今天)
+  if (item.release_date) {
+    formData.value.collection.purchase_date = item.release_date;
+  } else {
+    formData.value.collection.purchase_date = new Date().toISOString().split('T')[0];
+  }
+
+  // 2. 所属平台智能识别
+  const srcUpper = String(item.source || '').toUpperCase();
+  const rawPlatStr = (item.platforms && item.platforms.length > 0) ? item.platforms.join(' ') : '';
+  if (srcUpper.includes('NINTENDO') || srcUpper.includes('SWITCH') || srcUpper === 'NS' || rawPlatStr.includes('Switch') || rawPlatStr.includes('Nintendo')) {
+    formData.value.collection.platform = rawPlatStr.includes('Switch 2') ? 'Nintendo Switch 2' : 'Nintendo Switch';
+  } else if (srcUpper.includes('PLAYSTATION') || srcUpper.includes('SONY') || srcUpper === 'PS' || rawPlatStr.includes('PS5') || rawPlatStr.includes('PlayStation 5')) {
+    formData.value.collection.platform = 'PlayStation 5';
+  } else if (rawPlatStr.includes('PS4') || rawPlatStr.includes('PlayStation 4')) {
+    formData.value.collection.platform = 'PlayStation 4';
+  } else if (srcUpper.includes('STEAM') || rawPlatStr.includes('PC') || rawPlatStr.includes('Steam')) {
+    formData.value.collection.platform = 'PC / Steam';
+  } else if (rawPlatStr.includes('Xbox')) {
+    formData.value.collection.platform = 'Xbox Series X|S';
+  }
+  onPlatformChange();
+
+  // 3. 平台专属发行区服、介质版本与入手平台渠道默认规则:
+  // - 任天堂游戏: 默认发行区服选择日区、介质版本默认实体卡带、入手平台默认Nintendo eShop
+  // - 索尼游戏: 默认发行区服改为港区、介质版本默认实体光盘、入手平台默认拼多多
+  // - Steam游戏: 默认区服改为国行(国区)、介质版本默认数字版、入手平台默认Steam (PC 官方商店)
+  const currentPlat = formData.value.collection.platform;
+  if (currentPlat.includes('Switch') || currentPlat.includes('Nintendo') || srcUpper.includes('NINTENDO') || srcUpper === 'NS') {
+    formData.value.collection.region = '日区';
+    formData.value.collection.media_type = '实体卡带';
+    selectedPurchaseChannel.value = 'Nintendo eShop';
+    formData.value.collection.purchase_platform = 'Nintendo eShop';
+  } else if (currentPlat.includes('PlayStation') || currentPlat.includes('PS') || srcUpper.includes('PLAYSTATION') || srcUpper === 'PS') {
+    formData.value.collection.region = '港区';
+    formData.value.collection.media_type = '实体光盘';
+    selectedPurchaseChannel.value = '拼多多';
+    formData.value.collection.purchase_platform = '拼多多';
+  } else if (currentPlat.includes('Steam') || currentPlat.includes('PC') || srcUpper.includes('STEAM')) {
+    formData.value.collection.region = '国行';
+    formData.value.collection.media_type = '数字版';
+    selectedPurchaseChannel.value = 'Steam';
+    formData.value.collection.purchase_platform = 'Steam';
+  }
+
+  // 4. 自动将官方发售价（换算为人民币 CNY）填入参考价格
+  if (item.official_price) {
+    const cnyPrice = extractCnyPrice(item.official_price, formData.value.collection.platform);
+    if (cnyPrice) {
+      formData.value.collection.reference_price = cnyPrice;
+    }
+  }
+};
+
+const submitCreateGame = async () => {
+  if (!formData.value.title.trim()) return showToast('请填写游戏名称', 'warning');
+  if (selectedPurchaseChannel.value === '其他') {
+    formData.value.collection.purchase_platform = customPurchaseChannel.value.trim() || '其他';
+  } else {
+    formData.value.collection.purchase_platform = selectedPurchaseChannel.value;
+  }
+
+  submitting.value = true;
+  try {
+    const payload = JSON.parse(JSON.stringify(formData.value));
+    if (!payload.collection.purchase_date) payload.collection.purchase_date = null;
+    if (!payload.release_date) payload.release_date = null;
+
+    await axios.post(`${API_BASE}/games`, payload);
+    showAddDrawer.value = false;
+    scrapeResults.value = [];
+    scrapeKeyword.value = '';
+    selectedScrapeItem.value = null;
+    formData.value = initFormData();
+    await fetchGames();
+    await fetchStats();
+  } catch (e) {
+    showToast('入库失败，请检查输入或查看后台日志', 'error');
+  } finally {
+    submitting.value = false;
+  }
+};
+
+const deleteGame = async (id) => {
+  if (!await requestConfirmation('确定要删除这款游戏的全部资产记录和本地缓存吗？此操作不可逆！')) return;
+  const previousGames = games.value;
+  const previousTotal = totalGames.value;
+  try {
+    games.value = games.value.filter(g => g.id !== id);
+    if (totalGames.value > 0) totalGames.value -= 1;
+    activeGame.value = null;
+    await axios.delete(`${API_BASE}/games/${id}`);
+    backToHome();
+    void fetchSidebarCounts();
+  } catch (e) {
+    games.value = previousGames;
+    totalGames.value = previousTotal;
+    showToast('删除失败', 'error');
+  }
+};
+
+const openAddDrawer = () => {
+  closeAllDrawers();
+  formData.value = initFormData();
+  selectedScrapeItem.value = null;
+  scrapeResults.value = [];
+  scrapeKeyword.value = '';
+  selectedPurchaseChannel.value = '拼多多';
+  customPurchaseChannel.value = '';
+  onPlatformChange();
+  showAddDrawer.value = true;
+  refreshIcons();
+};
+
+const refreshActiveGameDetail = async (gameId) => {
+  const res = await axios.get(`${API_BASE}/games/${gameId}`);
+  activeGame.value = res.data;
+  detailScreenshotLoading.value = getGameScreenshots(res.data).length ? { 0: true } : {};
+  currentDetailScreenshotIndex.value = 0;
+  const listIndex = games.value.findIndex(item => item.id === gameId);
+  if (listIndex >= 0) games.value[listIndex] = res.data;
+  refreshIcons();
+  return res.data;
+};
+
+const gameDetailNeedsMediaRefresh = (game) => {
+  if (!game) return false;
+  const hasBanner = !!(game.banner_url || game.banner_local_path);
+  const hasScreenshots = getGameScreenshots(game).length > 0;
+  return !hasBanner && !hasScreenshots;
+};
+
+const scheduleDetailMediaRefresh = (gameId) => {
+  window.setTimeout(() => {
+    if (currentView.value !== 'detail' || activeGame.value?.id !== gameId) return;
+    refreshActiveGameDetail(gameId).catch(() => {});
+  }, 2500);
+};
+
+const openGameDetail = async (game) => {
+  closeAllDrawers();
+  // v-if 切换到详情页会销毁列表滚动容器，进入前先保存当前位置。
+  gameListScrollTop.value = scrollContainer.value?.scrollTop || 0;
+  detailScreenshotPending.value = true;
+  detailScreenshotLoading.value = {};
+  currentDetailScreenshotIndex.value = 0;
+  editingGameTitle.value = false;
+  gameTitleDraft.value = '';
+  activeGame.value = game;
+  currentView.value = 'detail';
+  state.syncRouteHash(true);
+  refreshIcons();
+  try {
+    // 详情图不落盘，点击详情时才请求完整档案并由浏览器按需加载远程图片。
+    const data = await refreshActiveGameDetail(game.id);
+    if (gameDetailNeedsMediaRefresh(data)) {
+      scheduleDetailMediaRefresh(game.id);
+    }
+  } catch (e) {
+    showToast('详情图片加载失败，已显示基础档案', 'warning');
+  } finally {
+    detailScreenshotPending.value = false;
+  }
+};
+
+const backToHome = () => {
+  closeAllDrawers();
+  editingGameTitle.value = false;
+  gameTitleDraft.value = '';
+  if (window.history.length > 1 && window.history.state && window.history.state.inApp) {
+    window.history.back();
+  } else {
+    currentView.value = 'home';
+    activeGame.value = null;
+    state.syncRouteHash(true);
+    if (!games.value.length) fetchGames();
+    // 等列表容器重新挂载、海报网格完成渲染后再恢复位置。
+    nextTick(() => {
+      if (scrollContainer.value) {
+        scrollContainer.value.scrollTop = gameListScrollTop.value;
+      }
+      refreshIcons();
+    });
+  }
+};
+
+let searchTimer = null;
+const debounceSearch = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    currentPage.value = 1;
+    if (currentView.value === 'hardware_home') {
+      fetchHardware();
+    } else {
+      fetchGames();
+    }
+  }, 300);
+};
+
+const getDisplayCollection = (game) => {
+  if (!game || !game.collections || game.collections.length === 0) return null;
+  const sp = selectedPlatform.value;
+  const names = collectionPlatformsForFilter(sp);
+  if (names.length) {
+    const matched = game.collections.find(c => names.indexOf(c.platform) !== -1);
+    if (matched) return matched;
+  } else if (sp) {
+    const matched = game.collections.find(c => c.platform === sp);
+    if (matched) return matched;
+  }
+  return game.collections[0];
+};
+
+const isPsPlusCollection = (col) => {
+  if (!col) return false;
+  const p = (col.purchase_platform || '').toLowerCase();
+  const m = (col.media_type || '').toLowerCase();
+  const notes = (col.notes || '').toLowerCase();
+  return p.includes('plus') || p.includes('ps+') || m.includes('plus') || m.includes('ps+') || notes.includes('ps plus') || notes.includes('会免');
+};
+
+const isGamePassCollection = (col) => {
+  if (!col) return false;
+  const p = (col.purchase_platform || '').toLowerCase();
+  const m = (col.media_type || '').toLowerCase();
+  const notes = (col.notes || '').toLowerCase();
+  return p.includes('pass') || p.includes('xgp') || m.includes('pass') || m.includes('xgp') || notes.includes('game pass') || notes.includes('xgpu');
+};
+
+const getPlatformBadgeLabel = (p) => {
+  if (!p) return '';
+  if (p.includes('PlayStation 5') || p === 'PS5') return 'PS5';
+  if (p.includes('PlayStation 4') || p === 'PS4') return 'PS4';
+  if (p.includes('PlayStation 3') || p === 'PS3') return 'PS3';
+  if (p.includes('PlayStation Vita') || p === 'PSV') return 'PSV';
+  if (p.includes('Nintendo Switch 2') || p === 'NS2') return 'Switch 2';
+  if (p.includes('Nintendo Switch') || p === 'Switch' || p === 'NS') return 'Switch';
+  if (p.includes('Steam')) return 'Steam';
+  if (p.includes('Epic')) return 'Epic';
+  if (p.includes('Xbox Series')) return 'XSX|S';
+  if (p.includes('Xbox One')) return 'XOne';
+  if (p.includes('Xbox')) return 'Xbox';
+  return p;
+};
+
+const getPlatformBadgeClass = (p) => {
+  if (!p) return 'bg-slate-700 text-white border-slate-600';
+  if (p.includes('PS5') || p.includes('PlayStation 5')) return 'bg-blue-600 text-white border-blue-400 font-bold';
+  if (p.includes('PS4') || p.includes('PlayStation 4')) return 'bg-sky-600 text-white border-sky-400 font-bold';
+  if (p.includes('Switch 2') || p.includes('NS2')) return 'bg-rose-600 text-white border-rose-400 font-bold';
+  if (p.includes('Switch') || p.includes('NS') || p.includes('Nintendo')) return 'bg-red-600 text-white border-red-400 font-bold';
+  if (p.includes('Xbox')) return 'bg-emerald-600 text-white border-emerald-400 font-bold';
+  if (p.includes('Steam')) return 'bg-slate-800 text-white border-slate-600 font-bold';
+  // 本项目的预编译 Tailwind 未包含 zinc 色系；使用已收录的 slate 色系，
+  // 避免 PC / Epic 徽章退化为白底白字。
+  if (p.includes('Epic')) return 'bg-slate-900 text-white border-slate-600 font-bold';
+  return 'bg-slate-700 text-white border-slate-600';
+};
+
+const getMediaTypeIcon = (m) => {
+  if (m.includes('卡带')) return '🎴';
+  if (m.includes('光盘')) return '💿';
+  if (m.includes('数字')) return '☁️';
+  if (m.includes('CDK') || m.includes('兑换码')) return '🔑';
+  return '🎁';
+};
+
+const extractCnyPrice = (priceStr, platform) => {
+  if (!priceStr || typeof priceStr !== 'string') return 299.00;
+  const str = priceStr.trim();
+  
+  // 1. 若为 PC / Steam 且文本中含有 Steam 专属国区价格 (如: "¥268.00 (Steam)" 或 "¥298 (Steam)")
+  if (platform && (platform.includes('PC') || platform.includes('Steam'))) {
+    const steamMatch = str.match(/¥\s*([\d\.]+)\s*(?:\(Steam|（Steam)/i) || str.match(/(?:Steam[^\d]*)[¥￥]\s*([\d\.]+)/i);
+    if (steamMatch) return parseFloat(parseFloat(steamMatch[1]).toFixed(2));
+  }
+  
+  // 2. 匹配明确标有人民币符号或 (约 ¥508.00) 的金额
+  const rmbMatch = str.match(/(?:约|约\s*)?[¥￥]\s*([\d\.]+)/) || str.match(/([\d\.]+)\s*(?:元|RMB|CNY)/i);
+  if (rmbMatch) {
+    return parseFloat(parseFloat(rmbMatch[1]).toFixed(2));
+  }
+
+  // 3. 匹配港币 HKD (按当前基准汇率 ~0.92 换算为人民币)
+  const hkdMatch = str.match(/([\d\.]+)\s*(?:HKD|港币|HK\$)/i) || str.match(/(?:HKD|港币|HK\$)\s*([\d\.]+)/i);
+  if (hkdMatch) {
+    const hkd = parseFloat(hkdMatch[1]);
+    if (!isNaN(hkd)) return parseFloat((hkd * 0.92).toFixed(2));
+  }
+
+  // 4. 匹配美元 USD (按当前基准汇率 ~7.25 换算为人民币)
+  const usdMatch = str.match(/\$\s*([\d\.]+)/) || str.match(/([\d\.]+)\s*USD/i);
+  if (usdMatch) {
+    const usd = parseFloat(usdMatch[1]);
+    if (!isNaN(usd)) return parseFloat((usd * 7.25).toFixed(2));
+  }
+
+  // 5. 匹配日元 JPY (按当前基准汇率 ~0.048 换算为人民币)
+  const jpyMatch = str.match(/([\d\.]+)\s*JPY/i) || str.match(/([\d\.]+)\s*日元/i);
+  if (jpyMatch) {
+    const jpy = parseFloat(jpyMatch[1]);
+    if (!isNaN(jpy)) return parseFloat((jpy * 0.048).toFixed(2));
+  }
+
+  // 6. 若为纯数字提取
+  const numMatch = str.match(/([\d\.]+)/);
+  if (numMatch) {
+    return parseFloat(parseFloat(numMatch[1]).toFixed(2));
+  }
+
+  return 299.00;
+};
+
+const getCardRatingBadgeClass = (rating) => {
+  if (!rating) return 'bg-slate-800 text-slate-300 border border-slate-700';
+  if (rating >= 90) return 'bg-emerald-600 text-white shadow-emerald-600/40 border border-emerald-400/50';
+  if (rating >= 80) return 'bg-blue-600 text-white shadow-blue-600/40 border border-blue-400/50';
+  if (rating >= 70) return 'bg-amber-600 text-white shadow-amber-600/40 border border-amber-400/50';
+  return 'bg-rose-600 text-white shadow-rose-600/40 border border-rose-400/50';
+};
+
+const getGamePlatformStyle = (gameOrItem) => {
+  if (!gameOrItem) {
+    return {
+      bgClass: 'from-slate-800 via-slate-900 to-slate-950 border-slate-700/60',
+      textClass: 'text-slate-400',
+      tagClass: 'bg-slate-700/40 text-slate-300 border-slate-600/40',
+      label: 'PC'
+    };
+  }
+  const col = typeof getDisplayCollection === 'function' ? getDisplayCollection(gameOrItem) : null;
+  const p = (col && col.platform) || gameOrItem.platform || (Array.isArray(gameOrItem.platforms) ? gameOrItem.platforms[0] : '') || gameOrItem.source || '';
+  const pl = String(p).toLowerCase();
+  if (pl.includes('playstation') || pl.includes('ps5') || pl.includes('ps4') || pl === 'ps') {
+    return {
+      bgClass: 'from-blue-950 via-slate-900 to-indigo-950 border-blue-800/60 shadow-blue-950/40',
+      textClass: 'text-blue-400',
+      tagClass: 'bg-blue-600/30 text-blue-300 border-blue-500/40',
+      label: 'PlayStation'
+    };
+  }
+  if (pl.includes('nintendo') || pl.includes('switch') || pl === 'ns') {
+    return {
+      bgClass: 'from-red-950 via-slate-900 to-rose-950 border-red-800/60 shadow-rose-950/40',
+      textClass: 'text-rose-400',
+      tagClass: 'bg-red-600/30 text-red-300 border-red-500/40',
+      label: 'Nintendo'
+    };
+  }
+  if (pl.includes('xbox')) {
+    return {
+      bgClass: 'from-emerald-950 via-slate-900 to-teal-950 border-emerald-800/60 shadow-emerald-950/40',
+      textClass: 'text-emerald-400',
+      tagClass: 'bg-emerald-600/30 text-emerald-300 border-emerald-500/40',
+      label: 'Xbox'
+    };
+  }
+  if (pl.includes('steam')) {
+    return {
+      bgClass: 'from-slate-950 via-slate-900 to-sky-950 border-sky-900/60 shadow-sky-950/40',
+      textClass: 'text-sky-400',
+      tagClass: 'bg-sky-600/30 text-sky-300 border-sky-500/40',
+      label: 'Steam'
+    };
+  }
+  if (pl.includes('epic')) {
+    return {
+      bgClass: 'from-zinc-950 via-slate-900 to-stone-950 border-zinc-700/60 shadow-zinc-950/40',
+      textClass: 'text-zinc-300',
+      tagClass: 'bg-zinc-700/40 text-zinc-200 border-zinc-600/40',
+      label: 'Epic Games'
+    };
+  }
+  return {
+    bgClass: 'from-slate-800 via-slate-900 to-slate-950 border-slate-700/60',
+    textClass: 'text-slate-400',
+    tagClass: 'bg-slate-700/40 text-slate-300 border-slate-600/40',
+    label: 'PC'
+  };
+};
+
+const getPlatformAvatarBgClass = (platform) => {
+  const p = String(platform || '').toUpperCase();
+  if (p.includes('PS') || p.includes('PLAYSTATION')) return 'bg-blue-600';
+  if (p.includes('SWITCH') || p.includes('NINTENDO')) return 'bg-rose-600';
+  if (p.includes('XBOX')) return 'bg-emerald-600';
+  if (p.includes('STEAM')) return 'bg-sky-700';
+  if (p.includes('EPIC')) return 'bg-zinc-800';
+  return 'bg-slate-900';
+};
+
+const formatCoverSource = (src) => {
+  if (!src) return 'IGDB';
+  const s = String(src).toUpperCase();
+  if (s.includes('PLAYSTATION') || s.includes('SONY') || s === 'PS') return 'PS';
+  if (s.includes('NINTENDO') || s.includes('SWITCH') || s === 'NS') return 'NS';
+  if (s.includes('STEAM') || s === 'PC') return 'STEAM';
+  if (s.includes('IGDB')) return 'IGDB';
+  if (s.includes('RAWG')) return 'RAWG';
+  return s;
+};
+
+const getScrapeSourceLabel = (src) => {
+  if (!src) return '🟣 IGDB';
+  const s = String(src).toUpperCase();
+  if (s.includes('IGDB')) return '🟣 IGDB';
+  if (s.includes('RAWG')) return '⚫ RAWG';
+  if (s.includes('PLAYSTATION') || s.includes('SONY') || s === 'PS') return '🔵 PS';
+  if (s.includes('NINTENDO') || s.includes('SWITCH') || s === 'NS') return '🔴 任天堂';
+  if (s.includes('STEAM') || s.includes('PC')) return '🔷 Steam';
+  return s;
+};
+
+const getScrapeSourceBadgeClass = (src) => {
+  if (!src) return 'bg-purple-50 text-purple-700 border-purple-200';
+  const s = String(src).toUpperCase();
+  if (s.includes('IGDB')) return 'bg-purple-50 text-purple-700 border-purple-200';
+  if (s.includes('RAWG')) return 'bg-slate-100 text-slate-800 border-slate-300';
+  if (s.includes('PLAYSTATION') || s.includes('SONY') || s.includes('PS')) return 'bg-blue-50 text-blue-700 border-blue-200';
+  if (s.includes('NINTENDO') || s.includes('SWITCH') || s.includes('NS')) return 'bg-rose-50 text-rose-700 border-rose-200';
+  if (s.includes('STEAM') || s.includes('PC')) return 'bg-sky-50 text-sky-800 border-sky-200';
+  return 'bg-slate-100 text-slate-700 border-slate-200';
+};
+
+const getRatingBadgeClass = (rating) => {
+  if (!rating) return 'bg-slate-800/90 text-slate-400 border-slate-700';
+  if (rating >= 90) return 'bg-emerald-600 text-white border border-emerald-400/50 shadow-sm shadow-emerald-500/30';
+  if (rating >= 80) return 'bg-blue-600 text-white border border-blue-400/50 shadow-sm shadow-blue-500/30';
+  if (rating >= 70) return 'bg-amber-600 text-white border border-amber-400/50 shadow-sm shadow-amber-500/30';
+  return 'bg-rose-600 text-white border border-rose-400/50 shadow-sm shadow-rose-500/30';
+};
+
+const getPlatformCount = (p) => Number((platformNavCounts.value || {})[p]) || 0;
+
+const sidebarGamesTotal = computed(() => {
+  if (platformNavTotal.value) return platformNavTotal.value;
+  const counts = platformNavCounts.value || {};
+  return Object.values(counts).reduce((total, count) => total + (Number(count) || 0), 0)
+    || Number(stats.value.global_total_games) || 0;
+});
+
+const platformDistributionTotal = computed(() => {
+  const counts = platformNavCounts.value || {};
+  return Object.values(counts).reduce((total, count) => total + (Number(count) || 0), 0);
+});
+
+const openPreviewImage = (img) => {
+  previewImageUrl.value = img;
+  refreshIcons();
+};
+
+const getHeroBanner = (game) => {
+  if (!game) return '';
+  if (game.banner_local_path) return game.banner_local_path;
+  if (game.banner_url) return game.banner_url;
+  const shots = getGameScreenshots(game);
+  if (shots && shots.length > 0) return shots[0];
+  return game.cover_local_path || game.cover_url || '';
+};
+
+const getGameScreenshots = (game) => {
+  if (!game || !game.screenshots) return [];
+  try {
+    const parsed = JSON.parse(game.screenshots);
+    return Array.isArray(parsed) ? parsed : [game.screenshots];
+  } catch (e) {
+    return [game.screenshots];
+  }
+};
+
+const detailScreenshotPending = ref(false);
+const detailScreenshotLoading = ref({});
+const currentDetailScreenshotIndex = ref(0);
+
+const isDetailScreenshotLoading = (index) => !!detailScreenshotLoading.value[index];
+const markDetailScreenshotLoaded = (index) => { detailScreenshotLoading.value[index] = false; };
+const selectedDetailScreenshot = () => getGameScreenshots(activeGame.value)[currentDetailScreenshotIndex.value] || '';
+const switchDetailScreenshot = (index) => {
+  const total = getGameScreenshots(activeGame.value).length;
+  if (!total) return;
+  currentDetailScreenshotIndex.value = (index + total) % total;
+  detailScreenshotLoading.value[currentDetailScreenshotIndex.value] = true;
+  refreshIcons();
+};
+const showPreviousDetailScreenshot = () => switchDetailScreenshot(currentDetailScreenshotIndex.value - 1);
+const showNextDetailScreenshot = () => switchDetailScreenshot(currentDetailScreenshotIndex.value + 1);
+
+const confirmDeleteScreenshot = async (index) => {
+  if (!await requestConfirmation('确定要从画廊中永久移除该张剧照吗？')) return;
+  const currentList = getGameScreenshots(activeGame.value);
+  currentList.splice(index, 1);
+  const newScreenshotsStr = currentList.length > 0 ? JSON.stringify(currentList) : null;
+
+  try {
+    await axios.patch(`${API_BASE}/games/${activeGame.value.id}`, {
+      screenshots: newScreenshotsStr
+    });
+    activeGame.value.screenshots = newScreenshotsStr;
+    const target = games.value.find(g => g.id === activeGame.value.id);
+    if (target) target.screenshots = newScreenshotsStr;
+    const remaining = currentList.length;
+    currentDetailScreenshotIndex.value = remaining ? Math.min(currentDetailScreenshotIndex.value, remaining - 1) : 0;
+    refreshIcons();
+  } catch (e) {
+    showToast('移除剧照失败，请稍后重试', 'error');
+  }
+};
+
+const onSelectAuthPlatform = (p) => {
+  if (isPlatformBindingInProgress.value) return;
+  if (authPlatformTab.value === p) return;
+  authPlatformTab.value = p;
+  if (currentView.value === 'auth_view' || showPlatformSyncModal.value) {
+    state.syncRouteHash();
+  }
+  fetchCurrentPlatformAccount().finally(() => nextTick(() => refreshIcons()));
+};
+
+
+  return {
+    applyGameCalibration, backToHome, cachedStats, calibrationKeyword, calibrationLoading, calibrationResults, calibrationSaving, calibrationSearched, calibrationSource, cancelEditGameTitle, cancelInlineCollectionEdit, clearSearch, collectionPlatformOptions, collectionRegionOptions, confirmDeleteScreenshot, copiedText, copyText, currentAvailableMediaTypes, currentAvailablePurchaseChannels, currentDetailScreenshotIndex, currentGamesQueryKey, currentPage, currentSortLabel, customPurchaseChannel, debounceSearch, deleteGame, detailScreenshotLoading, detailScreenshotPending, editingGameTitle, extractCnyPrice, fetchGameCounts, fetchGames, fetchHardwareCounts, fetchSeq, fetchSidebarCounts, fetchStats, formData, formatCoverSource, gameDetailNeedsMediaRefresh, gameListScrollTop, gameTitleDraft, getCardRatingBadgeClass, getChannelsForPlatform, getCollectionBusinessFields, getDisplayCollection, getGamePlatformStyle, getGameScreenshots, getHeroBanner, getMediaTypeIcon, getMediaTypesForPlatform, getPlatformAvatarBgClass, getPlatformBadgeClass, getPlatformBadgeLabel, getPlatformCount, getPlatformIcon, getPlayStatusColor, getPlayStatusLabel, getRatingBadgeClass, getRegionFlag, getScrapeSourceBadgeClass, getScrapeSourceLabel, handleContainerScroll, handleScrapeKeydown, handleSearchKeydown, hasMore, initFormData, inlineCollectionForm, inlineEditingCollectionId, instantSearch, isDetailScreenshotLoading, isGamePassCollection, isPsPlusCollection, lastGamesQueryKey, loadMoreGames, loadingMore, markDetailScreenshotLoaded, mediaFilterOptions, observer, onInlineCollectionPlatformChange, onMediaTypeChange, onPlatformChange, onPurchaseChannelSelectChange, onSelectAuthPlatform, onSelectPlatform, onSortDropdownChange, openAddDrawer, openGameCalibrationDrawer, openGameDetail, openPreviewImage, otherPlatformCollectionEntries, pageSize, platformDistributionTotal, platformTabs, prepareInlineSelect, refreshActiveGameDetail, refreshAll, refreshCurrentView, saveGameTitle, saveInlineCollection, savingGameTitle, savingInlineCollection, scheduleDetailMediaRefresh, scrapeKeyword, scrapeLoading, scrapeResults, scrapeSearched, scrapeSource, scrapeSourceOptions, scrollContainer, scrollSentinel, searchCalibrationGames, searchScrape, searchTimer, selectMediaFilter, selectScrapeItem, selectSort, selectedCalibrationItem, selectedDetailScreenshot, selectedPurchaseChannel, selectedScrapeItem, setupIntersectionObserver, showAllScrapeResults, showNextDetailScreenshot, showPreviousDetailScreenshot, showSortDropdown, sidebarGamesTotal, sortOptions, startEditGameTitle, startInlineCollectionEdit, stats, statsDefaults, submitCreateGame, submitting, switchDetailScreenshot, toastTimer, toggleSortDropdown, totalGames, totalPages, validateAndCorrectChannel
+  };
+}

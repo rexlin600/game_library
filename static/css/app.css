@@ -1,0 +1,390 @@
+[v-cloak] { display: none; }
+
+    /* 隐藏默认滚动条但保持可滚动 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* 详情页主视觉横幅：保持足够的展示高度。 */
+    .detail-hero-banner {
+      height: 21.5rem;
+      max-height: none;
+    }
+
+    /* 硬件详情使用专用网格：尽可能一行2条，长内容占满整行 */
+    .hardware-profile-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem 1rem;
+    }
+    .hardware-profile-wide {
+      grid-column: 1 / -1;
+    }
+
+    .hardware-profile-edit-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem 0.75rem;
+    }
+    .hardware-profile-edit-wide {
+      grid-column: 1 / -1;
+    }
+
+    .collection-version-star {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      display: block;
+    }
+    .poster-card {
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .poster-card:hover {
+      transform: translateY(-4px) scale(1.02);
+      box-shadow: 0 16px 32px -8px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(37, 99, 235, 0.3);
+    }
+
+    .sidebar-brand-logo {
+      width: 2.25rem;
+      height: 2.25rem;
+      background-image: linear-gradient(to top right, #2563eb, #6366f1);
+    }
+
+    .drawer-enter-active, .drawer-leave-active {
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .drawer-enter-from, .drawer-leave-to {
+      transform: translateX(100%);
+    }
+    .drawer-left-enter-active, .drawer-left-leave-active {
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .drawer-left-enter-from, .drawer-left-leave-to {
+      transform: translateX(-100%);
+    }
+    .drawer-backdrop-enter-active, .drawer-backdrop-leave-active {
+      transition: opacity 0.3s ease;
+    }
+    .drawer-backdrop-enter-from, .drawer-backdrop-leave-to {
+      opacity: 0;
+    }
+
+    /*
+     * 非阻塞确认条必须盖过所有抽屉、预览和同步弹窗。
+     * 本项目使用预编译 Tailwind，不能依赖 z-[...] 这类运行时不会生成的任意值工具类。
+     */
+    .global-confirmation-notice {
+      position: fixed;
+      top: 1.25rem;
+      left: 50%;
+      z-index: 2147483647;
+      display: flex;
+      width: min(42rem, calc(100vw - 2rem));
+      transform: translateX(-50%);
+      pointer-events: auto;
+    }
+
+    .inline-collection-input,
+    .inline-hardware-input {
+      display: block;
+      width: 100%;
+      margin-top: 0.25rem;
+      padding: 0.45rem 0.6rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.5rem;
+      background: #fff;
+      color: #1e293b;
+      font-size: 0.75rem;
+      line-height: 1.25rem;
+    }
+    .inline-collection-input:focus,
+    .inline-hardware-input:focus {
+      outline: 0;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.14);
+    }
+    .inline-hardware-input:disabled {
+      background: #f8fafc;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    .collection-kv-grid,
+    .collection-edit-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      row-gap: 0.625rem;
+      column-gap: 1.5rem;
+    }
+    @media (min-width: 480px) {
+      .collection-kv-grid,
+      .collection-edit-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 2rem;
+      }
+    }
+    @media (min-width: 768px) {
+      .collection-kv-grid,
+      .collection-edit-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 2.75rem;
+      }
+    }
+
+    /* 详情页藏品卡片列表：预编译 Tailwind 无 space-y-2.5 / p-3.5，改用固定 gap */
+    .detail-collection-panel {
+      padding: 0.875rem;
+    }
+    .detail-collection-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+    }
+    .detail-collection-list-divider {
+      border: 0;
+      border-top: 1px solid rgba(226, 232, 240, 0.8);
+      margin: 0;
+    }
+
+    .hardware-assets-card-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.875rem;
+    }
+    @media (min-width: 1024px) {
+      .hardware-assets-card-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+      }
+    }
+
+    .hardware-asset-kv-grid,
+    .hardware-asset-edit-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      row-gap: 0.625rem;
+      column-gap: 1rem;
+    }
+    @media (min-width: 480px) {
+      .hardware-asset-kv-grid,
+      .hardware-asset-edit-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 1.25rem;
+      }
+    }
+    @media (min-width: 768px) {
+      .hardware-asset-kv-grid,
+      .hardware-asset-edit-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 1.5rem;
+      }
+    }
+
+    .seamless-inline-input {
+      display: inline-flex;
+      align-items: center;
+      width: 100%;
+      min-width: 0;
+      height: 1.5rem;
+      padding: 0 0.35rem;
+      border: 1px solid rgba(203, 213, 225, 0.35);
+      border-radius: 0.375rem;
+      background-color: rgba(255, 255, 255, 0.45);
+      color: #1e293b;
+      font-size: 11px;
+      line-height: 1.25rem;
+      transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+      box-sizing: border-box;
+    }
+    .seamless-inline-input:hover {
+      border-color: rgba(148, 163, 184, 0.6);
+      background-color: #ffffff;
+    }
+    .seamless-inline-input:focus,
+    .seamless-inline-input:focus-within {
+      outline: 0;
+      border-color: #3b82f6;
+      background-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
+    }
+
+    .collection-notes-field { grid-column: span 2 / span 2; }
+    .collection-notes-field textarea { min-height: 4.75rem; }
+    .collection-field--platform { color: #1d4ed8; font-weight: 700; }
+    .collection-field--region { color: #e11d48; font-weight: 700; }
+    .collection-field--media { color: #6d28d9; font-weight: 700; }
+    .collection-field--channel { color: #0369a1; font-weight: 600; }
+    .collection-field--price { color: #059669; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
+    .collection-field--hours { color: #b45309; font-weight: 700; }
+    .collection-status--unplayed { color: #475569; font-weight: 600; }
+    .collection-status--playing { color: #059669; font-weight: 700; }
+    .collection-status--completed { color: #2563eb; font-weight: 700; }
+    .collection-status--platinum { color: #d97706; font-weight: 700; }
+    .collection-status--abandoned { color: #e11d48; font-weight: 700; }
+    .collection-status--sold { color: #64748b; font-weight: 600; }
+
+    /* Epic 授权按钮不能依赖未被预编译 Tailwind 收录的 bg-indigo-* 工具类。 */
+    .epic-auth-submit {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      border-radius: 0.75rem;
+      background: #4f46e5;
+      padding: 0.625rem 1rem;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .epic-auth-submit:hover { background: #4338ca; }
+    .epic-auth-submit:disabled { background: #a5b4fc; cursor: wait; }
+
+    .epic-auth-entry { display: flex; align-items: stretch; gap: 0.5rem; }
+    .epic-auth-input {
+      min-width: 0;
+      flex: 1;
+      border: 1px solid #c7d2fe;
+      border-radius: 0.75rem;
+      background: #fff;
+      padding: 0.625rem 0.75rem;
+      color: #1e293b;
+      font: 0.75rem ui-monospace, SFMono-Regular, Menlo, monospace;
+      outline: none;
+    }
+    .epic-auth-input:focus { border-color: #6366f1; box-shadow: 0 0 0 2px #c7d2fe; }
+    .epic-auth-confirm {
+      flex: 0 0 auto;
+      border-radius: 0.75rem;
+      background: #4f46e5;
+      padding: 0.625rem 1rem;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .epic-auth-confirm:hover { background: #4338ca; }
+    .epic-auth-confirm:disabled { background: #a5b4fc; cursor: wait; }
+
+    @keyframes detail-media-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+    .detail-media-skeleton { background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%); background-size: 200% 100%; animation: detail-media-shimmer 1.2s infinite linear; }
+    /* 剧照框使用固定 16:9 比例；不同来源图片仅在框内裁切，不能改变详情布局。 */
+    .detail-screenshot-frame {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      height: auto;
+      flex: none;
+    }
+    /* 资产看板总览使用独立样式，避免生产版 Tailwind 缺失工具类导致低对比度。 */
+    .asset-summary-card {
+      background: linear-gradient(135deg, #0f172a 0%, #172554 52%, #1e1b4b 100%) !important;
+      border: 1px solid #334155 !important;
+      color: #ffffff !important;
+    }
+    .asset-summary-title { color: #e2e8f0 !important; font-weight: 700 !important; }
+    .asset-summary-badge { background: #6ee7b7 !important; border-color: #a7f3d0 !important; color: #064e3b !important; }
+    .asset-summary-total { color: #ffffff !important; }
+    .asset-summary-breakdown { background: rgba(255, 255, 255, 0.12) !important; border-color: rgba(255, 255, 255, 0.24) !important; }
+    .asset-summary-breakdown-label { color: #dbeafe !important; font-weight: 600 !important; }
+    .asset-summary-breakdown-value { color: #ffffff !important; }
+    .screenshot-nav-button {
+      position: absolute;
+      top: 50%;
+      z-index: 10;
+      display: flex;
+      width: 3rem;
+      height: 3rem;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      cursor: pointer;
+      transform: translateY(-50%);
+    }
+    .screenshot-nav-button:hover { background: rgba(37, 99, 235, 0.95); }
+    .screenshot-nav-button:disabled { opacity: 0.35; cursor: not-allowed; }
+    .screenshot-nav-button--previous { left: 0.75rem; }
+    .screenshot-nav-button--next { right: 0.75rem; }
+    .screenshot-pagination {
+      position: absolute;
+      bottom: 0.75rem;
+      left: 50%;
+      z-index: 10;
+      display: flex;
+      max-width: calc(100% - 7rem);
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.65rem;
+      overflow-x: auto;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      transform: translateX(-50%);
+    }
+    .screenshot-pagination-dot {
+      width: 0.65rem;
+      height: 0.65rem;
+      flex: 0 0 auto;
+      padding: 0;
+      border: 1.5px solid #fff;
+      border-radius: 999px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .screenshot-pagination-dot.is-active { background: #fff; }
+
+    /* 平台授权头像与标识严格约束样式，防止任何图片变形与溢出 */
+    .platform-user-avatar {
+      width: 44px !important;
+      height: 44px !important;
+      min-width: 44px !important;
+      min-height: 44px !important;
+      max-width: 44px !important;
+      max-height: 44px !important;
+      border-radius: 9999px !important;
+      object-fit: cover !important;
+      flex-shrink: 0 !important;
+      display: block !important;
+    }
+    .platform-avatar-fallback {
+      width: 44px !important;
+      height: 44px !important;
+      min-width: 44px !important;
+      min-height: 44px !important;
+      max-width: 44px !important;
+      max-height: 44px !important;
+      border-radius: 9999px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      flex-shrink: 0 !important;
+    }
+
+    /* 游戏/硬件海报墙：每行 8 个（每页 3 行共 24 个） */
+    .poster-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    /* 小黑盒平台专属卡片主题背景与容器样式 (防止 static tailwind 缺失 arbitrary hex 类) */
+    .xiaoheihe-card-steam { background-color: #131d27 !important; border: 1px solid #213244 !important; color: #ffffff !important; }
+    .xiaoheihe-card-switch { background-color: #680000 !important; border: 1px solid #850000 !important; color: #ffffff !important; }
+    .xiaoheihe-card-psn { background-color: #001735 !important; border: 1px solid #002c5c !important; color: #ffffff !important; }
+    .xiaoheihe-card-xbox { background-color: #0b330b !important; border: 1px solid #145214 !important; color: #ffffff !important; }
+    .xiaoheihe-card-epic { background-color: #270b0f !important; border: 1px solid #42151c !important; color: #ffffff !important; }
+
+    .xiaoheihe-box-steam { background-color: #1b2837 !important; border: 1px solid #26384c !important; }
+    .xiaoheihe-box-switch { background-color: #4a0000 !important; border: 1px solid #6b0000 !important; }
+    .xiaoheihe-box-psn { background-color: #00244f !important; border: 1px solid #003a7a !important; }
+    .xiaoheihe-box-xbox { background-color: #062406 !important; border: 1px solid #0d4d0d !important; }
+    .xiaoheihe-box-epic { background-color: #1c070a !important; border: 1px solid #380f15 !important; }
+
+    .xiaoheihe-label-steam { color: #7a8b9e !important; }
+    .xiaoheihe-sub-steam { color: #9baec0 !important; }
+    .xiaoheihe-label-switch { color: #e08080 !important; }
+    .xiaoheihe-label-psn { color: #7a98b5 !important; }
+    .xiaoheihe-sub-psn { color: #6e8ca8 !important; }
+    .xiaoheihe-label-xbox { color: #70a870 !important; }
+    .xiaoheihe-label-epic { color: #a87070 !important; }
