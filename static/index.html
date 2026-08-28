@@ -3891,8 +3891,8 @@ createApp({
           currentPlatformEnvVarName.value = res.data.env_var_name || '';
           currentPlatformSessionError.value = res.data.session_error || '';
         }
-        platformAccountsMap.value[pType] = res.data.account || null;
-        platformReadyMap.value[pType] = res.data.ready != null ? !!res.data.ready : !!res.data.has_env_key;
+        platformAccountsMap.value = { ...platformAccountsMap.value, [pType]: res.data.account || null };
+        platformReadyMap.value = { ...platformReadyMap.value, [pType]: res.data.ready != null ? !!res.data.ready : !!res.data.has_env_key };
 
         // 2. 仅当后端尚未建立会话或未绑定时，才尝试使用本地 localStorage 凭据进行静默激活
         if (!res.data.has_env_key || !res.data.account) {
@@ -4317,12 +4317,15 @@ createApp({
           const prevStatus = (platformSyncStatesMap.value[pType] || {}).status;
           platformSyncStatesMap.value[pType] = res.data;
           
-          if (res.data.status === 'completed' && prevStatus !== 'completed' && syncCompletionNotificationArmed) {
-            syncCompletionNotificationArmed = false;
+          if (res.data.status === 'completed' && prevStatus !== 'completed') {
+            await fetchCurrentPlatformAccount(pType);
             await fetchGames();
             await fetchStats();
-            await fetchCurrentPlatformAccount(pType);
-            showToast(`${pType} 游戏库同步完成！`, 'success');
+            await fetchAllPlatformsReadyStatus();
+            if (syncCompletionNotificationArmed) {
+              syncCompletionNotificationArmed = false;
+              showToast(`${pType} 游戏库同步完成！`, 'success');
+            }
           } else if (res.data.status === 'failed' && prevStatus !== 'failed') {
             const err = (res.data.error_msg || '').toLowerCase();
             if (err.includes('token') || err.includes('授权') || err.includes('expired') || err.includes('unauthorized')) {
@@ -4350,6 +4353,10 @@ createApp({
         if (st !== 'running' && st !== 'syncing') {
           clearInterval(platformSyncTimer);
           platformSyncTimer = null;
+          await fetchCurrentPlatformAccount();
+          await fetchGames();
+          await fetchStats();
+          await fetchAllPlatformsReadyStatus();
           refreshIcons();
         }
       }, 1500);
