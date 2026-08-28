@@ -1,6 +1,6 @@
 import unittest
 
-from app.services.price_service import (
+from app.services.game.price_service import (
     extract_steam_standard_official_price,
     is_missing_official_price,
     is_unwanted_extra_edition,

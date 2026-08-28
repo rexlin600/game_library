@@ -1,132 +1,147 @@
 from datetime import date, datetime
 from typing import Optional, List
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from app.common.enums import (
     HardwareCategoryEnum,
     HardwareStatusEnum,
     HardwareConditionEnum,
-    CurrencyEnum
+    CurrencyEnum,
 )
-from app.common.consts import (
-    DEFAULT_HARDWARE_CATEGORY,
-    DEFAULT_HARDWARE_STATUS,
-    DEFAULT_HARDWARE_CONDITION
-)
+from app.common.consts import DEFAULT_HARDWARE_PURCHASE_CHANNEL, DEFAULT_SOURCE
 
-# --- 硬件刮削候选 Schema ---
+
 class ScrapedHardwareItem(BaseModel):
-    name: str
-    original_name: Optional[str] = None
-    category: HardwareCategoryEnum = HardwareCategoryEnum.CONSOLE
-    brand: str = "Sony"
-    model_version: Optional[str] = None
-    color: Optional[str] = None
-    release_date: Optional[date] = None
-    official_price: Optional[str] = None
-    specs: Optional[str] = None
-    summary: Optional[str] = None
-    cover_url: Optional[str] = None
-    banner_url: Optional[str] = None
-    photos: Optional[str] = None
-    source: Optional[str] = "MANUAL"
-    source_id: Optional[str] = None
+    model_config = ConfigDict(title="硬件刮削候选")
 
-# --- 硬件个人资产 (GameUserHardware / HardwareAsset) Schema ---
+    name: str = Field(..., description="设备名称")
+    original_name: Optional[str] = Field(None, description="官方英文 / 原名")
+    category: HardwareCategoryEnum = Field(default=HardwareCategoryEnum.CONSOLE, description="设备分类")
+    brand: str = Field(default="Sony", description="制造厂商 / 品牌")
+    model_version: Optional[str] = Field(None, description="具体型号版本")
+    color: Optional[str] = Field(None, description="外观颜色")
+    release_date: Optional[date] = Field(None, description="发售日期")
+    official_price: Optional[str] = Field(None, description="官方指导价原文")
+    specs: Optional[str] = Field(None, description="核心规格")
+    summary: Optional[str] = Field(None, description="设备简介")
+    cover_url: Optional[str] = Field(None, description="封面图远程地址")
+    banner_url: Optional[str] = Field(None, description="横幅图远程地址")
+    photos: Optional[str] = Field(None, description="实拍图 URL 列表（JSON 字符串）")
+    source: Optional[str] = Field(default=DEFAULT_SOURCE, description="资料来源")
+    source_id: Optional[str] = Field(None, description="来源侧设备 ID")
+
+
 class HardwareAssetBase(BaseModel):
-    condition: HardwareConditionEnum = Field(default=HardwareConditionEnum.BRAND_NEW, description="成色枚举")
-    purchase_price: float = Field(default=0.0, ge=0.0, description="入手价格 (CNY)")
+    model_config = ConfigDict(title="硬件资产基础字段")
+
+    condition: HardwareConditionEnum = Field(default=HardwareConditionEnum.BRAND_NEW, description="成色")
+    purchase_price: float = Field(default=0.0, ge=0.0, description="入手价格")
     purchase_currency: CurrencyEnum = Field(default=CurrencyEnum.CNY, description="币种")
-    purchase_platform: str = Field(default="京东自营", min_length=1, description="入手渠道")
+    purchase_platform: str = Field(default=DEFAULT_HARDWARE_PURCHASE_CHANNEL, min_length=1, description="入手渠道")
     purchase_date: Optional[date] = Field(None, description="入手日期")
-    serial_number: Optional[str] = Field(None, description="SN序列号")
-    status: HardwareStatusEnum = Field(default=HardwareStatusEnum.ACTIVE, description="服役状态枚举")
-    storage_location: Optional[str] = Field(None, description="收纳/摆放位置")
-    notes: Optional[str] = Field(None, description="体验评语/备忘")
+    serial_number: Optional[str] = Field(None, description="SN 序列号")
+    status: HardwareStatusEnum = Field(default=HardwareStatusEnum.ACTIVE, description="服役状态")
+    storage_location: Optional[str] = Field(None, description="收纳 / 摆放位置")
+    notes: Optional[str] = Field(None, description="体验评语 / 备忘")
+
 
 class HardwareAssetCreate(HardwareAssetBase):
-    pass
+    model_config = ConfigDict(title="新增硬件资产入参")
+
 
 class HardwareAssetUpdate(BaseModel):
-    condition: Optional[HardwareConditionEnum] = None
-    purchase_price: Optional[float] = Field(None, ge=0.0)
-    purchase_currency: Optional[CurrencyEnum] = None
-    purchase_platform: Optional[str] = None
-    purchase_date: Optional[date] = None
-    serial_number: Optional[str] = None
-    status: Optional[HardwareStatusEnum] = None
-    storage_location: Optional[str] = None
-    notes: Optional[str] = None
-    source: Optional[str] = None
-    source_id: Optional[str] = None
+    model_config = ConfigDict(title="更新硬件资产入参")
+
+    condition: Optional[HardwareConditionEnum] = Field(None, description="成色")
+    purchase_price: Optional[float] = Field(None, ge=0.0, description="入手价格")
+    purchase_currency: Optional[CurrencyEnum] = Field(None, description="币种")
+    purchase_platform: Optional[str] = Field(None, description="入手渠道")
+    purchase_date: Optional[date] = Field(None, description="入手日期")
+    serial_number: Optional[str] = Field(None, description="SN 序列号")
+    status: Optional[HardwareStatusEnum] = Field(None, description="服役状态")
+    storage_location: Optional[str] = Field(None, description="收纳 / 摆放位置")
+    notes: Optional[str] = Field(None, description="体验评语 / 备忘")
+    source: Optional[str] = Field(None, description="资料来源")
+    source_id: Optional[str] = Field(None, description="来源侧设备 ID")
+
 
 class HardwareAssetRead(HardwareAssetBase):
-    id: int
-    hardware_id: int
-    created_at: datetime
-    updated_at: datetime
-    is_deleted: int = 0
+    model_config = ConfigDict(from_attributes=True, title="硬件资产详情")
 
-    class Config:
-        from_attributes = True
+    id: int = Field(..., description="资产主键")
+    hardware_id: int = Field(..., description="关联硬件档案 ID")
+    created_at: datetime = Field(..., description="创建时间")
+    updated_at: datetime = Field(..., description="更新时间")
+    is_deleted: int = Field(default=0, description="软删除标记：0 有效，1 已删除")
 
-# --- 硬件主档案 (GameHardware / Hardware) Schema ---
+
 class HardwareBase(BaseModel):
+    model_config = ConfigDict(title="硬件档案基础字段")
+
     name: str = Field(..., min_length=1, max_length=255, description="设备名称")
-    original_name: Optional[str] = Field(None, max_length=255, description="官方英文/原名")
-    category: HardwareCategoryEnum = Field(default=HardwareCategoryEnum.CONSOLE, description="设备分类枚举")
-    brand: str = Field(default="Sony", min_length=1, max_length=100, description="制造厂商/品牌")
+    original_name: Optional[str] = Field(None, max_length=255, description="官方英文 / 原名，首次入库写入后不可修改")
+    category: HardwareCategoryEnum = Field(default=HardwareCategoryEnum.CONSOLE, description="设备分类")
+    brand: str = Field(default="Sony", min_length=1, max_length=100, description="制造厂商 / 品牌")
     model_version: Optional[str] = Field(None, max_length=100, description="具体型号版本")
     color: Optional[str] = Field(None, max_length=50, description="外观颜色")
-    release_date: Optional[date] = None
-    official_price: Optional[str] = None
-    specs: Optional[str] = None
-    summary: Optional[str] = None
-    cover_url: Optional[str] = None
-    banner_url: Optional[str] = None
-    photos: Optional[str] = None
-    source: Optional[str] = "MANUAL"
-    source_id: Optional[str] = None
+    release_date: Optional[date] = Field(None, description="发售日期")
+    official_price: Optional[str] = Field(None, description="官方指导价原文")
+    specs: Optional[str] = Field(None, description="核心规格")
+    summary: Optional[str] = Field(None, description="设备简介")
+    cover_url: Optional[str] = Field(None, description="封面图远程地址")
+    banner_url: Optional[str] = Field(None, description="横幅图远程地址")
+    photos: Optional[str] = Field(None, description="实拍图 URL 列表（JSON 字符串）")
+    source: Optional[str] = Field(default=DEFAULT_SOURCE, description="资料来源")
+    source_id: Optional[str] = Field(None, description="来源侧设备 ID")
+
 
 class HardwareCreate(HardwareBase):
-    asset: HardwareAssetCreate
+    model_config = ConfigDict(title="录入硬件入参")
+
+    asset: HardwareAssetCreate = Field(..., description="绑定的个人资产条目")
+
 
 class HardwareUpdate(BaseModel):
-    name: Optional[str] = None
-    original_name: Optional[str] = None
-    category: Optional[HardwareCategoryEnum] = None
-    brand: Optional[str] = None
-    model_version: Optional[str] = None
-    color: Optional[str] = None
-    release_date: Optional[date] = None
-    official_price: Optional[str] = None
-    specs: Optional[str] = None
-    summary: Optional[str] = None
-    cover_url: Optional[str] = None
-    banner_url: Optional[str] = None
-    photos: Optional[str] = None
-    source: Optional[str] = None
-    source_id: Optional[str] = None
+    model_config = ConfigDict(title="更新硬件档案入参")
+
+    name: Optional[str] = Field(None, description="设备显示名称（可手动修改）")
+    category: Optional[HardwareCategoryEnum] = Field(None, description="设备分类")
+    brand: Optional[str] = Field(None, description="制造厂商 / 品牌")
+    model_version: Optional[str] = Field(None, description="具体型号版本")
+    color: Optional[str] = Field(None, description="外观颜色")
+    release_date: Optional[date] = Field(None, description="发售日期")
+    official_price: Optional[str] = Field(None, description="官方指导价原文")
+    specs: Optional[str] = Field(None, description="核心规格")
+    summary: Optional[str] = Field(None, description="设备简介")
+    cover_url: Optional[str] = Field(None, description="封面图远程地址")
+    banner_url: Optional[str] = Field(None, description="横幅图远程地址")
+    photos: Optional[str] = Field(None, description="实拍图 URL 列表（JSON 字符串）")
+    source: Optional[str] = Field(None, description="资料来源")
+    source_id: Optional[str] = Field(None, description="来源侧设备 ID")
+
 
 class HardwareRead(HardwareBase):
-    id: int
-    cover_local_path: Optional[str] = None
-    banner_local_path: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
-    is_deleted: int = 0
-    assets: List[HardwareAssetRead] = []
+    model_config = ConfigDict(from_attributes=True, title="硬件设备详情")
 
-    class Config:
-        from_attributes = True
+    id: int = Field(..., description="硬件档案主键")
+    cover_local_path: Optional[str] = Field(None, description="封面本地缓存路径")
+    banner_local_path: Optional[str] = Field(None, description="横幅本地缓存路径")
+    created_at: datetime = Field(..., description="创建时间")
+    updated_at: datetime = Field(..., description="更新时间")
+    is_deleted: int = Field(default=0, description="软删除标记：0 有效，1 已删除")
+    assets: List[HardwareAssetRead] = Field(default_factory=list, description="个人资产条目列表")
 
-# 硬件统计 Schema
-class HardwareStats(BaseModel):
-    total_hardware_types: int = 0
-    total_asset_count: int = 0
-    total_investment_cny: float = 0.0
-    active_count: int = 0
-    idle_count: int = 0
-    collected_count: int = 0
-    repairing_count: int = 0
-    sold_count: int = 0
-    by_category: dict = {}
+
+class HardwareListOut(BaseModel):
+    model_config = ConfigDict(title="硬件设备列表")
+
+    items: List[HardwareRead] = Field(default_factory=list, description="硬件设备列表")
+    total: int = Field(..., description="当前筛选结果总条数")
+    page: int = Field(..., description="当前页码，从1开始")
+    page_size: int = Field(..., description="每页条数")
+    total_pages: int = Field(..., description="筛选结果总页数")
+
+
+class HardwareCountsOut(BaseModel):
+    model_config = ConfigDict(title="硬件数量")
+
+    total: int = Field(..., description="硬件设备款数")

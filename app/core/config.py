@@ -23,27 +23,21 @@ class Settings(BaseSettings):
     BANNERS_DIR: Path = STATIC_DIR / "banners"
     SCREENSHOTS_DIR: Path = STATIC_DIR / "screenshots"
     
-    # 数据库配置 (使用 aiosqlite 异步 SQLite)
-    DATABASE_URL: str = f"sqlite+aiosqlite:///{STORAGE_DIR}/game_vault.db"
+    # MySQL 连接配置（也可用 DATABASE_URL 整串覆盖）
+    MYSQL_HOST: str = "127.0.0.1"
+    MYSQL_PORT: int = 3306
+    MYSQL_USER: str = "game_library"
+    MYSQL_PASSWORD: str = "game_library"
+    MYSQL_DATABASE: str = "game_library"
+    DATABASE_URL: str = ""
     
     # IGDB (Twitch Developer) API 凭证
     TWITCH_CLIENT_ID: str = ""
     TWITCH_CLIENT_SECRET: str = ""
     
-    # Steam Web API 官方凭证 (https://steamcommunity.com/dev/apikey)
-    STEAM_WEB_API_KEY: str = ""
-    STEAM_ID64: str = ""
-    STEAM_64_ID: str = ""  # 兼容别名命名，支持在 .env 中直接配置 STEAM_64_ID
-    
     # 通用网络代理配置 (供 Steam, PSN, Xbox, Nintendo, IGDB 同步使用，例如: http://127.0.0.1:7890 或 http://127.0.0.1:7897)
     PROXY_URL: str = ""
     STEAM_PROXY_URL: str = ""  # 兼容旧版配置项
-
-    # PlayStation (PSN) 官方凭证 (64位 NPSSO 字符串: https://ca.account.sony.com/api/v1/ssocookie)
-    PSN_NPSSO_TOKEN: str = ""
-
-    # Xbox 官方 / OpenXBL 接口凭证 (https://xbl.io 或 Microsoft Live Token)
-    XBOX_API_KEY: str = ""
 
     # 同步并发控制参数 (默认 5)
     SYNC_CONCURRENCY: int = 5
@@ -92,6 +86,29 @@ class Settings(BaseSettings):
                 pass
         return super().__getattribute__(name)
 
+    @staticmethod
+    def _require_mysql_async_url(url: str) -> str:
+        if url.lower().startswith("mysql+asyncmy://"):
+            return url
+        raise ValueError("仅支持 MySQL 异步连接（mysql+asyncmy://...）")
+
+    @property
+    def sqlalchemy_database_url(self) -> str:
+        """组装 SQLAlchemy 异步 MySQL 连接串。"""
+        explicit = (self.DATABASE_URL or "").strip()
+        if explicit:
+            return self._require_mysql_async_url(explicit)
+        from urllib.parse import quote_plus
+        user = quote_plus(self.MYSQL_USER or "")
+        password = quote_plus(self.MYSQL_PASSWORD or "")
+        host = (self.MYSQL_HOST or "127.0.0.1").strip()
+        database = (self.MYSQL_DATABASE or "game_library").strip()
+        port = int(self.MYSQL_PORT or 3306)
+        return self._require_mysql_async_url(
+            f"mysql+asyncmy://{user}:{password}@{host}:{port}/{database}"
+            "?charset=utf8mb4"
+        )
+
     @property
     def effective_sync_concurrency(self) -> int:
         self.reload_if_changed()
@@ -105,11 +122,6 @@ class Settings(BaseSettings):
     def effective_proxy_url(self) -> str:
         self.reload_if_changed()
         return (self.PROXY_URL or self.STEAM_PROXY_URL or "").strip()
-
-    @property
-    def effective_steam_id64(self) -> str:
-        self.reload_if_changed()
-        return (self.STEAM_64_ID or self.STEAM_ID64 or "").strip()
 
 settings = Settings()
 

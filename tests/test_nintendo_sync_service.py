@@ -1,6 +1,6 @@
 import unittest
 
-from app.services.nintendo_sync_service import NintendoSyncService, _title_match_key
+from app.services.sync.nintendo_sync_service import NintendoSyncService
 
 
 class NintendoPlayHistoryTests(unittest.TestCase):

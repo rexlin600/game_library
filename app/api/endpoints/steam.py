@@ -1,29 +1,21 @@
-from datetime import datetime
-from typing import Optional, Dict, Any
-from fastapi import APIRouter, HTTPException, Query, Request, Body
+from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
 
-from app.core.config import settings
-from app.services.steam_sync_service import steam_sync_service
+from app.services.sync.steam_sync_service import steam_sync_service
 
 router = APIRouter(prefix="/steam", tags=["Steam 库同步"])
 
-class SteamSyncRequest(BaseModel):
-    steam_id: Optional[str] = None
-    api_key: Optional[str] = None
-
-@router.get("/auth")
+@router.get("/auth", summary="Steam 授权", include_in_schema=True)
 async def steam_openid_auth(request: Request):
-    """发起 Steam 官方 OpenID 2.0 授权登录跳转"""
+    """发起 Steam 官方 OpenID 2.0 授权登录跳转。浏览器跳转，不走 JSON 信封。"""
     base_url = str(request.base_url).rstrip("/")
     return_to = f"{base_url}/api/steam/auth-callback"
     auth_url = steam_sync_service.build_openid_login_url(return_to)
     return RedirectResponse(url=auth_url)
 
-@router.get("/auth-callback")
+@router.get("/auth-callback", summary="Steam 回调", include_in_schema=True)
 async def steam_openid_callback(request: Request):
-    """处理 Steam 官方 OpenID 2.0 回调并完成会话建立"""
+    """处理 Steam 官方 OpenID 2.0 回调并完成会话建立。返回 HTML 页面，不走 JSON 信封。"""
     from fastapi.responses import HTMLResponse
     params = dict(request.query_params)
     steam_id = await steam_sync_service.verify_openid_callback(params)
@@ -41,14 +33,30 @@ async def steam_openid_callback(request: Request):
 </html>""",
             status_code=400
         )
-    
-    # 尝试拉取资料并写入当前会话
-    profile = None
-    try:
-        profile = await steam_sync_service.fetch_player_summary(steam_id)
-    except Exception:
-        pass
-    steam_sync_service.set_active_account(steam_id, profile)
+
+    api_key = steam_sync_service.get_active_api_key()
+    bound = False
+    if api_key:
+        try:
+            profile = await steam_sync_service.fetch_player_summary(steam_id, api_key=api_key) or {}
+            games, games_err = await steam_sync_service.fetch_owned_games(steam_id, api_key=api_key)
+            if games_err and ("无效" in games_err or "未授权" in games_err):
+                steam_sync_service.disconnect()
+            else:
+                profile["total_games_count"] = len(games or [])
+                steam_sync_service.set_active_account(steam_id, api_key, profile)
+                bound = True
+        except Exception:
+            pass
+
+    if bound:
+        heading = "🎮 Steam 授权成功"
+        body = f'已成功连接 SteamID: <strong style="color:#38bdf8;font-family:monospace;">{steam_id}</strong>'
+        hint = "正在返回主页面并刷新状态..."
+    else:
+        heading = "🎮 已取得 SteamID"
+        body = f'SteamID: <strong style="color:#38bdf8;font-family:monospace;">{steam_id}</strong>'
+        hint = "已取得 SteamID，请回到弹窗填写 Web API Key 后绑定"
 
     return HTMLResponse(
         content=f"""<!DOCTYPE html>
@@ -56,9 +64,9 @@ async def steam_openid_callback(request: Request):
 <head><meta charset="utf-8"><title>Steam 授权成功</title></head>
 <body style="font-family: system-ui; text-align: center; padding: 50px; background: #0f172a; color: #fff;">
   <div style="max-width: 420px; margin: 0 auto; background: #1e293b; padding: 30px; border-radius: 16px; border: 1px solid #334155; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
-    <h2 style="color: #60a5fa; margin-top: 0;">🎮 Steam 授权成功</h2>
-    <p style="color: #cbd5e1; font-size: 14px;">已成功连接 SteamID: <strong style="color:#38bdf8;font-family:monospace;">{steam_id}</strong></p>
-    <p style="color: #94a3b8; font-size: 12px; margin-top: 15px;">正在返回主页面并刷新状态...</p>
+    <h2 style="color: #60a5fa; margin-top: 0;">{heading}</h2>
+    <p style="color: #cbd5e1; font-size: 14px;">{body}</p>
+    <p style="color: #94a3b8; font-size: 12px; margin-top: 15px;">{hint}</p>
   </div>
   <script>
     if (window.opener) {{
@@ -71,36 +79,3 @@ async def steam_openid_callback(request: Request):
 </body>
 </html>"""
     )
-
-@router.get("/account")
-async def get_steam_account():
-    """获取当前 Steam 凭证配置状态（来自环境变量或内存）"""
-    has_env_key = bool(settings.STEAM_WEB_API_KEY and settings.STEAM_WEB_API_KEY.strip())
-    state = steam_sync_service.get_sync_state()
-    
-    return {
-        "bound": has_env_key or bool(state.get("total_games")),
-        "has_api_key": has_env_key,
-        "env_var_name": "STEAM_WEB_API_KEY",
-        "account": None
-    }
-
-@router.post("/sync")
-async def start_steam_sync(payload: Optional[SteamSyncRequest] = None):
-    """启动 Steam 数字版游戏库增量对账同步任务（一次性凭证传入）"""
-    steam_id = payload.steam_id if payload else None
-    api_key = payload.api_key if payload else None
-    
-    result = await steam_sync_service.start_sync_task(steam_id, api_key)
-    return result
-
-@router.get("/sync/status")
-async def get_steam_sync_status():
-    """获取当前 Steam 同步任务的实时进度"""
-    return steam_sync_service.get_sync_state()
-
-@router.post("/sync/cancel")
-async def cancel_steam_sync():
-    """取消当前正在运行的同步任务"""
-    steam_sync_service.cancel_sync_task()
-    return {"message": "已发出取消同步指令"}

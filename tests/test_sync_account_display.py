@@ -1,14 +1,13 @@
 import base64
 import json
+import tempfile
 import time
 import unittest
+from pathlib import Path
 
-from app.api.endpoints.sync_platforms import (
-    _account_age_years,
-    _format_sync_date,
-    _steam_short_id,
-)
-from app.services.nintendo_sync_service import NintendoSyncService
+from app.services.sync.nintendo_sync_service import NintendoSyncService
+from app.services.sync.session_store import SyncSessionStore
+from app.utils.sync.account_util import SyncAccountUtil
 
 
 def _make_jwt(exp):
@@ -19,27 +18,27 @@ def _make_jwt(exp):
 
 class FormatSyncDateTests(unittest.TestCase):
     def test_missing_date_is_none_not_today(self):
-        self.assertIsNone(_format_sync_date(None))
-        self.assertIsNone(_format_sync_date(""))
+        self.assertIsNone(SyncAccountUtil.format_sync_date(None))
+        self.assertIsNone(SyncAccountUtil.format_sync_date(""))
 
     def test_iso_datetime_becomes_yyyymmdd(self):
-        self.assertEqual(_format_sync_date("2026-08-01T12:34:56"), "20260801")
+        self.assertEqual(SyncAccountUtil.format_sync_date("2026-08-01T12:34:56"), "20260801")
 
     def test_unparseable_value_is_none(self):
-        self.assertIsNone(_format_sync_date("not-a-date"))
+        self.assertIsNone(SyncAccountUtil.format_sync_date("not-a-date"))
 
 
 class SteamAccountHelperTests(unittest.TestCase):
     def test_short_id_from_steam64(self):
-        self.assertEqual(_steam_short_id("76561197960265729"), "1")
+        self.assertEqual(SyncAccountUtil.steam_short_id("76561197960265729"), "1")
 
     def test_short_id_without_steam64_is_empty(self):
-        self.assertEqual(_steam_short_id(None), "")
-        self.assertEqual(_steam_short_id("abc"), "abc")
+        self.assertEqual(SyncAccountUtil.steam_short_id(None), "")
+        self.assertEqual(SyncAccountUtil.steam_short_id("abc"), "abc")
 
     def test_account_age_missing_is_none(self):
-        self.assertIsNone(_account_age_years(None))
-        self.assertIsNone(_account_age_years(""))
+        self.assertIsNone(SyncAccountUtil.account_age_years(None))
+        self.assertIsNone(SyncAccountUtil.account_age_years(""))
 
 
 class NintendoSessionExpiryTests(unittest.TestCase):
@@ -55,6 +54,21 @@ class NintendoSessionExpiryTests(unittest.TestCase):
         self.assertTrue(NintendoSyncService._session_token_is_expired(""))
         self.assertTrue(NintendoSyncService._session_token_is_expired("not-a-jwt"))
         self.assertTrue(NintendoSyncService._session_token_is_expired("only.one"))
+
+
+class NintendoStoreExpiryTests(unittest.TestCase):
+    def test_expired_session_is_cleared(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        store = SyncSessionStore(Path(tmp.name))
+        store.upsert(
+            "NINTENDO",
+            {"session_token": _make_jwt(int(time.time()) - 30)},
+            {"nickname": "n"},
+        )
+        svc = NintendoSyncService(store=store)
+        self.assertFalse(svc.has_valid_session())
+        self.assertIsNone(store.get("NINTENDO"))
 
 
 if __name__ == "__main__":

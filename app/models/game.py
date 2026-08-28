@@ -9,7 +9,10 @@ from app.common.consts import (
     DEFAULT_REGION,
     DEFAULT_STATUS,
     DEFAULT_CURRENCY,
+    DEFAULT_SOURCE,
+    DEFAULT_ENTRY_TYPE,
 )
+from app.common.enums import SourceEnum
 
 class GameRepo(Base):
     """【game_repo】公共游戏档案信息表"""
@@ -18,7 +21,7 @@ class GameRepo(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     
     # 刮削信息
-    source: Mapped[str] = mapped_column(String(50), default="MANUAL", index=True)                # 数据来源 (如: IGDB, STEAM, RAWG, PSN, XBOX, NINTENDO, EPIC, MANUAL)
+    source: Mapped[str] = mapped_column(String(50), default=DEFAULT_SOURCE, index=True)                # 数据来源 (IGDB / STEAM / RAWG / PSN / XBOX / NINTENDO / EPIC / MANUAL)
     source_id: Mapped[Optional[str]] = mapped_column(String(255), index=True, nullable=True) # 数据来源ID（在 source 内唯一，如 IGDB ID、Steam AppID）
     
     # 游戏信息
@@ -61,6 +64,10 @@ class GameRepo(Base):
         lazy="selectin"
     )
 
+    __table_args__ = (
+        UniqueConstraint("source", "source_id", name="uq_game_repo_source_source_id"),
+    )
+
     @property
     def igdb_id(self) -> Optional[int]:
         if self.source_id and str(self.source_id).isdigit():
@@ -71,8 +78,8 @@ class GameRepo(Base):
     def igdb_id(self, val: Optional[int]):
         if val is not None:
             self.source_id = str(val)
-            if not self.source or self.source == "MANUAL":
-                self.source = "IGDB"
+            if not self.source or self.source == DEFAULT_SOURCE:
+                self.source = SourceEnum.IGDB.value
 
 
 class GameUserRepo(Base):
@@ -98,7 +105,7 @@ class GameUserRepo(Base):
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)                           # 评语 / 备忘录
     
     # 入库方式
-    entry_type: Mapped[str] = mapped_column(String(30), default="manual", index=True)           # 入库方式 (manual: 手动录入/选择, sync: 平台自动同步/匹配)
+    entry_type: Mapped[str] = mapped_column(String(30), default=DEFAULT_ENTRY_TYPE, index=True)           # 入库方式 (manual: 手动录入, sync: 平台自动同步)
     # 同步平台返回的稳定外部 ID。同步对账只能使用它，不能借用公共游戏主档的来源 ID 或标题。
     sync_external_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, index=True)
     
@@ -123,6 +130,3 @@ class GameUserRepo(Base):
     def game_id(self, val: int):
         self.game_repo_id = val
 
-# 别名兼容现有模块引用
-Game = GameRepo
-UserCollection = GameUserRepo

@@ -60,8 +60,10 @@ class PurchaseChannelEnum(str, Enum):
     
     # 官方数字商店
     PS_STORE = "PlayStation Store"
+    PS_PLUS = "PlayStation Plus"
     ESHOP = "Nintendo eShop"
     XBOX_STORE = "Xbox Store"
+    XBOX_GAME_PASS = "Xbox Game Pass"
     STEAM = "Steam"
     
     # PC 及其他分发渠道
@@ -76,6 +78,17 @@ class PurchaseChannelEnum(str, Enum):
     HAITAO = "海外海淘"
     OFFLINE_STORE = "线下电玩实体店"
     OTHER = "其他"
+
+    # 硬件专属渠道（取值与现有库内字符串保持一致）
+    SONY_OFFICIAL = "索尼官方旗舰店"
+    NINTENDO_OFFICIAL = "任天堂官方旗舰店"
+    MICROSOFT_OFFICIAL = "微软官方商城"
+    ROG_OFFICIAL = "ROG 玩家国度官方"
+    STEAM_HARDWARE = "Steam 硬件商店"
+    RAZER_LOGITECH = "雷蛇/罗技官方店"
+    EIGHTBITDO = "八位堂/飞智官方店"
+    HARDWARE_OFFLINE = "线下数码电玩店"
+    GIFT = "朋友赠送"
 
 
 class HardwareCategoryEnum(str, Enum):
@@ -103,3 +116,51 @@ class HardwareConditionEnum(str, Enum):
     VERY_GOOD = "95新/微瑕"
     GOOD = "9成新/正常成色"
     BATTLE_TESTED = "战损/功能完好"
+
+
+class FilterTabEnum(str, Enum):
+    """SPA 游戏墙 / 授权页顶部筛选 Tab。"""
+    PSN = "PSN"
+    SWITCH = "Switch"
+    STEAM = "Steam"
+    XBOX = "Xbox"
+    EPIC = "Epic"
+
+
+class SyncPlatformEnum(str, Enum):
+    """同步 API 使用的平台码（/api/sync/* 的 platform 参数）。"""
+    STEAM = "STEAM"
+    EPIC = "EPIC"
+    PSN = "PSN"
+    XBOX = "XBOX"
+    NINTENDO = "NINTENDO"
+
+
+class SourceEnum(str, Enum):
+    """资料来源 / 刮削源。"""
+    MANUAL = "MANUAL"
+    ALL = "ALL"
+    IGDB = "IGDB"
+    RAWG = "RAWG"
+    PLAYSTATION = "PLAYSTATION"
+    NINTENDO = "NINTENDO"
+    XBOX = "XBOX"
+    STEAM = "STEAM"
+    EPIC = "EPIC"
+    PSN = "PSN"
+
+
+class EntryTypeEnum(str, Enum):
+    """藏品入库方式。"""
+    MANUAL = "manual"
+    SYNC = "sync"
+
+
+class SortByEnum(str, Enum):
+    """游戏列表排序。"""
+    PLAY_HOURS_DESC = "play_hours_desc"
+    CREATED_AT_DESC = "created_at_desc"
+    RELEASE_DATE_DESC = "release_date_desc"
+    PRICE_DESC = "price_desc"
+    TITLE_ASC = "title_asc"
+    TITLE_DESC = "title_desc"

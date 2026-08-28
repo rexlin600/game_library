@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from app.services.steam_sync_service import SteamSyncService
+from app.services.sync.steam_sync_service import SteamSyncService
 
 
 class SteamAppDetailsPriceTests(unittest.IsolatedAsyncioTestCase):
@@ -43,7 +43,7 @@ class SteamAppDetailsPriceTests(unittest.IsolatedAsyncioTestCase):
         client_context.__aenter__ = AsyncMock(return_value=client)
         client_context.__aexit__ = AsyncMock(return_value=None)
 
-        with patch("app.services.steam_sync_service.httpx.AsyncClient", return_value=client_context):
+        with patch("app.services.sync.steam_sync_service.httpx.AsyncClient", return_value=client_context):
             meta = await SteamSyncService().fetch_steam_app_details(1245620)
 
         self.assertEqual(meta["official_price"], "¥298.00")
@@ -58,7 +58,7 @@ class SteamAppDetailsPriceTests(unittest.IsolatedAsyncioTestCase):
         client_context.__aenter__ = AsyncMock(return_value=client)
         client_context.__aexit__ = AsyncMock(return_value=None)
 
-        with patch("app.services.steam_sync_service.httpx.AsyncClient", return_value=client_context):
+        with patch("app.services.sync.steam_sync_service.httpx.AsyncClient", return_value=client_context):
             meta = await SteamSyncService().fetch_steam_app_details(1245620)
 
         self.assertEqual(meta["official_price"], "")

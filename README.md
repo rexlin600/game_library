@@ -7,9 +7,8 @@
 ## ✨ 核心特性
 
 - **🎬 影视 NAS 沉浸式海报墙**：
-  - 响应式设计，完美适配 PC、iPad 与手机移动端。
+  - 桌面 Web 布局：左侧平台侧栏 + 海报墙、详情横幅与资产看板。
   - 支持按平台（PS5、PS4、Switch、Switch 2、Xbox、Steam、Epic 等）、介质（实体光盘/卡带、数字版）、通关状态、游玩状态等维度多重筛选。
-  - 移动端原生级体验：支持下拉释放刷新、侧滑边缘返回、PWA 主屏幕独立 App 体验。
 
 - **📺 硬件设备与资产管理（Hardware Vault）**：
   - 支持游戏主机、掌机、手柄、VR 设备、游戏外设等硬件设备的全生命周期管理。
@@ -38,25 +37,26 @@
 game_library/
 ├── app/                      # Python 核心业务 (FastAPI + SQLAlchemy)
 │   ├── api/                  # 接口路由 (scrape 刮削, games 资产, hardware 硬件, sync 同步, stats 看板)
-│   ├── core/                 # 核心配置 & SQLite 数据库连接
-│   ├── models/               # 数据库模型 (Game, UserCollection, Hardware, HardwareAsset)
+│   ├── core/                 # 核心配置 & MySQL 数据库连接
+│   ├── models/               # 数据库模型 (GameRepo, GameUserRepo, GameHardware, GameUserHardware)
 │   ├── schemas/              # Pydantic 数据验证模型
 │   ├── services/             # 刮削器、多平台同步器、汇率估值与图片本地缓存服务
 │   └── main.py               # FastAPI 服务入口
+├── sql/                      # MySQL 初始化脚本
+│   ├── schema.sql            # 创建数据库与核心表
+│   └── init.sql              # 初始存量数据（可重复导入）
 ├── static/                   # 静态资源与前端单页应用
-│   ├── index.html            # 影视 NAS 响应式海报墙 (Vue 3 + Tailwind + Lucide Icons)
-│   ├── manifest.json         # PWA 主屏幕安装清单
-│   ├── sw.js                 # 离线缓存 Service Worker
+│   ├── index.html            # 影视 NAS 桌面海报墙 (Vue 3 + Tailwind + Lucide Icons)
 │   ├── covers/               # 运行时游戏海报缓存
 │   ├── banners/              # 运行时游戏横幅背景缓存
 │   ├── screenshots/          # 运行时游戏截图缓存
 │   └── hardware/             # 运行时硬件图片缓存
-├── storage/                  # 本地 SQLite 数据库目录 (game_vault.db)
+├── storage/                  # 平台会话与 Epic legendary 缓存目录
 ├── tests/                    # 单元测试与回归测试集
 ├── requirements.txt          # Python 依赖清单
 ├── .env.example              # 环境变量配置模板
 ├── Dockerfile                # Docker 镜像构建文件
-├── docker-compose.yml        # Docker Compose 一键部署配置
+├── docker-compose.yml        # Docker Compose 一键部署配置（含 MySQL）
 └── README.md
 ```
 
@@ -74,14 +74,19 @@ pip install -r requirements.txt
 
 # 2. 复制并编辑配置文件
 cp .env.example .env
-# 编辑 .env，配置 IGDB (Twitch API) 及需要同步的各平台凭据
+# 编辑 .env，配置 MySQL、IGDB 与代理；平台同步在应用内授权
 
-# 3. 启动服务
+# 3. 初始化 MySQL 数据库、表，并导入初始存量数据（需本机已安装并可连接 MySQL）
+mysql -u root -p --default-character-set=utf8mb4 < sql/schema.sql
+mysql -u root -p --default-character-set=utf8mb4 < sql/init.sql
+
+# 4. 启动服务
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 - Web 前端界面：[http://localhost:8000](http://localhost:8000)
-- OpenAPI 交互式接口文档：[http://localhost:8000/api/docs](http://localhost:8000/api/docs)
+- Scalar 接口文档：[http://localhost:8000/docs](http://localhost:8000/docs)
+- OpenAPI JSON：[http://localhost:8000/openapi.json](http://localhost:8000/openapi.json)
 
 ---
 
@@ -91,7 +96,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```bash
 cd game_library
 cp .env.example .env
-# 编辑 .env 配置相关 API 凭据
+# 编辑 .env，配置 MySQL、IGDB 与代理；平台同步在应用内授权
 ```
 
 2. 启动容器：
@@ -111,7 +116,7 @@ docker compose down
 GAME_LIBRARY_PORT=8080 docker compose up -d
 ```
 
-> **数据持久化说明**：数据库保存在 `./storage/` 目录，刮削下载的图片保存在 `./static/` 下的各个资源子目录，容器升级或重启数据不会丢失。
+> **数据持久化说明**：MySQL 数据保存在 Docker volume `mysql_data`（首次启动会依次执行 `sql/schema.sql` 建库建表、`sql/init.sql` 导入存量数据）；平台会话保存在 `./storage/sync_session.json`，Epic Legendary 缓存在 `./storage/epic/`，刮削下载的图片保存在 `./static/` 下的各个资源子目录。容器升级或重启后这些数据不会丢失。若使用外部已有 MySQL，请自行依次执行 `sql/schema.sql` 与 `sql/init.sql`，并在 `.env` 中填写连接信息；同时可去掉 compose 中的 `mysql` 服务与 `MYSQL_HOST: mysql` 覆盖。
 
 ---
 
@@ -121,13 +126,16 @@ GAME_LIBRARY_PORT=8080 docker compose up -d
 
 | 配置项 | 说明 | 必填 |
 | :--- | :--- | :---: |
+| `MYSQL_HOST` | MySQL 主机地址（本地默认 `127.0.0.1`，Compose 内会覆盖为 `mysql`） | 是 |
+| `MYSQL_PORT` | MySQL 端口（默认 `3306`） | 是 |
+| `MYSQL_USER` | MySQL 用户名 | 是 |
+| `MYSQL_PASSWORD` | MySQL 密码 | 是 |
+| `MYSQL_DATABASE` | 数据库名（默认 `game_library`） | 是 |
+| `MYSQL_ROOT_PASSWORD` | Compose 内置 MySQL 的 root 密码 | 仅 Docker 内置 MySQL 时需要 |
+| `DATABASE_URL` | 可选，整串覆盖上面的拆分配置（如 `mysql+asyncmy://user:pass@host:3306/game_library?charset=utf8mb4`） | 否 |
 | `TWITCH_CLIENT_ID` | Twitch 开发者 Client ID（用于 IGDB 游戏元数据刮削） | 是（若需刮削） |
 | `TWITCH_CLIENT_SECRET` | Twitch 开发者 Client Secret | 是（若需刮削） |
 | `PROXY_URL` | HTTP/HTTPS 网络代理地址（如 `http://127.0.0.1:7890`） | 否 |
-| `STEAM_API_KEY` | Steam Web API Key | 同步 Steam 时必填 |
-| `STEAM_ID64` | 用户的 Steam 64 位数字 ID | 同步 Steam 时必填 |
-| `PSN_NPSSO` | PlayStation 官方登录 NPSSO 凭据 | 同步 PSN 时必填 |
-| `XBOX_API_KEY` | OpenXBL / Xbox API 凭据 | 同步 Xbox 时必填 |
 
 ---
 
@@ -135,8 +143,6 @@ GAME_LIBRARY_PORT=8080 docker compose up -d
 
 - **增量对账**：Steam、Epic、PlayStation、Xbox 同步以「平台 + 平台外部游戏 ID」唯一绑定，同名游戏跨平台独立归档。
 - **故障保护**：远端接口异常、网络超时或获取列表为空时，自动跳过删除对账，绝不误删本地藏品；封面下载失败亦保留现有图像。
-- **重置同步平台**：如需从零重建指定四大平台的同步库，可通过 `POST /api/sync/reset-requested-platforms` 执行重置，该操作仅清理自动同步数据，不影响 Nintendo、硬件资产、手工录入藏品与本地图片缓存。
-- **全局重置**：调用 `POST /api/sync/clear-game-library` 可彻底清空所有游戏主档与关联藏品（保留硬件资产与图片文件）。
 
 ---
 
@@ -149,13 +155,4 @@ python -m unittest discover -s tests -v
 # 检查 Python 语法与模块编译
 python -m compileall -q app
 ```
-
----
-
-## 📱 移动端 PWA 安装指引 (iPhone / Android)
-
-- **iOS / iPadOS (Safari)**：
-  在 Safari 中打开应用地址，点击底部分享图标 ➔ 选择 **「添加到主屏幕」**，即可获得无顶栏底栏的纯净独立 App 体验。
-- **Android (Chrome / Edge)**：
-  在浏览器中打开应用地址，点击右上角菜单 ➔ 选择 **「安装应用」** 或 **「添加到主屏幕」**。
 

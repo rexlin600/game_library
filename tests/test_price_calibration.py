@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.models.game import GameRepo, GameUserRepo
-from app.services.price_calibration_service import PriceCalibrationService
+from app.services.game.price_calibration_service import PriceCalibrationService
 
 
 class PriceCalibrationTests(unittest.IsolatedAsyncioTestCase):
@@ -44,7 +44,7 @@ class PriceCalibrationTests(unittest.IsolatedAsyncioTestCase):
             reference_price=0.0,
             is_deleted=0,
         )
-        with patch("app.services.price_calibration_service.fetch_steam_appdetails_price", new=AsyncMock(return_value="¥298.00")):
+        with patch("app.services.game.price_calibration_service.fetch_steam_appdetails_price", new=AsyncMock(return_value="¥298.00")):
             official_price, cny = await service.calibrate_single_game(game, [col])
 
         self.assertEqual(official_price, "¥298.00")
@@ -67,7 +67,7 @@ class PriceCalibrationTests(unittest.IsolatedAsyncioTestCase):
             reference_price=0.0,
             is_deleted=0,
         )
-        with patch("app.services.price_calibration_service.resolve_official_store_price", new=AsyncMock(return_value="¥198.00")):
+        with patch("app.services.game.price_calibration_service.resolve_official_store_price", new=AsyncMock(return_value="¥198.00")):
             official_price, cny = await service.calibrate_single_game(game, [col])
 
         self.assertEqual(official_price, "¥198.00")

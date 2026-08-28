@@ -1,4 +1,29 @@
 services:
+  mysql:
+    image: mysql:8.0
+    container_name: game_library_mysql
+    restart: unless-stopped
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-game_library}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-game_library}
+      MYSQL_USER: ${MYSQL_USER:-game_library}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-game_library}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/02-init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-game_library}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
   game-library:
     build: .
     container_name: game_library
@@ -18,8 +43,15 @@ services:
       - .env
     environment:
       XDG_CONFIG_HOME: /app/storage/epic
+      MYSQL_HOST: mysql
+    depends_on:
+      mysql:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/stats/dashboard', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3
+
+volumes:
+  mysql_data:

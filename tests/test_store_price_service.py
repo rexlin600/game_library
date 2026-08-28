@@ -1,6 +1,6 @@
 import unittest
 
-from app.services.store_price_service import (
+from app.services.scrape.store_price_service import (
     expand_nintendo_search_titles,
     extract_nintendo_standard_official_price,
     extract_psn_standard_official_price,
@@ -151,7 +151,7 @@ class StorePriceParseTests(unittest.TestCase):
         )
 
     def test_known_free_games_detection(self):
-        from app.services.store_price_service import is_known_free_game
+        from app.services.scrape.store_price_service import is_known_free_game
         self.assertTrue(is_known_free_game("Counter-Strike 2"))
         self.assertTrue(is_known_free_game("PUBG: BATTLEGROUNDS"))
         self.assertTrue(is_known_free_game("Apex Legends"))

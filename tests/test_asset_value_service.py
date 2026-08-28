@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace
 
-from app.services.asset_value_service import sum_reference_value_cny
+from app.services.game.price_service import sum_reference_value_cny
 
 
 class AssetValueServiceTests(unittest.TestCase):

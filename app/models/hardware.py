@@ -6,7 +6,10 @@ from app.core.database import Base
 from app.common.consts import (
     DEFAULT_HARDWARE_CATEGORY,
     DEFAULT_HARDWARE_STATUS,
-    DEFAULT_HARDWARE_CONDITION
+    DEFAULT_HARDWARE_CONDITION,
+    DEFAULT_HARDWARE_PURCHASE_CHANNEL,
+    DEFAULT_CURRENCY,
+    DEFAULT_SOURCE,
 )
 
 class GameHardware(Base):
@@ -16,7 +19,7 @@ class GameHardware(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     
     # 刮削信息
-    source: Mapped[str] = mapped_column(String(50), default="MANUAL", index=True)                # 硬件来源 (如: MANUAL, RAWG, OFFICIAL)
+    source: Mapped[str] = mapped_column(String(50), default=DEFAULT_SOURCE, index=True)                # 硬件来源 (MANUAL / RAWG / OFFICIAL)
     source_id: Mapped[Optional[str]] = mapped_column(String(255), unique=True, index=True, nullable=True) # 硬件来源ID（唯一值）
     
     # 基本信息
@@ -59,9 +62,9 @@ class GameUserHardware(Base):
     game_hardware_id: Mapped[int] = mapped_column(ForeignKey("game_hardware.id", ondelete="CASCADE"), index=True)
 
     # 基本信息
-    purchase_platform: Mapped[str] = mapped_column(String(100), default="京东自营")              # 入手渠道
+    purchase_platform: Mapped[str] = mapped_column(String(100), default=DEFAULT_HARDWARE_PURCHASE_CHANNEL)              # 入手渠道
     purchase_price: Mapped[float] = mapped_column(Float, default=0.0)                           # 入手价格
-    purchase_currency: Mapped[str] = mapped_column(String(10), default="CNY")                   # 货币单位
+    purchase_currency: Mapped[str] = mapped_column(String(10), default=DEFAULT_CURRENCY)                   # 货币单位
     purchase_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)                  # 入手日期
     condition: Mapped[str] = mapped_column(String(50), default=DEFAULT_HARDWARE_CONDITION)      # 成色 (全新未拆, 99新/仅拆封, 95新, etc.)
     serial_number: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)            # 序列号 / SN 码
@@ -87,6 +90,3 @@ class GameUserHardware(Base):
         self.game_hardware_id = val
 
 
-# 别名兼容现有模块引用
-Hardware = GameHardware
-HardwareAsset = GameUserHardware

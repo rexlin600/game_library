@@ -7,6 +7,9 @@ from fastapi.responses import FileResponse
 
 from app.core.config import settings
 from app.core.database import init_db
+from app.core.exceptions import register_exception_handlers
+from app.core.openapi import OPENAPI_DESCRIPTION, OPENAPI_TAGS, OPENAPI_URL, docs_router
+from app.core.request_id import RequestIdASGIMiddleware
 from app.core.sync_logging import configure_application_logging
 from app.api.router import api_router
 
@@ -14,15 +17,17 @@ configure_application_logging()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # 启动时自动初始化 SQLite 数据库
+    # 启动时确认 MySQL 连接，并按模型补齐缺失的表
     await init_db()
+    from app.services.sync.session_store import sync_session_store
+    sync_session_store.migrate_if_needed()
     print("🚀 [Game Library NAS] 数据库初始化就绪")
 
     async def _auto_calibrate_prices_bg():
         await asyncio.sleep(2.0)
         try:
             from app.core.database import AsyncSessionLocal
-            from app.services.price_calibration_service import price_calibration_service
+            from app.services.game.price_calibration_service import price_calibration_service
             async with AsyncSessionLocal() as db:
                 res = await price_calibration_service.calibrate_zero_prices(db)
                 if res.get("updated", 0) > 0:
@@ -30,17 +35,25 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             print(f"⚠️ [Game Library NAS] 自动校准价格后台任务异常: {e}")
 
-    asyncio.create_task(_auto_calibrate_prices_bg())
+    _start_background_price_calibration(_auto_calibrate_prices_bg)
     yield
     print("🛑 [Game Library NAS] 服务已停止")
 
+
+def _start_background_price_calibration(coro_factory):
+    asyncio.create_task(coro_factory())
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
-    docs_url=f"{settings.API_V1_STR}/docs",
-    redoc_url=f"{settings.API_V1_STR}/redoc",
-    lifespan=lifespan
+    description=OPENAPI_DESCRIPTION,
+    openapi_url=OPENAPI_URL,
+    openapi_tags=OPENAPI_TAGS,
+    docs_url=None,
+    redoc_url=None,
+    lifespan=lifespan,
 )
+
+app.add_middleware(RequestIdASGIMiddleware)
 
 # 允许跨域
 app.add_middleware(
@@ -51,22 +64,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+register_exception_handlers(app)
+
 # 挂载静态资源目录 (前端页面、图标、海报缓存)
 app.mount("/static", StaticFiles(directory=settings.STATIC_DIR), name="static")
 
-# 挂载 API 路由
+# 挂载 Scalar 文档与 API 路由
+app.include_router(docs_router)
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
-# 挂载 PWA 与单页根路由
-@app.get("/manifest.json")
-async def get_manifest():
-    return FileResponse(settings.STATIC_DIR / "manifest.json", media_type="application/json", headers={"Cache-Control": "no-store"})
-
-@app.get("/sw.js")
-async def get_sw():
-    return FileResponse(settings.STATIC_DIR / "sw.js", media_type="application/javascript", headers={"Cache-Control": "no-store"})
-
-@app.get("/")
+# 挂载单页根路由
+@app.get("/", include_in_schema=False)
 async def serve_index():
     return FileResponse(settings.STATIC_DIR / "index.html", headers={"Cache-Control": "no-store"})
 
