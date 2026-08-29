@@ -9,6 +9,9 @@ engine = create_async_engine(
     future=True,
     pool_pre_ping=True,
     pool_recycle=3600,
+    # 多平台可并行同步，各自占用连接；提高池容量避免互相等待
+    pool_size=10,
+    max_overflow=20,
     connect_args={"connect_timeout": 10},
 )
 

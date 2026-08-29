@@ -150,7 +150,7 @@ GAME_LIBRARY_PORT=8080 docker compose up -d
 | `TWITCH_CLIENT_ID` | Twitch 开发者 Client ID（用于 IGDB 游戏元数据刮削） | 是（若需刮削） |
 | `TWITCH_CLIENT_SECRET` | Twitch 开发者 Client Secret | 是（若需刮削） |
 | `PROXY_URL` | HTTP/HTTPS 网络代理地址（如 `http://127.0.0.1:7890`），供 Steam / PSN / Xbox / Nintendo / Epic / IGDB 访问 | 否 |
-| `SYNC_CONCURRENCY` | 平台同步时的并发请求数（默认 `5`，有效范围 1–20） | 否 |
+| `SYNC_CONCURRENCY` | 每个平台同步任务内的并发请求数（默认 `5`，有效范围 1–20）。多平台可同时同步，各自独立占用该配额，互不抢占 | 否 |
 | `BACKEND_CORS_ORIGINS` | 跨域白名单（默认 `["*"]`） | 否 |
 
 平台账号（Steam / PSN / Xbox / Nintendo / Epic）**不要**写入 `.env`，请在 Web 界面「平台同步」页完成授权；凭据持久化到 `storage/sync_session.json`。首次启动时，若存在旧版 `.env` 平台字段或 `storage/*_session.json`，会自动迁移到 `sync_session.json`。

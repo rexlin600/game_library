@@ -183,6 +183,7 @@ export function createAppSetup() {
     platformReadyMap: state.platformReadyMap,
     isCurrentPlatformReadyToSync: state.isCurrentPlatformReadyToSync,
     isPlatformBindingInProgress: state.isPlatformBindingInProgress,
+    isPlatformSyncing: state.isPlatformSyncing,
     fetchAllPlatformsReadyStatus: state.fetchAllPlatformsReadyStatus,
     psnTokenInput: state.psnTokenInput,
     xboxApiKeyInput: state.xboxApiKeyInput,

@@ -35,8 +35,8 @@ class GameRepo(Base):
     summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)                         # 游戏剧情介绍与世界观
     
     # 制作信息
-    developer: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)               # 游戏制作厂商
-    publisher: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)               # 游戏发行厂商
+    developer: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)               # 游戏制作厂商（Steam 等来源可能拼接多家工作室）
+    publisher: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)               # 游戏发行厂商（Steam 等来源可能拼接多家发行商）
     director: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)                 # 制作人 / 游戏总监
     protagonist: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)              # 核心主角 / 领衔人物
     franchise: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)                # 所属系列 / 宇宙

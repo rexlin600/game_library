@@ -217,3 +217,48 @@ class SyncApiContractTests(unittest.TestCase):
                 )
             else:
                 sync_session_store.clear("STEAM")
+
+    def test_concurrent_run_different_platforms_are_independent(self):
+        """不同平台可同时启动同步，互不阻塞；各自返回 started。"""
+        steam_started = {"status": "started", "message": "ok", "state": {"status": "running"}}
+        epic_started = {"status": "started", "message": "ok", "state": {"status": "running"}}
+        with patch(
+            "app.services.sync.strategies.steam.steam_sync_service.get_active_steam_id",
+            return_value="76561197960265729",
+        ), patch(
+            "app.services.sync.strategies.steam.steam_sync_service.get_active_api_key",
+            return_value="test-key",
+        ), patch(
+            "app.services.sync.strategies.steam.steam_sync_service.start_sync_task",
+            new_callable=AsyncMock,
+            return_value=steam_started,
+        ) as steam_run, patch(
+            "app.services.sync.strategies.epic.epic_sync_service.has_valid_session",
+            new_callable=AsyncMock,
+            return_value=True,
+        ), patch(
+            "app.services.sync.strategies.epic.epic_sync_service.start_sync_task",
+            new_callable=AsyncMock,
+            return_value=epic_started,
+        ) as epic_run, patch(
+            "app.services.sync.strategies.steam.steam_sync_service.get_sync_state",
+            return_value={"status": "running", "processed": 1},
+        ), patch(
+            "app.services.sync.strategies.epic.epic_sync_service.get_sync_state",
+            return_value={"status": "running", "processed": 2},
+        ):
+            steam_res = self.client.post("/api/sync/run", json={"platform": "STEAM"})
+            epic_res = self.client.post("/api/sync/run", json={"platform": "EPIC"})
+            self.assertEqual(steam_res.status_code, 200)
+            self.assertEqual(epic_res.status_code, 200)
+            self.assertEqual(steam_res.json()["data"]["status"], "started")
+            self.assertEqual(epic_res.json()["data"]["status"], "started")
+            steam_run.assert_awaited_once()
+            epic_run.assert_awaited_once()
+
+            steam_status = self.client.get("/api/sync/run/STEAM")
+            epic_status = self.client.get("/api/sync/run/EPIC")
+            self.assertEqual(steam_status.status_code, 200)
+            self.assertEqual(epic_status.status_code, 200)
+            self.assertEqual(steam_status.json()["data"]["status"], "running")
+            self.assertEqual(epic_status.json()["data"]["status"], "running")

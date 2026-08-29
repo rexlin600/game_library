@@ -100,7 +100,7 @@ class SteamSyncService:
     def __init__(self):
         self._sync_task: Optional[asyncio.Task] = None
         self._sync_state: Dict[str, Any] = {
-            "status": "idle",       # idle | syncing | completed | failed | cancelled
+            "status": "idle",       # idle | running | completed | failed | cancelled
             "total_games": 0,
             "processed": 0,
             "new_added": 0,
@@ -455,8 +455,12 @@ class SteamSyncService:
 
     async def start_sync_task(self, steam_id: Optional[str] = None, api_key: Optional[str] = None):
         """启动后台数字版增量对账同步任务 (支持断点重试与实时进度追踪)"""
-        if self._sync_state["status"] == "syncing" or self._sync_state["status"] == "running":
-            return {"message": "当前已有同步任务正在进行中", "state": self._sync_state}
+        if self._sync_state["status"] in ("syncing", "running"):
+            return {
+                "status": "already_running",
+                "message": "已有 Steam 任务正在同步中",
+                "state": self._sync_state,
+            }
 
         effective_steam_id = (steam_id or "").strip() or (self.get_active_steam_id() or "")
         effective_key = (api_key or self.get_active_api_key() or "").strip()
@@ -465,7 +469,7 @@ class SteamSyncService:
             return {"status": "error", "message": f"未提供 SteamID。{AUTH_RETRY_HINT}"}
 
         self._sync_state = {
-            "status": "syncing",
+            "status": "running",
             "total_games": 0,
             "processed": 0,
             "new_added": 0,

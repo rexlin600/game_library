@@ -25,8 +25,8 @@ CREATE TABLE IF NOT EXISTS `game_repo` (
   `genres` TEXT DEFAULT NULL COMMENT '游戏类型 JSON 数组或逗号分隔标签',
   `critic_rating` DOUBLE DEFAULT NULL COMMENT 'MC评分 / 媒体综合评分（0-100）',
   `summary` TEXT DEFAULT NULL COMMENT '游戏剧情介绍与世界观',
-  `developer` VARCHAR(150) DEFAULT NULL COMMENT '游戏制作厂商',
-  `publisher` VARCHAR(150) DEFAULT NULL COMMENT '游戏发行厂商',
+  `developer` VARCHAR(500) DEFAULT NULL COMMENT '游戏制作厂商（Steam 等来源可能拼接多家工作室）',
+  `publisher` VARCHAR(500) DEFAULT NULL COMMENT '游戏发行厂商（Steam 等来源可能拼接多家发行商）',
   `director` VARCHAR(150) DEFAULT NULL COMMENT '制作人 / 游戏总监',
   `protagonist` VARCHAR(150) DEFAULT NULL COMMENT '核心主角 / 领衔人物',
   `franchise` VARCHAR(150) DEFAULT NULL COMMENT '所属系列 / 宇宙',
@@ -145,14 +145,3 @@ CREATE TABLE IF NOT EXISTS `game_user_hardware` (
   CONSTRAINT `fk_game_user_hardware_hardware_id`
     FOREIGN KEY (`game_hardware_id`) REFERENCES `game_hardware` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户拥有的硬件资产与设备表';
-
--- ---------------------------------------------------------------------------
--- 增量索引（已有库升级时执行；索引已存在则跳过对应语句）
--- 用途：加速详情页同标题关联、列表默认排序、游戏批量软删
--- ---------------------------------------------------------------------------
--- ALTER TABLE `game_repo`
---   ADD INDEX `ix_game_repo_title_is_deleted` (`title`, `is_deleted`),
---   ADD INDEX `ix_game_repo_is_deleted_id` (`is_deleted`, `id`);
---
--- ALTER TABLE `game_user_repo`
---   ADD INDEX `ix_game_user_repo_game_repo_id_is_deleted` (`game_repo_id`, `is_deleted`);

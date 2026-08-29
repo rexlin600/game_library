@@ -85,8 +85,22 @@ const resolveConfirmation = (approved) => {
 };
 const currentPlatformSessionError = ref('');
 let platformSyncTimer = null;
-// 仅为本次点击“立即同步”发起的任务展示完成通知，不能把历史完成状态当作新结果。
-let syncCompletionNotificationArmed = false;
+let platformSyncPollInFlight = false;
+// 按平台标记：仅对本次点击「立即同步」发起的任务展示完成 Toast，避免历史完成态误报。
+const syncCompletionNotificationArmedMap = Object.create(null);
+
+const isPlatformSyncActiveStatus = (status) => status === 'running' || status === 'syncing';
+
+const listActiveSyncPlatforms = () =>
+  Object.entries(platformSyncStatesMap.value || {})
+    .filter(([, state]) => isPlatformSyncActiveStatus((state || {}).status))
+    .map(([pType]) => pType);
+
+/** 判断指定平台（同步码或 UI tab 标签）是否正在后台同步 */
+const isPlatformSyncing = (pTypeOrTab) => {
+  const code = resolveSyncPlatformCode(pTypeOrTab) || String(pTypeOrTab || '').toUpperCase();
+  return isPlatformSyncActiveStatus((platformSyncStatesMap.value[code] || {}).status);
+};
 
 const platformReadyMap = ref({
   STEAM: false,
@@ -255,9 +269,8 @@ const applyPlatformAccountEnvelope = (pType, data) => {
   platformReadyMap.value = { ...platformReadyMap.value, [pType]: payload.ready != null ? !!payload.ready : !!payload.has_env_key };
   if (payload.sync_state && payload.sync_state.status) {
     platformSyncStatesMap.value = { ...platformSyncStatesMap.value, [pType]: payload.sync_state };
-    const st = payload.sync_state.status;
-    if ((st === 'running' || st === 'syncing') && !platformSyncTimer) {
-      pollCurrentPlatformSyncStatus();
+    if (isPlatformSyncActiveStatus(payload.sync_state.status)) {
+      ensureActivePlatformSyncPolling();
     }
   }
 };
@@ -307,7 +320,6 @@ const openCurrentPlatformSyncModal = (targetPlatform) => {
   closeAllDrawers();
   const p = getPlatformDisplayLabel(targetPlatform || selectedPlatform.value || 'Steam');
   authPlatformTab.value = p;
-  syncCompletionNotificationArmed = false;
   steamIdInput.value = '';
   steamApiKeyInput.value = '';
   steamAuthorizationFeedback.value = null;
@@ -321,20 +333,18 @@ const openCurrentPlatformSyncModal = (targetPlatform) => {
   platformSyncModalLoading.value = true;
   nextTick(() => refreshIcons());
 
-  // 2. 再异步请求该平台的授权与账号信息
+  // 2. 再异步请求该平台的授权与账号信息（其它平台若在同步，轮询继续跑）
   Promise.all([fetchCurrentPlatformAccount()])
     .finally(() => {
       platformSyncModalLoading.value = false;
+      if (listActiveSyncPlatforms().length) ensureActivePlatformSyncPolling();
       nextTick(() => refreshIcons());
     });
 };
 
 const closePlatformSyncModal = () => {
   showPlatformSyncModal.value = false;
-  syncCompletionNotificationArmed = false;
-  if (platformSyncTimer) clearInterval(platformSyncTimer);
-  platformSyncTimer = null;
-  resetPlatformSyncState();
+  // 关闭弹窗不打断各平台后台同步，也不清空进度状态；轮询继续直到全部结束
 };
 
 const psnTokenInput = ref('');
@@ -561,18 +571,29 @@ const startCurrentPlatformSync = async () => {
     return;
   }
   const pType = currentPlatformSyncType.value;
+  if (isPlatformSyncActiveStatus((platformSyncStatesMap.value[pType] || {}).status)) {
+    ensureActivePlatformSyncPolling();
+    return;
+  }
   try {
     await axios.post(`${API_BASE}/sync/run`, {
       platform: pType
     });
-    platformSyncState.value = { ...createIdlePlatformSyncState(), status: 'running' };
-    syncCompletionNotificationArmed = true;
-    pollCurrentPlatformSyncStatus();
+    platformSyncStatesMap.value = {
+      ...platformSyncStatesMap.value,
+      [pType]: { ...createIdlePlatformSyncState(), status: 'running' }
+    };
+    syncCompletionNotificationArmedMap[pType] = true;
+    // 多平台可并行：只保证有一个共享轮询覆盖所有 running 平台
+    ensureActivePlatformSyncPolling();
   } catch (e) {
-    platformSyncState.value = {
-      ...platformSyncState.value,
-      status: 'failed',
-      error_msg: apiFailMsg(e, '启动同步失败')
+    platformSyncStatesMap.value = {
+      ...platformSyncStatesMap.value,
+      [pType]: {
+        ...(platformSyncStatesMap.value[pType] || createIdlePlatformSyncState()),
+        status: 'failed',
+        error_msg: apiFailMsg(e, '启动同步失败')
+      }
     };
   }
 };
@@ -581,32 +602,34 @@ const fetchCurrentPlatformSyncStatus = async (includeFinished = false, targetPla
   try {
     const pType = targetPlatformType || currentPlatformSyncType.value;
     const res = await axios.get(`${API_BASE}/sync/run/${pType}`);
-    const isActive = res.data.status === 'running' || res.data.status === 'syncing';
-    
-    // 如果任务处于运行中，确保前端轮询定时器正在工作
-    if (isActive && !platformSyncTimer) {
-      pollCurrentPlatformSyncStatus();
+    const isActive = isPlatformSyncActiveStatus(res.data.status);
+
+    if (isActive) {
+      ensureActivePlatformSyncPolling();
     }
 
     if (includeFinished || isActive) {
       const prevStatus = (platformSyncStatesMap.value[pType] || {}).status;
-      platformSyncStatesMap.value[pType] = res.data;
-      
+      platformSyncStatesMap.value = { ...platformSyncStatesMap.value, [pType]: res.data };
+
       if (res.data.status === 'completed' && prevStatus !== 'completed') {
         await fetchCurrentPlatformAccount(pType);
         if (currentView.value === 'home' || currentView.value === 'detail') {
           await fetchGames();
         }
         await fetchStats();
-        if (syncCompletionNotificationArmed) {
-          syncCompletionNotificationArmed = false;
+        if (syncCompletionNotificationArmedMap[pType]) {
+          delete syncCompletionNotificationArmedMap[pType];
           showToast(`${pType} 游戏库同步完成！`, 'success');
         }
       } else if (res.data.status === 'failed' && prevStatus !== 'failed') {
+        delete syncCompletionNotificationArmedMap[pType];
         const err = (res.data.error_msg || '').toLowerCase();
         if (err.includes('token') || err.includes('授权') || err.includes('expired') || err.includes('unauthorized')) {
           await fetchCurrentPlatformAccount(pType);
         }
+      } else if (res.data.status === 'cancelled') {
+        delete syncCompletionNotificationArmedMap[pType];
       }
     }
     return res.data;
@@ -615,18 +638,39 @@ const fetchCurrentPlatformSyncStatus = async (includeFinished = false, targetPla
   }
 };
 
-const pollCurrentPlatformSyncStatus = () => {
-  if (platformSyncTimer) clearInterval(platformSyncTimer);
+/**
+ * 轮询所有正在同步的平台（互不影响）。
+ * 切 tab / 关弹窗都不会中断其它平台的进度跟踪。
+ */
+const ensureActivePlatformSyncPolling = () => {
+  if (platformSyncTimer) return;
   platformSyncTimer = setInterval(async () => {
-    await fetchCurrentPlatformSyncStatus(true);
-    const st = platformSyncState.value.status;
-    if (st !== 'running' && st !== 'syncing') {
-      clearInterval(platformSyncTimer);
-      platformSyncTimer = null;
-      refreshIcons();
+    if (platformSyncPollInFlight) return;
+    platformSyncPollInFlight = true;
+    try {
+      const active = listActiveSyncPlatforms();
+      if (!active.length) {
+        clearInterval(platformSyncTimer);
+        platformSyncTimer = null;
+        refreshIcons();
+        return;
+      }
+      await Promise.all(active.map((pType) => fetchCurrentPlatformSyncStatus(true, pType)));
+      if (!listActiveSyncPlatforms().length) {
+        clearInterval(platformSyncTimer);
+        platformSyncTimer = null;
+        refreshIcons();
+      }
+    } finally {
+      platformSyncPollInFlight = false;
     }
   }, 1500);
 };
+
+// 兼容旧调用名
+const pollCurrentPlatformSyncStatus = ensureActivePlatformSyncPolling;
+/** @deprecated 使用 syncCompletionNotificationArmedMap；保留别名避免解构报错 */
+const syncCompletionNotificationArmed = syncCompletionNotificationArmedMap;
 
 const formatSyncDate = (dtStr) => {
   if (!dtStr) return '从未同步';
@@ -662,6 +706,6 @@ const accountInitial = (value) => {
 
 
   return {
-    accountInitial, accountNumber, accountText, applyPlatformAccountEnvelope, authorizeAndOpenExternal, closePlatformSyncModal, confirmation, connectEpicAccount, connectNintendoAccount, connectSteamAccount, createIdlePlatformSyncState, currentPlatformAccount, currentPlatformSessionError, currentPlatformSyncType, epicAuthorizationCode, epicAuthorizationFeedback, epicAuthorizationInput, epicConnecting, fetchAllPlatformsReadyStatus, fetchCurrentPlatformAccount, fetchCurrentPlatformSyncStatus, formatSyncDate, getPlatformDisplayLabel, isCurrentPlatformReadyToSync, isPlatformBindingInProgress, loadAuthSurface, nintendoAuthorizationFeedback, nintendoAuthorizationLoading, nintendoAuthorizationUrl, nintendoConnecting, nintendoRedirectUrl, nintendoSessionId, nintendoSessionInput, openAuthViewForPlatform, openCurrentPlatformSyncModal, openEpicAuthorization, openExternalAuthorization, openNintendoAuthorization, openXboxAuthorization, platformAccountsMap, platformReadyMap, platformSyncModalLoading, platformSyncProgressPercent, platformSyncState, platformSyncStatesMap, platformSyncSummary, platformSyncTimer, pollCurrentPlatformSyncStatus, psnConnecting, psnTokenInput, requestConfirmation, resetPlatformSyncState, resolveConfirmation, setPlatformSyncFailure, showPlatformSyncModal, startCurrentPlatformSync, steamApiKeyInput, steamAuthorizationFeedback, steamConnecting, steamIdInput, submitNintendoTokenAndSync, submitPsnTokenAndSync, submitSteamIdAndSync, submitXboxKeyAndSync, syncCompletionNotificationArmed, unbindCurrentPlatformAccount, xboxApiKeyInput, xboxConnecting
+    accountInitial, accountNumber, accountText, applyPlatformAccountEnvelope, authorizeAndOpenExternal, closePlatformSyncModal, confirmation, connectEpicAccount, connectNintendoAccount, connectSteamAccount, createIdlePlatformSyncState, currentPlatformAccount, currentPlatformSessionError, currentPlatformSyncType, ensureActivePlatformSyncPolling, epicAuthorizationCode, epicAuthorizationFeedback, epicAuthorizationInput, epicConnecting, fetchAllPlatformsReadyStatus, fetchCurrentPlatformAccount, fetchCurrentPlatformSyncStatus, formatSyncDate, getPlatformDisplayLabel, isCurrentPlatformReadyToSync, isPlatformBindingInProgress, isPlatformSyncing, loadAuthSurface, nintendoAuthorizationFeedback, nintendoAuthorizationLoading, nintendoAuthorizationUrl, nintendoConnecting, nintendoRedirectUrl, nintendoSessionId, nintendoSessionInput, openAuthViewForPlatform, openCurrentPlatformSyncModal, openEpicAuthorization, openExternalAuthorization, openNintendoAuthorization, openXboxAuthorization, platformAccountsMap, platformReadyMap, platformSyncModalLoading, platformSyncProgressPercent, platformSyncState, platformSyncStatesMap, platformSyncSummary, platformSyncTimer, pollCurrentPlatformSyncStatus, psnConnecting, psnTokenInput, requestConfirmation, resetPlatformSyncState, resolveConfirmation, setPlatformSyncFailure, showPlatformSyncModal, startCurrentPlatformSync, steamApiKeyInput, steamAuthorizationFeedback, steamConnecting, steamIdInput, submitNintendoTokenAndSync, submitPsnTokenAndSync, submitSteamIdAndSync, submitXboxKeyAndSync, syncCompletionNotificationArmed, syncCompletionNotificationArmedMap, unbindCurrentPlatformAccount, xboxApiKeyInput, xboxConnecting
   };
 }
