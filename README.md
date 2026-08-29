@@ -60,6 +60,8 @@ game_library/
 ├── tests/                    # 单元测试与回归测试集
 ├── requirements.txt          # Python 依赖清单
 ├── .env.example              # 环境变量配置模板
+├── start-local.sh            # 本地 Python 开发启动（热重载）
+├── start.sh                  # Docker Compose 一键部署启动
 ├── Dockerfile                # Docker 镜像构建文件
 ├── docker-compose.yml        # Docker Compose 一键部署配置（含 MySQL）
 └── README.md
@@ -85,8 +87,11 @@ cp .env.example .env
 mysql -u root -p --default-character-set=utf8mb4 < sql/schema.sql
 
 # 4. 启动服务（启动时会再次校验连接，并按模型补齐缺失的表）
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+./start-local.sh
+# 等价于: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
+
+> `start-local.sh` 会自动补齐 `.env`（若不存在）、创建 `storage` / 媒体缓存目录，并在缺少依赖时安装 `requirements.txt`。端口可用 `GAME_LIBRARY_PORT=8080 ./start-local.sh` 覆盖。
 
 - Web 前端界面：[http://localhost:8000](http://localhost:8000)
 - Scalar 接口文档：[http://localhost:8000/docs](http://localhost:8000/docs)
@@ -107,7 +112,10 @@ cp .env.example .env
 
 2. 启动容器：
 ```bash
-docker compose up -d --build
+./start.sh
+# 等价于: docker compose up -d --build
+# 指定端口: GAME_LIBRARY_PORT=8080 ./start.sh
+# 跳过重建: BUILD=0 ./start.sh
 ```
 
 3. 常用管理命令：
