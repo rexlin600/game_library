@@ -50,8 +50,12 @@ async def create_game(payload: GameCreate, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/{game_id}", response_model=ApiResponse[GameDetailOut], summary="游戏详情")
-async def get_game_detail(game_id: int, db: AsyncSession = Depends(get_db)):
-    return ApiResponse.ok(await game_service.get_game_detail(db, game_id))
+async def get_game_detail(
+    game_id: int,
+    platform: Optional[str] = Query(None, description="平台筛选，与列表接口一致；空表示全部游戏"),
+    db: AsyncSession = Depends(get_db),
+):
+    return ApiResponse.ok(await game_service.get_game_detail(db, game_id, platform))
 
 
 @router.patch("/{game_id}", response_model=ApiResponse[GameOut], summary="更新游戏")

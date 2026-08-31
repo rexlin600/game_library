@@ -14,3 +14,12 @@ export const writeJsonCache = (key, value) => {
     localStorage.setItem(key, JSON.stringify(value));
   } catch (e) {}
 };
+
+export const buildGamesNavQuery = (nav) => {
+  const params = new URLSearchParams();
+  const platform = String((nav && nav.platform) || '').trim();
+  const media = String((nav && nav.media) || '').trim();
+  if (platform) params.set('platform', platform);
+  if (media) params.set('media', media);
+  return params.toString();
+};

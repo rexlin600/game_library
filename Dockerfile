@@ -13,7 +13,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # 拷贝完整项目代码与静态资源
 COPY . /app
 
-EXPOSE 8000
+EXPOSE 8080
 
 # 运行时通过 compose 挂载 storage 与媒体缓存目录
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]

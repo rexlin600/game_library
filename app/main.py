@@ -80,4 +80,9 @@ async def serve_index():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run(
+        "app.main:app",
+        host=settings.effective_game_library_host,
+        port=settings.effective_game_library_port,
+        reload=True,
+    )

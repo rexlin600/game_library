@@ -85,6 +85,31 @@
 
         <!-- 平台导航列表 -->
         <nav class="mt-1 space-y-0.5">
+          <button @click="onSelectAllGames"
+                  :class="[
+                    'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer group',
+                    isAllGamesNav
+                      ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25 font-bold'
+                      : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+                  ]">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <svg class="w-4 h-4 fill-none stroke-current shrink-0" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="7" height="7" x="3" y="3" rx="1"/>
+                <rect width="7" height="7" x="14" y="3" rx="1"/>
+                <rect width="7" height="7" x="14" y="14" rx="1"/>
+                <rect width="7" height="7" x="3" y="14" rx="1"/>
+              </svg>
+              <span class="truncate">全部游戏</span>
+            </div>
+            <span :class="[
+              'text-[10px] font-bold px-1.5 py-0.5 rounded-full font-mono',
+              isAllGamesNav
+                ? 'bg-white/25 text-white'
+                : 'bg-slate-200/80 text-slate-500'
+            ]">
+              {{ sidebarGamesTotal }}
+            </span>
+          </button>
           <button v-for="tab in platformTabs" :key="tab.value"
                   @click="onSelectPlatform(tab.value)"
                   :class="[
@@ -350,7 +375,7 @@
         </button>
 
         <!-- 多主机数字版一键同步：桌面端弹窗展示 -->
-        <button v-if="currentView === 'home'" 
+        <button v-if="currentView === 'home' && selectedPlatform" 
                 @click="openCurrentPlatformSyncModal(selectedPlatform)"
                 :title="`同步 ${getPlatformDisplayLabel(selectedPlatform)} 游戏库与授权`"
                 class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shadow-xs active:scale-95 shrink-0">

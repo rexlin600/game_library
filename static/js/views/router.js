@@ -1,6 +1,8 @@
 /**
  * Router module
  */
+import { buildGamesNavQuery } from '../lib/cache.js';
+
 export function createRouter(state) {
   const {
     API_BASE,
@@ -369,7 +371,11 @@ const loadPageData = async (view, { force = false } = {}) => {
 const syncRouteHash = (isPush = false) => {
   let hash = '#/games';
   if (currentView.value === 'detail' && activeGame.value) {
-    hash = `#/game/${activeGame.value.id}`;
+    const queryStr = buildGamesNavQuery({
+      platform: selectedPlatform.value || '',
+      media: selectedMedia.value || '',
+    });
+    hash = queryStr ? `#/game/${activeGame.value.id}?${queryStr}` : `#/game/${activeGame.value.id}`;
   } else if (currentView.value === 'hardware_detail' && activeHardware.value) {
     hash = `#/hardware/${activeHardware.value.id}`;
   } else if (currentView.value === 'hardware_home') {
@@ -389,10 +395,10 @@ const syncRouteHash = (isPush = false) => {
     hash = queryStr ? `#/auth?${queryStr}` : '#/auth';
   } else {
     // home (games list)
-    const params = new URLSearchParams();
-    if (selectedPlatform.value) params.set('platform', selectedPlatform.value);
-    if (selectedMedia.value) params.set('media', selectedMedia.value);
-    const queryStr = params.toString();
+    const queryStr = buildGamesNavQuery({
+      platform: selectedPlatform.value || '',
+      media: selectedMedia.value || '',
+    });
     hash = queryStr ? `#/games?${queryStr}` : '#/games';
   }
 
@@ -435,14 +441,17 @@ const handleHashRoute = async () => {
       const gameIdStr = hash.replace('#/game/', '').replace('#game-', '').split('?')[0];
       const gameId = parseInt(gameIdStr, 10);
       if (gameId) {
+        const queryPart = hash.includes('?') ? hash.split('?')[1] : '';
+        const urlParams = new URLSearchParams(queryPart);
+        selectedPlatform.value = urlParams.get('platform') || '';
+        selectedMedia.value = urlParams.get('media') || '';
         currentView.value = 'detail';
         const found = games.value.find(g => g.id === gameId);
         if (found) {
           activeGame.value = found;
         }
         try {
-          const res = await axios.get(`${API_BASE}/games/${gameId}`);
-          activeGame.value = res.data;
+          await refreshActiveGameDetail(gameId);
         } catch (e) {
           if (!found) {
             currentView.value = 'home';
@@ -497,9 +506,9 @@ const handleHashRoute = async () => {
       gameTitleDraft.value = '';
       const queryPart = hash.includes('?') ? hash.split('?')[1] : '';
       const urlParams = new URLSearchParams(queryPart);
-      const p = urlParams.get('platform') || defaultFilterTab();
+      const p = urlParams.get('platform') || '';
       const m = urlParams.get('media') || '';
-      selectedPlatform.value = p || defaultFilterTab();
+      selectedPlatform.value = p;
       selectedMedia.value = m;
       selectedHardwareCategory.value = '';
       selectedHardwareStatus.value = '';

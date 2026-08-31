@@ -84,8 +84,30 @@ class GameDetailRelatedTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         data = response.json()["data"]
+        self.assertIsNone(data["platform"])
         self.assertEqual(len(data["other_platform_games"]), 1)
         self.assertEqual(data["other_platform_games"][0]["collections"][0]["platform"], "PC / Steam")
+
+    def test_game_detail_forwards_platform_query(self):
+        now = datetime.utcnow()
+        detail = GameDetailOut(
+            id=1,
+            title="Sekiro™: Shadows Die Twice",
+            created_at=now,
+            platform="PSN",
+        )
+        with patch(
+            "app.api.endpoints.games.game_service.get_game_detail",
+            new_callable=AsyncMock,
+            return_value=detail,
+        ) as mocked:
+            response = self.client.get("/api/games/1?platform=PSN")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"]["platform"], "PSN")
+        mocked.assert_awaited()
+        self.assertEqual(mocked.await_args.args[1], 1)
+        self.assertEqual(mocked.await_args.args[2], "PSN")
 
     def test_list_other_platform_games_by_title(self):
         async def _case():

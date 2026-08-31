@@ -6,7 +6,11 @@ from sqlalchemy import desc, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import FilterTabEnum
-from app.common.platforms import collection_platforms_for_filter, tab_counts_from_platform_rows
+from app.common.platforms import (
+    collection_platforms_for_filter,
+    resolve_filter_tab,
+    tab_counts_from_platform_rows,
+)
 from app.common.consts import DEFAULT_SOURCE
 from app.models.game import GameRepo, GameUserRepo
 from app.schemas.game import (
@@ -308,7 +312,12 @@ class GameService:
         except Exception as exc:
             print(f"⚠️ [Game Library] 游戏 {game_id} 后台资料补全失败: {exc}")
 
-    async def get_game_detail(self, db: AsyncSession, game_id: int) -> GameDetailOut:
+    async def get_game_detail(
+        self,
+        db: AsyncSession,
+        game_id: int,
+        platform: Optional[str] = None,
+    ) -> GameDetailOut:
         stmt = select(GameRepo).where(GameRepo.id == game_id, GameRepo.is_deleted == 0)
         game = (await db.execute(stmt)).scalar_one_or_none()
         if not game:
@@ -323,6 +332,7 @@ class GameService:
         return GameDetailOut(
             **GameOut.model_validate(game).model_dump(),
             other_platform_games=[GameOut.model_validate(item) for item in other_platform_games],
+            platform=resolve_filter_tab(platform or ""),
         )
 
     async def update_game(self, db: AsyncSession, game_id: int, payload: GameUpdate):

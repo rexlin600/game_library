@@ -180,6 +180,10 @@ class GameOut(BaseModel):
 class GameDetailOut(GameOut):
     model_config = ConfigDict(from_attributes=True, use_enum_values=True, title="游戏详情（含其他平台）")
 
+    platform: Optional[str] = Field(
+        default=None,
+        description="当前详情对应的侧栏筛选平台（PSN / Switch / Steam / Xbox / Epic），空表示全部游戏",
+    )
     other_platform_games: List[GameOut] = Field(
         default_factory=list,
         description="同标题的其他平台游戏主档（只读关联展示，不参与合并或写入）",

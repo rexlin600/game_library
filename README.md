@@ -88,14 +88,14 @@ mysql -u root -p --default-character-set=utf8mb4 < sql/schema.sql
 
 # 4. 启动服务（启动时会再次校验连接，并按模型补齐缺失的表）
 ./start-local.sh
-# 等价于: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+# 等价于: uvicorn app.main:app --host 0.0.0.0 --port 8080 --reload
 ```
 
-> `start-local.sh` 会自动补齐 `.env`（若不存在）、创建 `storage` / 媒体缓存目录，并在缺少依赖时安装 `requirements.txt`。端口可用 `GAME_LIBRARY_PORT=8080 ./start-local.sh` 覆盖。
+> `start-local.sh` 会自动补齐 `.env`（若不存在）、创建 `storage` / 媒体缓存目录，并在缺少依赖时安装 `requirements.txt`。端口写在 `.env` 的 `GAME_LIBRARY_PORT`，也可用 `GAME_LIBRARY_PORT=9000 ./start-local.sh` 临时覆盖。
 
-- Web 前端界面：[http://localhost:8000](http://localhost:8000)
-- Scalar 接口文档：[http://localhost:8000/docs](http://localhost:8000/docs)
-- OpenAPI JSON：[http://localhost:8000/openapi.json](http://localhost:8000/openapi.json)
+- Web 前端界面：[http://localhost:8080](http://localhost:8080)
+- Scalar 接口文档：[http://localhost:8080/docs](http://localhost:8080/docs)
+- OpenAPI JSON：[http://localhost:8080/openapi.json](http://localhost:8080/openapi.json)
 
 > **首次使用**：仓库不再附带预置游戏/硬件数据。建库后库表为空，请通过 Web 界面手动录入、IGDB 刮削搜索，或在「平台同步」页完成 Steam / PSN / Xbox / Nintendo / Epic 授权后拉取数字库。
 
@@ -114,7 +114,7 @@ cp .env.example .env
 ```bash
 ./start.sh
 # 等价于: docker compose up -d --build
-# 指定端口: GAME_LIBRARY_PORT=8080 ./start.sh
+# 指定端口: GAME_LIBRARY_PORT=9000 ./start.sh
 # 跳过重建: BUILD=0 ./start.sh
 ```
 
@@ -126,8 +126,8 @@ docker compose logs -f game-library
 # 停止服务
 docker compose down
 
-# 指定端口启动（例如宿主机 8080 端口）
-GAME_LIBRARY_PORT=8080 docker compose up -d
+# 指定端口启动（例如宿主机 9000 端口）
+GAME_LIBRARY_PORT=9000 docker compose up -d
 ```
 
 > **数据持久化说明**：MySQL 数据保存在 Docker volume `mysql_data`（**仅首次**初始化空数据卷时会自动执行 `sql/schema.sql` 建库建表；已有数据的 volume 不会重复执行）；平台授权会话保存在 `./storage/sync_session.json`，Epic Legendary 缓存在 `./storage/epic/`，刮削下载的图片保存在 `./static/games/` 与 `./static/hardware/`（按平台/游戏或设备分层）。容器升级或重启后这些数据不会丢失。若使用外部已有 MySQL，请自行执行 `sql/schema.sql`，并在 `.env` 中填写连接信息；同时可去掉 compose 中的 `mysql` 服务与 `MYSQL_HOST: mysql` 覆盖。
@@ -151,6 +151,7 @@ GAME_LIBRARY_PORT=8080 docker compose up -d
 | `TWITCH_CLIENT_SECRET` | Twitch 开发者 Client Secret | 是（若需刮削） |
 | `PROXY_URL` | HTTP/HTTPS 网络代理地址（如 `http://127.0.0.1:7890`），供 Steam / PSN / Xbox / Nintendo / Epic / IGDB 访问 | 否 |
 | `SYNC_CONCURRENCY` | 每个平台同步任务内的并发请求数（默认 `5`，有效范围 1–20）。多平台可同时同步，各自独立占用该配额，互不抢占 | 否 |
+| `GAME_LIBRARY_PORT` | Web 前端 / 接口端口（默认 `8080`）。本地为监听端口，Docker 为宿主机映射端口 | 否 |
 | `BACKEND_CORS_ORIGINS` | 跨域白名单（默认 `["*"]`） | 否 |
 
 平台账号（Steam / PSN / Xbox / Nintendo / Epic）**不要**写入 `.env`，请在 Web 界面「平台同步」页完成授权；凭据持久化到 `storage/sync_session.json`。首次启动时，若存在旧版 `.env` 平台字段或 `storage/*_session.json`，会自动迁移到 `sync_session.json`。

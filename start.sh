@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Game Library Docker Compose 启动脚本
 # 用法: ./start.sh
+# 端口优先读环境变量，其次 .env 的 GAME_LIBRARY_PORT，默认 8080
 # 可选环境变量:
-#   GAME_LIBRARY_PORT  宿主机映射端口（默认 8000）
+#   GAME_LIBRARY_PORT  宿主机映射端口（覆盖 .env）
 #   COMPOSE_PROFILES   docker compose profiles（如有）
 #   BUILD=0            跳过重新构建镜像（默认会 --build）
 
@@ -14,7 +15,6 @@ export LC_ALL="${LC_ALL:-C.UTF-8}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
-PORT="${GAME_LIBRARY_PORT:-8000}"
 BUILD_FLAG="--build"
 if [[ "${BUILD:-1}" == "0" ]]; then
   BUILD_FLAG=""
@@ -55,6 +55,11 @@ fi
 
 # 确保运行时挂载目录存在
 mkdir -p "$ROOT_DIR/storage" "$ROOT_DIR/static/games" "$ROOT_DIR/static/hardware"
+
+if [[ -z "${GAME_LIBRARY_PORT:-}" ]]; then
+  GAME_LIBRARY_PORT="$(sed -n 's/^[[:space:]]*GAME_LIBRARY_PORT=//p' "$ROOT_DIR/.env" | tail -n 1 | tr -d '[:space:]' | tr -d '"' | tr -d "'" || true)"
+fi
+PORT="${GAME_LIBRARY_PORT:-8080}"
 
 echo "工作目录: $ROOT_DIR"
 echo "宿主机端口: ${PORT}"

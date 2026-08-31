@@ -42,6 +42,16 @@ class DatabaseConfigTests(unittest.TestCase):
             "mysql+asyncmy://x:y@localhost:3306/z?charset=utf8mb4",
         )
 
+    def test_game_library_port_defaults_and_clamps(self):
+        settings = Settings(GAME_LIBRARY_PORT=8080)
+        self.assertEqual(settings.effective_game_library_port, 8080)
+        settings.GAME_LIBRARY_PORT = 9000
+        self.assertEqual(settings.effective_game_library_port, 9000)
+        settings.GAME_LIBRARY_PORT = 0
+        self.assertEqual(settings.effective_game_library_port, 1)
+        settings.GAME_LIBRARY_PORT = 70000
+        self.assertEqual(settings.effective_game_library_port, 65535)
+
     def test_rejects_non_mysql_database_url(self):
         settings = Settings(
             DATABASE_URL="sqlite+aiosqlite:///./storage/game_vault.db",

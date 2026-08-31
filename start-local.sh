@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Game Library 本地开发启动脚本
 # 用法: ./start-local.sh
+# 端口优先读环境变量，其次 .env 的 GAME_LIBRARY_PORT，默认 8080
 # 可选环境变量:
-#   GAME_LIBRARY_PORT  监听端口（默认 8000）
+#   GAME_LIBRARY_PORT  监听端口（覆盖 .env）
 #   HOST               监听地址（默认 0.0.0.0）
 #   SKIP_PIP_INSTALL   设为 1 时跳过依赖安装检查
 
@@ -13,9 +14,6 @@ export LC_ALL="${LC_ALL:-C.UTF-8}"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
-
-HOST="${HOST:-0.0.0.0}"
-PORT="${GAME_LIBRARY_PORT:-8000}"
 
 echo "=========================================="
 echo " Game Library 本地启动"
@@ -72,6 +70,15 @@ if ! "$PYTHON" -c "import uvicorn" >/dev/null 2>&1; then
   echo "错误: 未安装 uvicorn，请执行: $PYTHON -m pip install -r requirements.txt"
   exit 1
 fi
+
+if [[ -z "${GAME_LIBRARY_PORT:-}" ]]; then
+  GAME_LIBRARY_PORT="$("$PYTHON" -c "from app.core.config import settings; print(settings.effective_game_library_port)" 2>/dev/null || echo "8080")"
+fi
+if [[ -z "${HOST:-}" ]]; then
+  HOST="$("$PYTHON" -c "from app.core.config import settings; print(settings.effective_game_library_host)" 2>/dev/null || echo "0.0.0.0")"
+fi
+PORT="${GAME_LIBRARY_PORT:-8080}"
+HOST="${HOST:-0.0.0.0}"
 
 echo ""
 echo "工作目录: $ROOT_DIR"

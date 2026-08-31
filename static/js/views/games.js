@@ -230,9 +230,24 @@ const platformTabs = computed(() => catalogList('filter_tabs', [
   { label: 'Epic', value: 'Epic' },
 ]));
 
+const isAllGamesNav = computed(() => {
+  const onGamesSurface = currentView.value === 'home' || currentView.value === 'detail';
+  return onGamesSurface && !(selectedPlatform.value && String(selectedPlatform.value).trim());
+});
+
 const mediaFilterOptions = computed(() => {
   const filters = commonCatalog.value && commonCatalog.value.media_filters_by_tab;
-  const p = selectedPlatform.value || defaultFilterTab();
+  const p = (selectedPlatform.value || '').trim();
+  if (!p) {
+    if (filters && filters.all) return filters.all;
+    return [
+      { label: '全部介质', value: '' },
+      { label: '实体光盘', value: '实体光盘' },
+      { label: '实体卡带', value: '实体卡带' },
+      { label: '数字版', value: '数字版' },
+      { label: '典藏限定', value: '典藏限定' }
+    ];
+  }
   const tab = resolveFilterTab(p) || p;
   if (filters) {
     return filters[tab] || filters.all;
@@ -386,6 +401,21 @@ const onSelectPlatform = (platform) => {
   closeAllDrawers();
   const viewChanged = currentView.value !== 'home';
   selectedPlatform.value = platform || defaultFilterTab();
+  selectedMedia.value = '';
+  searchQuery.value = '';
+  selectedHardwareCategory.value = '';
+  selectedHardwareStatus.value = '';
+  currentPage.value = 1;
+  if (viewChanged) currentView.value = 'home';
+  state.syncRouteHash(viewChanged);
+  fetchGames();
+  refreshIcons();
+};
+
+const onSelectAllGames = () => {
+  closeAllDrawers();
+  const viewChanged = currentView.value !== 'home';
+  selectedPlatform.value = '';
   selectedMedia.value = '';
   searchQuery.value = '';
   selectedHardwareCategory.value = '';
@@ -1172,8 +1202,21 @@ const openAddDrawer = () => {
   refreshIcons();
 };
 
+const currentGamesPlatformParam = () => {
+  const platform = (selectedPlatform.value || '').trim();
+  return platform ? { platform } : {};
+};
+
+const applyDetailPlatform = (detail) => {
+  if (!detail || !Object.prototype.hasOwnProperty.call(detail, 'platform')) return;
+  selectedPlatform.value = detail.platform || '';
+};
+
 const refreshActiveGameDetail = async (gameId) => {
-  const res = await axios.get(`${API_BASE}/games/${gameId}`);
+  const res = await axios.get(`${API_BASE}/games/${gameId}`, {
+    params: currentGamesPlatformParam(),
+  });
+  applyDetailPlatform(res.data);
   activeGame.value = res.data;
   detailScreenshotLoading.value = getGameScreenshots(res.data).length ? { 0: true } : {};
   currentDetailScreenshotIndex.value = 0;
@@ -1578,6 +1621,6 @@ const onSelectAuthPlatform = (p) => {
 
 
   return {
-    applyGameCalibration, backToHome, cachedStats, calibrationKeyword, calibrationLoading, calibrationResults, calibrationSaving, calibrationSearched, calibrationSource, cancelEditGameTitle, cancelInlineCollectionEdit, clearSearch, collectionPlatformOptions, collectionRegionOptions, confirmDeleteScreenshot, copiedText, copyText, currentAvailableMediaTypes, currentAvailablePurchaseChannels, currentDetailScreenshotIndex, currentGamesQueryKey, currentPage, currentSortLabel, customPurchaseChannel, debounceSearch, deleteGame, detailScreenshotLoading, detailScreenshotPending, editingGameTitle, extractCnyPrice, fetchGameCounts, fetchGames, fetchHardwareCounts, fetchSeq, fetchSidebarCounts, fetchStats, formData, formatCoverSource, gameDetailNeedsMediaRefresh, gameListScrollTop, gameTitleDraft, getCardRatingBadgeClass, getChannelsForPlatform, getCollectionBusinessFields, getDisplayCollection, getGamePlatformStyle, getGameScreenshots, getHeroBanner, getMediaTypeIcon, getMediaTypesForPlatform, getPlatformAvatarBgClass, getPlatformBadgeClass, getPlatformBadgeLabel, getPlatformCount, getPlatformIcon, getPlayStatusColor, getPlayStatusLabel, getRatingBadgeClass, getRegionFlag, getScrapeSourceBadgeClass, getScrapeSourceLabel, handleContainerScroll, handleScrapeKeydown, handleSearchKeydown, hasMore, initFormData, inlineCollectionForm, inlineEditingCollectionId, instantSearch, isDetailScreenshotLoading, isGamePassCollection, isPsPlusCollection, lastGamesQueryKey, loadMoreGames, loadingMore, markDetailScreenshotLoaded, mediaFilterOptions, observer, onInlineCollectionPlatformChange, onMediaTypeChange, onPlatformChange, onPurchaseChannelSelectChange, onSelectAuthPlatform, onSelectPlatform, onSortDropdownChange, openAddDrawer, openGameCalibrationDrawer, openGameDetail, openPreviewImage, otherPlatformCollectionEntries, pageSize, platformDistributionTotal, platformTabs, prepareInlineSelect, refreshActiveGameDetail, refreshAll, refreshCurrentView, saveGameTitle, saveInlineCollection, savingGameTitle, savingInlineCollection, scheduleDetailMediaRefresh, scrapeKeyword, scrapeLoading, scrapeResults, scrapeSearched, scrapeSource, scrapeSourceOptions, scrollContainer, scrollSentinel, searchCalibrationGames, searchScrape, searchTimer, selectMediaFilter, selectScrapeItem, selectSort, selectedCalibrationItem, selectedDetailScreenshot, selectedPurchaseChannel, selectedScrapeItem, setupIntersectionObserver, showAllScrapeResults, showNextDetailScreenshot, showPreviousDetailScreenshot, showSortDropdown, sidebarGamesTotal, sortOptions, startEditGameTitle, startInlineCollectionEdit, stats, statsDefaults, submitCreateGame, submitting, switchDetailScreenshot, toastTimer, toggleSortDropdown, totalGames, totalPages, validateAndCorrectChannel
+    applyGameCalibration, backToHome, cachedStats, calibrationKeyword, calibrationLoading, calibrationResults, calibrationSaving, calibrationSearched, calibrationSource, cancelEditGameTitle, cancelInlineCollectionEdit, clearSearch, collectionPlatformOptions, collectionRegionOptions, confirmDeleteScreenshot, copiedText, copyText, currentAvailableMediaTypes, currentAvailablePurchaseChannels, currentDetailScreenshotIndex, currentGamesQueryKey, currentPage, currentSortLabel, customPurchaseChannel, debounceSearch, deleteGame, detailScreenshotLoading, detailScreenshotPending, editingGameTitle, extractCnyPrice, fetchGameCounts, fetchGames, fetchHardwareCounts, fetchSeq, fetchSidebarCounts, fetchStats, formData, formatCoverSource, gameDetailNeedsMediaRefresh, gameListScrollTop, gameTitleDraft, getCardRatingBadgeClass, getChannelsForPlatform, getCollectionBusinessFields, getDisplayCollection, getGamePlatformStyle, getGameScreenshots, getHeroBanner, getMediaTypeIcon, getMediaTypesForPlatform, getPlatformAvatarBgClass, getPlatformBadgeClass, getPlatformBadgeLabel, getPlatformCount, getPlatformIcon, getPlayStatusColor, getPlayStatusLabel, getRatingBadgeClass, getRegionFlag, getScrapeSourceBadgeClass, getScrapeSourceLabel, handleContainerScroll, handleScrapeKeydown, handleSearchKeydown, hasMore, initFormData, inlineCollectionForm, inlineEditingCollectionId, instantSearch, isAllGamesNav, isDetailScreenshotLoading, isGamePassCollection, isPsPlusCollection, lastGamesQueryKey, loadMoreGames, loadingMore, markDetailScreenshotLoaded, mediaFilterOptions, observer, onInlineCollectionPlatformChange, onMediaTypeChange, onPlatformChange, onPurchaseChannelSelectChange, onSelectAllGames, onSelectAuthPlatform, onSelectPlatform, onSortDropdownChange, openAddDrawer, openGameCalibrationDrawer, openGameDetail, openPreviewImage, otherPlatformCollectionEntries, pageSize, platformDistributionTotal, platformTabs, prepareInlineSelect, refreshActiveGameDetail, refreshAll, refreshCurrentView, saveGameTitle, saveInlineCollection, savingGameTitle, savingInlineCollection, scheduleDetailMediaRefresh, scrapeKeyword, scrapeLoading, scrapeResults, scrapeSearched, scrapeSource, scrapeSourceOptions, scrollContainer, scrollSentinel, searchCalibrationGames, searchScrape, searchTimer, selectMediaFilter, selectScrapeItem, selectSort, selectedCalibrationItem, selectedDetailScreenshot, selectedPurchaseChannel, selectedScrapeItem, setupIntersectionObserver, showAllScrapeResults, showNextDetailScreenshot, showPreviousDetailScreenshot, showSortDropdown, sidebarGamesTotal, sortOptions, startEditGameTitle, startInlineCollectionEdit, stats, statsDefaults, submitCreateGame, submitting, switchDetailScreenshot, toastTimer, toggleSortDropdown, totalGames, totalPages, validateAndCorrectChannel
   };
 }

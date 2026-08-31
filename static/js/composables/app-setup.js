@@ -112,6 +112,8 @@ export function createAppSetup() {
     platformDistributionTotal: state.platformDistributionTotal,
     sidebarGamesTotal: state.sidebarGamesTotal,
     onSelectPlatform: state.onSelectPlatform,
+    onSelectAllGames: state.onSelectAllGames,
+    isAllGamesNav: state.isAllGamesNav,
     onSortDropdownChange: state.onSortDropdownChange,
     selectMediaFilter: state.selectMediaFilter,
     instantSearch: state.instantSearch,

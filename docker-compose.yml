@@ -28,7 +28,7 @@ services:
     container_name: game_library
     restart: unless-stopped
     ports:
-      - "${GAME_LIBRARY_PORT:-8000}:8000"
+      - "${GAME_LIBRARY_PORT:-8080}:8080"
     volumes:
       - ./storage:/app/storage
       - ./static/games:/app/static/games
@@ -45,7 +45,7 @@ services:
       mysql:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/stats/dashboard', timeout=5)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/stats/dashboard', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3

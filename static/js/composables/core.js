@@ -47,7 +47,7 @@ const refreshIcons = () => {
   });
 };
 
-// 在 Vue 首次渲染前恢复路由，避免先闪现默认 PSN 页面再跳转到目标页。
+// 在 Vue 首次渲染前恢复路由，避免先闪现默认海报墙再跳转到目标页。
 const getInitialRouteState = () => {
   let hash = window.location.hash || '';
   if (!hash) {
@@ -67,7 +67,7 @@ const getInitialRouteState = () => {
     return { view: 'auth_view', platform: tab, media: '', authPlatform: params.get('platform') || tab, hardwareCategory: hwAll, hardwareStatus: '' };
   }
   if (hash.startsWith('#/game/') || hash.startsWith('#game-')) {
-    return { view: 'detail', platform: tab, media: '', authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
+    return { view: 'detail', platform: params.get('platform') || '', media: params.get('media') || '', authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
   }
   if (hash.startsWith('#/hardware/') || hash.startsWith('#hardware-')) {
     return { view: 'hardware_detail', platform: '', media: '', authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
@@ -75,7 +75,7 @@ const getInitialRouteState = () => {
   if (hash.startsWith('#/hardware') || hash.startsWith('#hardware')) {
     return { view: 'hardware_home', platform: '', media: '', authPlatform: tab, hardwareCategory: params.get('category') || hwAll, hardwareStatus: params.get('status') || '' };
   }
-  return { view: 'home', platform: params.get('platform') || tab, media: params.get('media') || '', authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
+  return { view: 'home', platform: params.get('platform') || '', media: params.get('media') || '', authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
 };
 
 const initialRouteState = getInitialRouteState();

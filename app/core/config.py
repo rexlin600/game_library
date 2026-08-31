@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     # 跨域设置
     BACKEND_CORS_ORIGINS: list[str] = ["*"]
 
+    # Web 前端与 API 监听端口（本地 uvicorn / python -m 与 Docker 宿主机映射共用）
+    GAME_LIBRARY_PORT: int = 8080
+    GAME_LIBRARY_HOST: str = "0.0.0.0"
+
     _last_env_mtime: float = 0.0
 
     class Config:
@@ -118,6 +122,20 @@ class Settings(BaseSettings):
     def effective_proxy_url(self) -> str:
         self.reload_if_changed()
         return (self.PROXY_URL or self.STEAM_PROXY_URL or "").strip()
+
+    @property
+    def effective_game_library_host(self) -> str:
+        self.reload_if_changed()
+        return (self.GAME_LIBRARY_HOST or "0.0.0.0").strip() or "0.0.0.0"
+
+    @property
+    def effective_game_library_port(self) -> int:
+        self.reload_if_changed()
+        try:
+            val = int(self.GAME_LIBRARY_PORT)
+            return max(1, min(val, 65535))
+        except Exception:
+            return 8080
 
 settings = Settings()
 
