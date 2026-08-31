@@ -58,7 +58,7 @@ class OpenApiDocsTests(unittest.TestCase):
         tag_names = [tag["name"] for tag in schema["tags"]]
         self.assertEqual(
             tag_names,
-            ["公共选项", "刮削搜索", "游戏与藏品", "硬件设备", "Steam 库同步", "多平台数字同步", "资产看板"],
+            ["公共选项", "刮削搜索", "游戏与藏品", "游戏攻略", "硬件设备", "Steam 库同步", "多平台数字同步", "资产看板"],
         )
         for tag in schema["tags"]:
             self.assertTrue(_CHINESE.search(tag["description"]), tag)
@@ -96,6 +96,12 @@ class OpenApiDocsTests(unittest.TestCase):
             ("patch", "/api/games/{game_id}/collections/{collection_id}"): "更新游戏版本",
             ("delete", "/api/games/{game_id}/collections/{collection_id}"): "删除游戏版本",
             ("post", "/api/games/{game_id}/calibrate"): "校准游戏",
+            ("get", "/api/games/{game_id}/guides"): "已录入攻略",
+            ("get", "/api/games/{game_id}/guides/search"): "搜索攻略候选",
+            ("post", "/api/games/{game_id}/guides"): "手动粘贴攻略",
+            ("post", "/api/games/{game_id}/guides/import"): "录入勾选攻略",
+            ("patch", "/api/games/{game_id}/guides/{item_id}"): "更新已录攻略",
+            ("delete", "/api/games/{game_id}/guides/{item_id}"): "移除已录攻略",
             ("get", "/api/hardware"): "分页列表",
             ("get", "/api/hardware/counts"): "硬件数量",
             ("get", "/api/hardware/{hardware_id}"): "硬件详情",
@@ -117,6 +123,7 @@ class OpenApiDocsTests(unittest.TestCase):
             ("get", "/api/scrape/games"): "多源检索游戏元数据",
             ("get", "/api/scrape/hardware"): "多源检索硬件元数据",
             ("get", "/api/common/options"): "公共选项",
+            ("get", "/api/common/image"): "代理外链图片",
             ("get", "/api/steam/auth"): "Steam 授权",
             ("get", "/api/steam/auth-callback"): "Steam 回调",
         }

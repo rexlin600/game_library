@@ -55,9 +55,18 @@ class ImageService:
         
         # 异步下载图片
         try:
-            async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
-                resp = await client.get(url, headers={"User-Agent": "Mozilla/5.0 GameLibrary/1.0"})
-                if resp.status_code == 200:
+            headers = {"User-Agent": "Mozilla/5.0 GameLibrary/1.0"}
+            if "hdslb.com" in url or "bilibili.com" in url:
+                headers["Referer"] = "https://www.bilibili.com/"
+            elif "gamersky.com" in url:
+                headers["Referer"] = "https://www.gamersky.com/"
+            elif "3dmgame.com" in url:
+                headers["Referer"] = "https://www.3dmgame.com/"
+            proxy = settings.effective_proxy_url
+            client_kwargs = {"proxy": proxy} if proxy else {}
+            async with httpx.AsyncClient(timeout=10.0, follow_redirects=True, **client_kwargs) as client:
+                resp = await client.get(url, headers=headers)
+                if resp.status_code == 200 and resp.content:
                     with open(target_path, "wb") as f:
                         f.write(resp.content)
                     return web_path

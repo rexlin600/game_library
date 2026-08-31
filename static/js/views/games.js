@@ -171,6 +171,7 @@ export function createGames(state) {
     showAddDrawer,
     showAddHardwareDrawer,
     showGameCalibrationDrawer,
+    showGuideScrapeDrawer,
     showHardwareCalibrationDrawer,
     showHardwareStatusDropdown,
     showPlatformSyncModal,
@@ -636,6 +637,12 @@ const getPlayStatusColor = (status) => ({
   platinum: 'collection-status--platinum', abandoned: 'collection-status--abandoned', sold: 'collection-status--sold'
 }[status] || 'text-slate-800');
 
+const getEntryTypeLabel = (entryType) => {
+  if (entryType === 'sync') return '平台同步';
+  if (entryType === 'manual') return '手动录入';
+  return entryType || '未记录';
+};
+
 const getCollectionBusinessFields = (col) => [
   { key: 'platform', label: '所属平台:', value: col.platform || '未记录', className: 'collection-field--platform' },
   { key: 'region', label: '发行区服:', value: col.region ? `${getRegionFlag(col.region)} ${col.region}` : '未记录', className: 'collection-field--region' },
@@ -646,8 +653,9 @@ const getCollectionBusinessFields = (col) => [
   { key: 'purchase_currency', label: '交易币种:', value: col.purchase_currency || '未记录' },
   { key: 'status', label: '游玩状态:', value: getPlayStatusLabel(col.status), className: getPlayStatusColor(col.status) },
   { key: 'play_hours', label: '游玩时长:', value: `${Number(col.play_hours || 0)} 小时`, className: 'collection-field--hours' },
-  { key: 'storage_box', label: '实体卡收纳盒位:', value: col.storage_box || '未记录' },
-  { key: 'notes', label: '评语 / 备忘录:', value: col.notes || '未记录', gridSpan: 'min-[420px]:col-span-1 sm:col-span-2' }
+  { key: 'storage_box', label: '收纳盒位:', value: col.storage_box || '未记录' },
+  { key: 'entry_type', label: '入库方式:', value: getEntryTypeLabel(col.entry_type) },
+  { key: 'notes', label: '评语/备忘:', value: col.notes || '未记录', wide: true }
 ];
 
 const otherPlatformCollectionEntries = computed(() => {
@@ -661,6 +669,102 @@ const otherPlatformCollectionEntries = computed(() => {
   }
   return entries;
 });
+
+const getCollectionTabTone = (p) => {
+  if (!p) return 'steam';
+  if (p.includes('PS5') || p.includes('PlayStation 5')) return 'ps5';
+  if (p.includes('PS4') || p.includes('PlayStation 4')) return 'ps4';
+  if (p.includes('Switch 2') || p.includes('NS2')) return 'ns2';
+  if (p.includes('Switch') || p.includes('NS') || p.includes('Nintendo')) return 'ns';
+  if (p.includes('Xbox')) return 'xbox';
+  if (p.includes('Steam')) return 'steam';
+  if (p.includes('Epic')) return 'epic';
+  return 'steam';
+};
+
+const getCollectionTabLabel = (p) => {
+  if (!p) return '';
+  if (p.includes('PlayStation 5') || p.includes('PS5')) return 'PS5';
+  if (p.includes('PlayStation 4') || p.includes('PS4')) return 'PS4';
+  if (p.includes('Switch 2') || p.includes('NS2')) return 'SWITCH 2';
+  if (p.includes('Switch') || p === 'NS' || p.includes('Nintendo')) return 'SWITCH';
+  if (p.includes('Steam')) return 'STEAM';
+  if (p.includes('Epic')) return 'EPIC';
+  if (p.includes('Xbox')) return 'XBOX';
+  return String(p).toUpperCase();
+};
+
+const collectionTabs = computed(() => {
+  const current = (activeGame.value?.collections || [])
+    .filter((col) => !col.is_deleted)
+    .map((col) => ({
+      key: `current-${col.id}`,
+      kind: 'current',
+      col,
+      game: activeGame.value,
+      editable: true,
+    }));
+  const others = otherPlatformCollectionEntries.value.map((entry) => ({
+    key: `other-${entry.game.id}-${entry.col.id}`,
+    kind: 'other',
+    col: entry.col,
+    game: entry.game,
+    editable: false,
+  }));
+  const tabs = [...current, ...others];
+  const counts = {};
+  for (const tab of tabs) {
+    const label = getCollectionTabLabel(tab.col.platform);
+    counts[label] = (counts[label] || 0) + 1;
+  }
+  return tabs.map((tab) => {
+    const label = getCollectionTabLabel(tab.col.platform);
+    return {
+      ...tab,
+      label: counts[label] > 1 ? `${label} · ${tab.col.media_type || ''}`.trim() : label,
+      tone: getCollectionTabTone(tab.col.platform),
+    };
+  });
+});
+
+const selectedCollectionTabKey = ref('');
+const selectedCollectionTab = computed(() => {
+  const tabs = collectionTabs.value;
+  if (!tabs.length) return null;
+  return tabs.find((tab) => tab.key === selectedCollectionTabKey.value) || tabs[0];
+});
+
+const defaultCollectionTabKey = () => {
+  const tabs = collectionTabs.value;
+  if (!tabs.length) return '';
+  const sp = (selectedPlatform.value || '').trim();
+  if (sp) {
+    const hit = tabs.find((tab) => {
+      const platform = tab.col.platform || '';
+      const short = getCollectionTabLabel(platform);
+      return platform.includes(sp) || sp.includes(short) || sp.includes(platform);
+    });
+    if (hit) return hit.key;
+  }
+  return tabs[0].key;
+};
+
+const selectCollectionTab = (tab) => {
+  if (!tab) return;
+  selectedCollectionTabKey.value = tab.key;
+  if (inlineEditingCollectionId.value) cancelInlineCollectionEdit();
+  refreshIcons();
+};
+
+watch(
+  () => [activeGame.value?.id, collectionTabs.value.map((tab) => tab.key).join('|')].join(':'),
+  () => {
+    const keys = collectionTabs.value.map((tab) => tab.key);
+    if (!keys.includes(selectedCollectionTabKey.value)) {
+      selectedCollectionTabKey.value = defaultCollectionTabKey();
+    }
+  }
+);
 
 const startInlineCollectionEdit = (col) => {
   inlineEditingCollectionId.value = col.id;
@@ -1218,10 +1322,11 @@ const refreshActiveGameDetail = async (gameId) => {
   });
   applyDetailPlatform(res.data);
   activeGame.value = res.data;
-  detailScreenshotLoading.value = getGameScreenshots(res.data).length ? { 0: true } : {};
+  detailScreenshotLoading.value = getHeroGallery(res.data).length ? { 0: true } : {};
   currentDetailScreenshotIndex.value = 0;
   const listIndex = games.value.findIndex(item => item.id === gameId);
   if (listIndex >= 0) games.value[listIndex] = res.data;
+  fetchGameGuides(gameId);
   refreshIcons();
   return res.data;
 };
@@ -1506,6 +1611,9 @@ const formatCoverSource = (src) => {
 const getScrapeSourceLabel = (src) => {
   if (!src) return '🟣 IGDB';
   const s = String(src).toUpperCase();
+  if (s.includes('BILIBILI')) return 'B 站';
+  if (s.includes('GAMERSKY')) return '游民星空';
+  if (s === '3DM' || s.includes('3DM')) return '3DM';
   if (s.includes('IGDB')) return '🟣 IGDB';
   if (s.includes('RAWG')) return '⚫ RAWG';
   if (s.includes('PLAYSTATION') || s.includes('SONY') || s === 'PS') return '🔵 PS';
@@ -1517,6 +1625,9 @@ const getScrapeSourceLabel = (src) => {
 const getScrapeSourceBadgeClass = (src) => {
   if (!src) return 'bg-purple-50 text-purple-700 border-purple-200';
   const s = String(src).toUpperCase();
+  if (s.includes('BILIBILI')) return 'bg-pink-50 text-pink-700 border-pink-200';
+  if (s.includes('GAMERSKY')) return 'bg-orange-50 text-orange-700 border-orange-200';
+  if (s === '3DM' || s.includes('3DM')) return 'bg-lime-50 text-lime-800 border-lime-200';
   if (s.includes('IGDB')) return 'bg-purple-50 text-purple-700 border-purple-200';
   if (s.includes('RAWG')) return 'bg-slate-100 text-slate-800 border-slate-300';
   if (s.includes('PLAYSTATION') || s.includes('SONY') || s.includes('PS')) return 'bg-blue-50 text-blue-700 border-blue-200';
@@ -1561,6 +1672,40 @@ const getHeroBanner = (game) => {
   return game.cover_local_path || game.cover_url || '';
 };
 
+const getHeroGallery = (game) => {
+  const shots = getGameScreenshots(game);
+  const banner = game?.banner_local_path || game?.banner_url || '';
+  const urls = [];
+  const seen = new Set();
+  for (const url of [banner, ...shots]) {
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    urls.push(url);
+  }
+  return urls;
+};
+
+const getGameMaps = () => [];
+const detailGalleryMode = ref('shots');
+const selectedHeroImage = () => {
+  if (detailGalleryMode.value === 'maps') return getGameMaps()[currentDetailScreenshotIndex.value] || '';
+  return getHeroGallery(activeGame.value)[currentDetailScreenshotIndex.value] || getHeroBanner(activeGame.value);
+};
+const currentHeroGallery = () => (detailGalleryMode.value === 'maps' ? getGameMaps() : getHeroGallery(activeGame.value));
+const canDeleteHeroImage = () => {
+  const url = selectedHeroImage();
+  return getGameScreenshots(activeGame.value).includes(url);
+};
+const archiveValue = (value) => {
+  const text = value == null ? '' : String(value).trim();
+  return text || '未收录';
+};
+const switchDetailGalleryMode = (mode) => {
+  detailGalleryMode.value = mode;
+  currentDetailScreenshotIndex.value = 0;
+  refreshIcons();
+};
+
 const getGameScreenshots = (game) => {
   if (!game || !game.screenshots) return [];
   try {
@@ -1577,9 +1722,9 @@ const currentDetailScreenshotIndex = ref(0);
 
 const isDetailScreenshotLoading = (index) => !!detailScreenshotLoading.value[index];
 const markDetailScreenshotLoaded = (index) => { detailScreenshotLoading.value[index] = false; };
-const selectedDetailScreenshot = () => getGameScreenshots(activeGame.value)[currentDetailScreenshotIndex.value] || '';
+const selectedDetailScreenshot = () => currentHeroGallery()[currentDetailScreenshotIndex.value] || '';
 const switchDetailScreenshot = (index) => {
-  const total = getGameScreenshots(activeGame.value).length;
+  const total = currentHeroGallery().length;
   if (!total) return;
   currentDetailScreenshotIndex.value = (index + total) % total;
   detailScreenshotLoading.value[currentDetailScreenshotIndex.value] = true;
@@ -1609,6 +1754,211 @@ const confirmDeleteScreenshot = async (index) => {
   }
 };
 
+const GUIDE_CATEGORIES = ['全流程', '全收集', '无伤', 'BOSS 战', '地图点位', '结局分支', '新手入门', '速通', '白金/成就', '其他'];
+const GUIDE_CATEGORY_TONES = {
+  '全流程': 'guide-tag--flow',
+  '全收集': 'guide-tag--collect',
+  '无伤': 'guide-tag--nofault',
+  'BOSS 战': 'guide-tag--boss',
+  '地图点位': 'guide-tag--map',
+  '结局分支': 'guide-tag--ending',
+  '新手入门': 'guide-tag--beginner',
+  '速通': 'guide-tag--speed',
+  '白金/成就': 'guide-tag--trophy',
+  '其他': 'guide-tag--other',
+};
+const getGuideCategoryClass = (category) => GUIDE_CATEGORY_TONES[category] || 'guide-tag--other';
+const getGuideSourceLabel = (src) => {
+  const s = String(src || '').toUpperCase();
+  if (s.includes('BILIBILI')) return 'B站';
+  if (s.includes('GAMERSKY')) return '游民';
+  if (s === '3DM' || s.includes('3DM')) return '3DM';
+  if (s.includes('STEAM')) return 'Steam';
+  if (s.includes('MANUAL')) return '手动';
+  return s || '未知';
+};
+const getGuideSourceClass = (src) => {
+  const s = String(src || '').toUpperCase();
+  if (s.includes('BILIBILI')) return 'guide-source--bilibili';
+  if (s.includes('GAMERSKY')) return 'guide-source--gamersky';
+  if (s === '3DM' || s.includes('3DM')) return 'guide-source--threedm';
+  if (s.includes('STEAM')) return 'guide-source--steam';
+  return 'guide-source--other';
+};
+const getGuideCoverTone = (src) => {
+  const s = String(src || '').toUpperCase();
+  if (s.includes('BILIBILI')) return 'guide-cover--bilibili';
+  if (s.includes('GAMERSKY')) return 'guide-cover--gamersky';
+  if (s === '3DM' || s.includes('3DM')) return 'guide-cover--threedm';
+  if (s.includes('STEAM')) return 'guide-cover--steam';
+  return 'guide-cover--other';
+};
+const guideDisplayTitle = (item) => {
+  const title = String(item?.title || '').trim();
+  if (title) return title;
+  const source = getGuideSourceLabel(item?.source);
+  const cat = String(item?.category || item?.suggested_category || '').trim();
+  if (cat && cat !== '其他') return `${source} · ${cat}`;
+  return `${source} 攻略`;
+};
+const gameGuides = ref([]);
+const guideTypeFilter = ref('video');
+const guidesLoading = ref(false);
+const guideScrapeKeyword = ref('');
+const guideScrapeType = ref('video');
+const guideScrapeCategory = ref('');
+const guideScrapeLoading = ref(false);
+const guideScrapeSearched = ref(false);
+const guideScrapeResults = ref([]);
+const guideScrapeSelected = ref({});
+const guideScrapeWarning = ref('');
+
+const guideSharedAcrossPlatforms = computed(() => {
+  const related = activeGame.value?.other_platform_games || [];
+  return related.length > 0;
+});
+const visibleGuides = computed(() => {
+  const type = guideTypeFilter.value;
+  return (gameGuides.value || []).filter((item) => !type || item.item_type === type);
+});
+const guideTypeCounts = computed(() => {
+  const counts = { video: 0, article: 0, other: 0 };
+  for (const item of gameGuides.value || []) {
+    if (counts[item.item_type] != null) counts[item.item_type] += 1;
+  }
+  return counts;
+});
+
+const formatGuideCount = (n) => {
+  const value = Number(n) || 0;
+  if (value >= 10000) {
+    const wan = value / 10000;
+    return `${wan >= 100 ? Math.round(wan) : Number(wan.toFixed(1))} 万`;
+  }
+  return String(value);
+};
+
+const applyGuideList = (data) => {
+  gameGuides.value = data?.items || [];
+  const counts = data?.counts || guideTypeCounts.value;
+  if (counts.video) guideTypeFilter.value = 'video';
+  else if (counts.article) guideTypeFilter.value = 'article';
+  else if (counts.other) guideTypeFilter.value = 'other';
+};
+
+const fetchGameGuides = async (gameId) => {
+  if (!gameId) {
+    gameGuides.value = [];
+    return;
+  }
+  guidesLoading.value = true;
+  try {
+    const res = await axios.get(`${API_BASE}/games/${gameId}/guides`);
+    applyGuideList(res.data);
+  } catch (e) {
+    gameGuides.value = [];
+  } finally {
+    guidesLoading.value = false;
+    refreshIcons();
+  }
+};
+
+const openGuideScrapeDrawer = () => {
+  if (!activeGame.value) return;
+  closeAllDrawers();
+  guideScrapeKeyword.value = activeGame.value.title || '';
+  guideScrapeType.value = 'video';
+  guideScrapeCategory.value = '';
+  guideScrapeResults.value = [];
+  guideScrapeSelected.value = {};
+  guideScrapeSearched.value = false;
+  guideScrapeWarning.value = '';
+  showGuideScrapeDrawer.value = true;
+  refreshIcons();
+  searchGameGuides();
+};
+
+const searchGameGuides = async () => {
+  if (!activeGame.value || !guideScrapeKeyword.value.trim()) return;
+  guideScrapeLoading.value = true;
+  guideScrapeSearched.value = true;
+  try {
+    const res = await axios.get(`${API_BASE}/games/${activeGame.value.id}/guides/search`, {
+      params: {
+        q: guideScrapeKeyword.value.trim(),
+        item_type: guideScrapeType.value,
+        category: guideScrapeCategory.value || undefined,
+      },
+    });
+    guideScrapeResults.value = res.data?.items || [];
+    guideScrapeSelected.value = {};
+    guideScrapeWarning.value = res.data?.warning || '';
+  } catch (e) {
+    guideScrapeResults.value = [];
+    guideScrapeWarning.value = '';
+    showToast(apiFailMsg(e, '搜索攻略失败'), 'error');
+  } finally {
+    guideScrapeLoading.value = false;
+    refreshIcons();
+  }
+};
+
+const guideCoverSrc = (item) => {
+  const local = item?.cover_local_path || '';
+  if (local.startsWith('/static/')) return local;
+  const url = item?.cover_url || local || '';
+  if (!url) return '';
+  if (/hdslb\.com|bilibili\.com|gamersky\.com|3dmgame\.com/i.test(url)) {
+    return `${API_BASE}/common/image?url=${encodeURIComponent(url)}`;
+  }
+  return url;
+};
+
+const onGuideCoverError = (event) => {
+  if (event?.target) event.target.remove();
+};
+
+const toggleGuideCandidate = (item) => {
+  if (item.already_imported) return;
+  const key = `${item.source}:${item.source_id}`;
+  const next = { ...guideScrapeSelected.value };
+  if (next[key]) delete next[key];
+  else next[key] = item;
+  guideScrapeSelected.value = next;
+};
+
+const importSelectedGuides = async () => {
+  const items = Object.values(guideScrapeSelected.value).map((item) => ({
+    source: item.source,
+    source_id: item.source_id,
+    item_type: item.item_type || item.suggested_item_type,
+    category: item.category || item.suggested_category,
+    title: guideDisplayTitle(item),
+    author: item.author,
+    canonical_url: item.canonical_url,
+    cover_url: item.cover_url,
+    duration_sec: item.duration_sec,
+    play_count: item.play_count,
+    like_count: item.like_count,
+    share_count: item.share_count,
+    favorite_count: item.favorite_count,
+  }));
+  if (!items.length || !activeGame.value) return;
+  try {
+    const res = await axios.post(`${API_BASE}/games/${activeGame.value.id}/guides/import`, { items });
+    applyGuideList(res.data);
+    showToast(`已录入 ${items.length} 条攻略`, 'success');
+    closeAllDrawers();
+  } catch (e) {
+    showToast(apiFailMsg(e, '录入失败'), 'error');
+  }
+};
+
+const openGuideLink = (item) => {
+  if (!item?.canonical_url) return;
+  window.open(item.canonical_url, '_blank', 'noopener');
+};
+
 const onSelectAuthPlatform = (p) => {
   if (isPlatformBindingInProgress.value) return;
   if (authPlatformTab.value === p) return;
@@ -1621,6 +1971,6 @@ const onSelectAuthPlatform = (p) => {
 
 
   return {
-    applyGameCalibration, backToHome, cachedStats, calibrationKeyword, calibrationLoading, calibrationResults, calibrationSaving, calibrationSearched, calibrationSource, cancelEditGameTitle, cancelInlineCollectionEdit, clearSearch, collectionPlatformOptions, collectionRegionOptions, confirmDeleteScreenshot, copiedText, copyText, currentAvailableMediaTypes, currentAvailablePurchaseChannels, currentDetailScreenshotIndex, currentGamesQueryKey, currentPage, currentSortLabel, customPurchaseChannel, debounceSearch, deleteGame, detailScreenshotLoading, detailScreenshotPending, editingGameTitle, extractCnyPrice, fetchGameCounts, fetchGames, fetchHardwareCounts, fetchSeq, fetchSidebarCounts, fetchStats, formData, formatCoverSource, gameDetailNeedsMediaRefresh, gameListScrollTop, gameTitleDraft, getCardRatingBadgeClass, getChannelsForPlatform, getCollectionBusinessFields, getDisplayCollection, getGamePlatformStyle, getGameScreenshots, getHeroBanner, getMediaTypeIcon, getMediaTypesForPlatform, getPlatformAvatarBgClass, getPlatformBadgeClass, getPlatformBadgeLabel, getPlatformCount, getPlatformIcon, getPlayStatusColor, getPlayStatusLabel, getRatingBadgeClass, getRegionFlag, getScrapeSourceBadgeClass, getScrapeSourceLabel, handleContainerScroll, handleScrapeKeydown, handleSearchKeydown, hasMore, initFormData, inlineCollectionForm, inlineEditingCollectionId, instantSearch, isAllGamesNav, isDetailScreenshotLoading, isGamePassCollection, isPsPlusCollection, lastGamesQueryKey, loadMoreGames, loadingMore, markDetailScreenshotLoaded, mediaFilterOptions, observer, onInlineCollectionPlatformChange, onMediaTypeChange, onPlatformChange, onPurchaseChannelSelectChange, onSelectAllGames, onSelectAuthPlatform, onSelectPlatform, onSortDropdownChange, openAddDrawer, openGameCalibrationDrawer, openGameDetail, openPreviewImage, otherPlatformCollectionEntries, pageSize, platformDistributionTotal, platformTabs, prepareInlineSelect, refreshActiveGameDetail, refreshAll, refreshCurrentView, saveGameTitle, saveInlineCollection, savingGameTitle, savingInlineCollection, scheduleDetailMediaRefresh, scrapeKeyword, scrapeLoading, scrapeResults, scrapeSearched, scrapeSource, scrapeSourceOptions, scrollContainer, scrollSentinel, searchCalibrationGames, searchScrape, searchTimer, selectMediaFilter, selectScrapeItem, selectSort, selectedCalibrationItem, selectedDetailScreenshot, selectedPurchaseChannel, selectedScrapeItem, setupIntersectionObserver, showAllScrapeResults, showNextDetailScreenshot, showPreviousDetailScreenshot, showSortDropdown, sidebarGamesTotal, sortOptions, startEditGameTitle, startInlineCollectionEdit, stats, statsDefaults, submitCreateGame, submitting, switchDetailScreenshot, toastTimer, toggleSortDropdown, totalGames, totalPages, validateAndCorrectChannel
+    applyGameCalibration, archiveValue, backToHome, cachedStats, calibrationKeyword, calibrationLoading, calibrationResults, calibrationSaving, calibrationSearched, calibrationSource, canDeleteHeroImage, cancelEditGameTitle, cancelInlineCollectionEdit, clearSearch, collectionPlatformOptions, collectionRegionOptions, collectionTabs, confirmDeleteScreenshot, copiedText, copyText, currentAvailableMediaTypes, currentAvailablePurchaseChannels, currentDetailScreenshotIndex, currentGamesQueryKey, currentHeroGallery, currentPage, currentSortLabel, customPurchaseChannel, debounceSearch, deleteGame, detailGalleryMode, detailScreenshotLoading, detailScreenshotPending, editingGameTitle, extractCnyPrice, fetchGameCounts, fetchGameGuides, fetchGames, fetchHardwareCounts, fetchSeq, fetchSidebarCounts, fetchStats, formData, formatCoverSource, formatGuideCount, getGuideCategoryClass, getGuideCoverTone, getGuideSourceClass, getGuideSourceLabel, guideDisplayTitle, gameDetailNeedsMediaRefresh, gameGuides, guideSharedAcrossPlatforms, gameListScrollTop, gameTitleDraft, getCardRatingBadgeClass, getChannelsForPlatform, getCollectionBusinessFields, getCollectionTabTone, getDisplayCollection, getGameMaps, getGamePlatformStyle, getGameScreenshots, guideCoverSrc, getHeroBanner, getHeroGallery, getMediaTypeIcon, getMediaTypesForPlatform, getPlatformAvatarBgClass, getPlatformBadgeClass, getPlatformBadgeLabel, getPlatformCount, getPlatformIcon, getPlayStatusColor, getPlayStatusLabel, getRatingBadgeClass, getRegionFlag, getScrapeSourceBadgeClass, getScrapeSourceLabel, GUIDE_CATEGORIES, guideScrapeCategory, guideScrapeKeyword, guideScrapeLoading, guideScrapeResults, guideScrapeSearched, guideScrapeSelected, guideScrapeType, guideScrapeWarning, guidesLoading, guideTypeCounts, guideTypeFilter, handleContainerScroll, handleScrapeKeydown, handleSearchKeydown, hasMore, importSelectedGuides, initFormData, inlineCollectionForm, inlineEditingCollectionId, instantSearch, isAllGamesNav, isDetailScreenshotLoading, isGamePassCollection, isPsPlusCollection, lastGamesQueryKey, loadMoreGames, loadingMore, markDetailScreenshotLoaded, mediaFilterOptions, observer, onGuideCoverError, onInlineCollectionPlatformChange, onMediaTypeChange, onPlatformChange, onPurchaseChannelSelectChange, onSelectAllGames, onSelectAuthPlatform, onSelectPlatform, onSortDropdownChange, openAddDrawer, openGameCalibrationDrawer, openGameDetail, openGuideLink, openGuideScrapeDrawer, openPreviewImage, otherPlatformCollectionEntries, pageSize, platformDistributionTotal, platformTabs, prepareInlineSelect, refreshActiveGameDetail, refreshAll, refreshCurrentView, saveGameTitle, saveInlineCollection, savingGameTitle, savingInlineCollection, scheduleDetailMediaRefresh, scrapeKeyword, scrapeLoading, scrapeResults, scrapeSearched, scrapeSource, scrapeSourceOptions, scrollContainer, scrollSentinel, searchCalibrationGames, searchGameGuides, searchScrape, searchTimer, selectCollectionTab, selectMediaFilter, selectScrapeItem, selectSort, selectedCalibrationItem, selectedCollectionTab, selectedCollectionTabKey, selectedDetailScreenshot, selectedHeroImage, selectedPurchaseChannel, selectedScrapeItem, setupIntersectionObserver, showAllScrapeResults, showGuideScrapeDrawer, showNextDetailScreenshot, showPreviousDetailScreenshot, showSortDropdown, sidebarGamesTotal, sortOptions, startEditGameTitle, startInlineCollectionEdit, stats, statsDefaults, submitCreateGame, submitting, switchDetailGalleryMode, switchDetailScreenshot, toastTimer, toggleGuideCandidate, toggleSortDropdown, totalGames, totalPages, validateAndCorrectChannel, visibleGuides
   };
 }

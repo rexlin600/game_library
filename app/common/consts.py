@@ -32,6 +32,40 @@ DEFAULT_FILTER_TAB = FilterTabEnum.PSN.value
 DEFAULT_SORT = SortByEnum.PLAY_HOURS_DESC.value
 DEFAULT_SCRAPE_SOURCE = SourceEnum.ALL.value
 HARDWARE_CATEGORY_ALL = "全部"
+GUIDE_ITEM_TYPES = ("video", "article", "other")
+GUIDE_CATEGORIES = (
+    "全流程",
+    "全收集",
+    "无伤",
+    "BOSS 战",
+    "地图点位",
+    "结局分支",
+    "新手入门",
+    "速通",
+    "白金/成就",
+    "其他",
+)
+GUIDE_SOURCE_MANUAL = "MANUAL"
+GUIDE_SOURCE_BILIBILI = "BILIBILI"
+GUIDE_SOURCE_STEAM = "STEAM"
+GUIDE_SOURCE_GAMERSKY = "GAMERSKY"
+GUIDE_SOURCE_3DM = "3DM"
+DEFAULT_GUIDE_ITEM_TYPE = "video"
+DEFAULT_GUIDE_CATEGORY = "其他"
+GUIDE_SOURCE_LABELS: Dict[str, str] = {
+    GUIDE_SOURCE_BILIBILI: "B站",
+    GUIDE_SOURCE_STEAM: "Steam",
+    GUIDE_SOURCE_GAMERSKY: "游民",
+    GUIDE_SOURCE_3DM: "3DM",
+    GUIDE_SOURCE_MANUAL: "手动",
+}
+GUIDE_PRESET_COVERS: Dict[str, str] = {
+    GUIDE_SOURCE_BILIBILI: "/static/img/guides/cover-bilibili.svg",
+    GUIDE_SOURCE_STEAM: "/static/img/guides/cover-steam.svg",
+    GUIDE_SOURCE_GAMERSKY: "/static/img/guides/cover-gamersky.svg",
+    GUIDE_SOURCE_3DM: "/static/img/guides/cover-3dm.svg",
+    GUIDE_SOURCE_MANUAL: "/static/img/guides/cover-other.svg",
+}
 
 # 汇率换算常量 (以 CNY 为基准)
 CURRENCY_EXCHANGE_RATES: Dict[str, float] = {

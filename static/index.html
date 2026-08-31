@@ -346,14 +346,14 @@
         <button v-if="currentView === 'detail' && activeGame"
                 @click="openGameCalibrationDrawer"
                 title="搜索并选择正确的游戏资料，保留个人收藏版本"
-                class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-slate-700 hover:text-blue-700 text-xs font-bold transition cursor-pointer shadow-2xs shrink-0">
+                class="btn-toolbar btn-toolbar--calibrate shrink-0">
           <i data-lucide="scan-search" class="w-4 h-4"></i>
           <span>校准信息</span>
         </button>
         <button v-if="currentView === 'detail' && activeGame"
                 @click="deleteGame(activeGame.id)"
                 title="删除该游戏及其全部版本"
-                class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-300 text-slate-700 hover:text-rose-600 text-xs font-bold transition cursor-pointer shadow-2xs shrink-0">
+                class="btn-toolbar btn-toolbar--danger shrink-0">
           <i data-lucide="trash-2" class="w-4 h-4"></i>
           <span>删除游戏</span>
         </button>
@@ -362,14 +362,14 @@
         <button v-if="currentView === 'hardware_detail' && activeHardware"
                 @click="openHardwareCalibrationDrawer"
                 title="搜索并选择正确的硬件资料，保留个人资产信息"
-                class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-slate-700 hover:text-blue-700 text-xs font-bold transition cursor-pointer shadow-2xs shrink-0">
+                class="btn-toolbar btn-toolbar--calibrate shrink-0">
           <i data-lucide="scan-search" class="w-4 h-4"></i>
           <span>校准信息</span>
         </button>
         <button v-if="currentView === 'hardware_detail' && activeHardware"
                 @click="deleteHardware(activeHardware.id)"
                 title="删除该硬件设备及其全部资产"
-                class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-300 text-slate-700 hover:text-rose-600 text-xs font-bold transition cursor-pointer shadow-2xs shrink-0">
+                class="btn-toolbar btn-toolbar--danger shrink-0">
           <i data-lucide="trash-2" class="w-4 h-4"></i>
           <span>删除硬件</span>
         </button>
@@ -568,24 +568,37 @@
 
     <!-- 2. 详情页模式 (全景剧照 + 主创规格 + 4K剧照横向画廊 + 个人藏品) -->
     <div v-else-if="currentView === 'detail' && activeGame"
-         class="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4.5 block space-y-3 pb-4">
+         class="detail-page flex-1 min-h-0 overflow-y-auto no-scrollbar block space-y-3">
       
-      <!-- 2.1 顶部宽屏全景剧照区 -->
+      <!-- 2.1 横幅即画廊 -->
       <div class="detail-hero-banner relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-md shrink-0 flex flex-col justify-between p-5 group">
         
-        <!-- 背景原图：scale-105 缩放并定位居中偏上，强化主体视觉张力 -->
-        <img :src="getHeroBanner(activeGame)"
+        <img :src="selectedHeroImage()"
              :alt="activeGame.title"
              class="absolute inset-0 w-full h-full object-cover object-[center_30%] scale-105 group-hover:scale-110 transition-transform duration-700 ease-out pointer-events-none"
              >
-        
-        <!-- 电影级遮罩：渐变暗影让前景文字与参数清晰可见 -->
+
         <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/75 to-slate-950/20"></div>
         <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/40 to-transparent"></div>
 
-        <!-- 顶部右侧快捷操作 (仅保留 4K 全屏预览，背景图受保护) -->
+        <div v-if="getGameMaps().length" class="detail-hero-mode">
+          <button type="button" :class="{ 'is-active': detailGalleryMode === 'shots' }" @click="switchDetailGalleryMode('shots')">剧照 {{ getHeroGallery(activeGame).length }}</button>
+          <button type="button" :class="{ 'is-active': detailGalleryMode === 'maps' }" @click="switchDetailGalleryMode('maps')">地图 {{ getGameMaps().length }}</button>
+        </div>
+        <div v-if="currentHeroGallery().length" class="detail-hero-count">{{ currentDetailScreenshotIndex + 1 }} / {{ currentHeroGallery().length }}</div>
+
+        <button type="button" @click.stop="showPreviousDetailScreenshot" :disabled="currentHeroGallery().length <= 1" class="screenshot-nav-button screenshot-nav-button--previous" title="上一张">
+          <i data-lucide="chevron-left" class="w-6 h-6"></i>
+        </button>
+        <button type="button" @click.stop="showNextDetailScreenshot" :disabled="currentHeroGallery().length <= 1" class="screenshot-nav-button screenshot-nav-button--next" title="下一张">
+          <i data-lucide="chevron-right" class="w-6 h-6"></i>
+        </button>
+        <button v-if="canDeleteHeroImage()" @click.stop="confirmDeleteScreenshot(getGameScreenshots(activeGame).indexOf(selectedHeroImage()))" title="移除该剧照" class="absolute top-2.5 right-28 z-10 p-1.5 rounded-full bg-black/60 hover:bg-rose-600 text-white backdrop-blur-md transition cursor-pointer opacity-80 group-hover:opacity-100">
+          <i data-lucide="trash-2" class="w-3 h-3"></i>
+        </button>
+
         <div class="relative z-10 flex items-center justify-end">
-          <button @click="openPreviewImage(getHeroBanner(activeGame))" 
+          <button @click="openPreviewImage(selectedHeroImage())" 
                   title="全屏暗室查看4K原画"
                   class="px-2.5 py-1 rounded-xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-md border border-white/20 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
             <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
@@ -659,257 +672,125 @@
 
       </div>
 
-      <!-- 2.2 底部展台: 左侧 4K 实机剧照 (占 5 列)，右侧 主创规格与个人藏品信息 (占 7 列) -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        
-        <!-- 左侧展台 (占 5 列): 4K 实机剧照画廊 -->
-        <div class="lg:col-span-5 flex flex-col p-3.5 rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-2xs">
-          <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 shrink-0">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-              <i data-lucide="camera" class="w-4 h-4 text-indigo-600"></i>
-              <span>4K 实机剧照画廊 ({{ getGameScreenshots(activeGame).length }} 张)</span>
-            </h3>
-            <span class="text-[10px] text-slate-500">点击查看4K大图</span>
-          </div>
+      <div v-if="currentHeroGallery().length" class="detail-filmstrip">
+        <button v-for="(url, index) in currentHeroGallery()" :key="url + index" type="button" :class="{ 'is-active': index === currentDetailScreenshotIndex }" @click="switchDetailScreenshot(index)">
+          <img :src="url" alt="">
+        </button>
+      </div>
 
-          <div v-if="detailScreenshotPending" class="flex-1 min-h-0 pt-2.5">
-            <div class="detail-screenshot-frame relative rounded-xl overflow-hidden border border-slate-200 shadow-2xs bg-slate-100" aria-label="正在加载剧照">
-              <div class="detail-media-skeleton absolute inset-0"></div>
-            </div>
-          </div>
-
-          <div v-else-if="getGameScreenshots(activeGame).length > 0" class="flex-1 min-h-0 pt-2.5">
-            <div class="detail-screenshot-frame group relative rounded-xl overflow-hidden border border-slate-200 shadow-2xs bg-slate-100">
-              <div v-if="isDetailScreenshotLoading(currentDetailScreenshotIndex)" class="detail-media-skeleton absolute inset-0"></div>
-              <img :key="selectedDetailScreenshot()" :src="selectedDetailScreenshot()" @click="openPreviewImage(selectedDetailScreenshot())" @load="markDetailScreenshotLoaded(currentDetailScreenshotIndex)" @error="markDetailScreenshotLoaded(currentDetailScreenshotIndex)" class="w-full h-full object-cover cursor-pointer transition duration-300" :class="isDetailScreenshotLoading(currentDetailScreenshotIndex) ? 'opacity-0' : 'opacity-100'" loading="eager">
-              <button type="button" @click.stop="showPreviousDetailScreenshot" :disabled="getGameScreenshots(activeGame).length <= 1" class="screenshot-nav-button screenshot-nav-button--previous" title="上一张剧照">
-                <i data-lucide="chevron-left" class="w-6 h-6"></i>
-              </button>
-              <button type="button" @click.stop="showNextDetailScreenshot" :disabled="getGameScreenshots(activeGame).length <= 1" class="screenshot-nav-button screenshot-nav-button--next" title="下一张剧照">
-                <i data-lucide="chevron-right" class="w-6 h-6"></i>
-              </button>
-              <div class="screenshot-pagination" aria-label="剧照分页">
-                <button v-for="(_, index) in getGameScreenshots(activeGame)" :key="index" type="button" @click.stop="switchDetailScreenshot(index)" :class="['screenshot-pagination-dot', { 'is-active': index === currentDetailScreenshotIndex }]" :title="`查看第 ${index + 1} 张剧照`" :aria-label="`查看第 ${index + 1} 张剧照`"></button>
-              </div>
-              <button @click.stop="confirmDeleteScreenshot(currentDetailScreenshotIndex)" title="移除该剧照" class="absolute top-2.5 right-2.5 z-10 p-1.5 rounded-full bg-black/60 hover:bg-rose-600 text-white backdrop-blur-md transition cursor-pointer opacity-80 group-hover:opacity-100">
-                <i data-lucide="trash-2" class="w-3 h-3"></i>
-              </button>
-            </div>
-          </div>
-
-          <div v-else class="flex-1 flex flex-col items-center justify-center text-slate-400 text-xs gap-1.5">
-            <i data-lucide="image" class="w-6 h-6"></i>
-            <span>暂无 4K 实机剧照</span>
-          </div>
+      <div class="px-4 py-3 rounded-2xl bg-white border border-slate-200/90 shrink-0 shadow-2xs">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 text-xs">
+          <div class="flex items-baseline gap-1.5 min-w-0"><span class="text-slate-500 font-medium shrink-0">总监:</span><span class="font-bold text-slate-800 break-words">{{ archiveValue(activeGame.director) }}</span></div>
+          <div class="flex items-baseline gap-1.5 min-w-0"><span class="text-slate-500 font-medium shrink-0">开发 / 发行:</span><span class="font-bold text-slate-800 break-words">{{ archiveValue([activeGame.developer, activeGame.publisher].filter(Boolean).join(' / ')) }}</span></div>
+          <div class="flex items-baseline gap-1.5 min-w-0"><span class="text-slate-500 font-medium shrink-0">主角 / 系列:</span><span class="font-bold text-blue-600 break-words">{{ archiveValue([activeGame.protagonist, activeGame.franchise].filter(Boolean).join(' · ')) }}</span></div>
+          <div class="flex items-baseline gap-1.5 min-w-0"><span class="text-slate-500 font-medium shrink-0">主线:</span><span class="font-bold text-slate-800">{{ archiveValue(activeGame.story_duration) }}</span></div>
+          <div class="flex items-baseline gap-1.5 min-w-0"><span class="text-slate-500 font-medium shrink-0">全收集:</span><span class="font-bold text-slate-800">{{ archiveValue(activeGame.completion_duration) }}</span></div>
+          <div class="flex items-baseline gap-1.5 min-w-0"><span class="text-slate-500 font-medium shrink-0">指导价:</span><span class="font-bold collection-field--price">{{ archiveValue(activeGame.official_price) }}</span></div>
         </div>
+      </div>
 
-        <!-- 右侧展台 (占 7 列): 主创规格行 + 个人藏品明细 -->
-        <div class="lg:col-span-7 flex flex-col gap-3">
-          
-          <!-- 主创团队与宇宙档案 (桌面端精炼单行 Key-Value 排版) -->
-          <div class="px-4 py-3 rounded-2xl bg-white border border-slate-200/90 shrink-0 shadow-2xs">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-              
-              <!-- 1. 总监 / 制作人 -->
-              <div class="flex items-baseline gap-1.5 min-w-0">
-                <span class="text-slate-500 font-medium shrink-0">总监/制作人:</span>
-                <span class="font-bold text-slate-800 break-words leading-tight" :title="activeGame.director || activeGame.developer || '官方主创团队'">
-                  {{ activeGame.director || activeGame.developer || '官方主创团队' }}
-                </span>
-              </div>
-
-              <!-- 2. 核心领衔主角 -->
-              <div class="flex items-baseline gap-1.5 min-w-0">
-                <span class="text-slate-500 font-medium shrink-0">领衔主角:</span>
-                <span class="font-bold text-slate-800 break-words leading-tight" :title="activeGame.protagonist || '自定义主角'">
-                  {{ activeGame.protagonist || '自定义主角' }}
-                </span>
-              </div>
-
-              <!-- 3. 所属系列宇宙 -->
-              <div class="flex items-baseline gap-1.5 min-w-0">
-                <span class="text-slate-500 font-medium shrink-0">所属系列:</span>
-                <span class="font-bold text-blue-600 break-words leading-tight" :title="activeGame.franchise || '独立宇宙作品'">
-                  {{ activeGame.franchise || '独立宇宙作品' }}
-                </span>
-              </div>
-
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div class="lg:col-span-5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-800 mb-2">我的藏品</div>
+          <div v-if="collectionTabs.length" class="detail-col-shell">
+            <div class="detail-ctabs">
+              <button v-for="tab in collectionTabs" :key="tab.key" type="button" :class="['detail-ctab--' + tab.tone, { 'is-active': selectedCollectionTab && selectedCollectionTab.key === tab.key }]" @click="selectCollectionTab(tab)">
+                <span>{{ tab.kind === 'current' ? '★ ' : '' }}{{ tab.label }}</span>
+              </button>
             </div>
-          </div>
-
-          <div class="detail-collection-panel rounded-2xl bg-white border border-slate-200/90 flex flex-col shadow-2xs">
-            <div class="detail-collection-list">
-              <div v-for="col in activeGame.collections" :key="col.id" 
-                   class="detail-collection-card p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 transition space-y-2 text-xs">
-                
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="inline-flex items-center shrink-0" title="当前版本" aria-label="当前版本">
-                      <svg class="collection-version-star" viewBox="0 0 24 24" aria-hidden="true">
-                        <path fill="#c2410c" transform="translate(12 12) scale(1.07) translate(-12 -12)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                      </svg>
-                    </span>
-                    <span :class="['px-2 py-0.5 rounded-lg text-xs font-bold border shrink-0', getPlatformBadgeClass(col.platform)]">
-                      {{ col.platform }}
-                    </span>
-                  </div>
-
-                  <div class="flex items-center gap-2">
-                    <button v-if="inlineEditingCollectionId !== col.id" @click.stop="startInlineCollectionEdit(col)"
-                            class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-600 text-slate-600 hover:text-white border border-slate-200 font-bold text-xs transition cursor-pointer shadow-2xs">
-                      编辑
+            <div v-if="selectedCollectionTab" :class="['detail-col-pane', 'detail-col-pane--' + selectedCollectionTab.tone]">
+              <template v-if="selectedCollectionTab.editable">
+                <div class="flex items-center justify-end mb-2">
+                  <button v-if="inlineEditingCollectionId !== selectedCollectionTab.col.id" @click.stop="startInlineCollectionEdit(selectedCollectionTab.col)"
+                          class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-600 text-slate-600 hover:text-white border border-slate-200 font-bold text-xs transition cursor-pointer shadow-2xs">编辑</button>
+                  <div v-else class="flex items-center gap-1.5">
+                    <button type="button" @click="cancelInlineCollectionEdit" :disabled="savingInlineCollection" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs transition cursor-pointer shadow-2xs">取消</button>
+                    <button type="button" @click="saveInlineCollection(selectedCollectionTab.col.id)" :disabled="savingInlineCollection" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer shadow-2xs flex items-center gap-1">
+                      <span v-if="savingInlineCollection" class="inline-block w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                      <span>{{ savingInlineCollection ? '保存中…' : '保存' }}</span>
                     </button>
-                    <div v-else class="flex items-center gap-1.5">
-                      <button type="button" @click="cancelInlineCollectionEdit" :disabled="savingInlineCollection"
-                              class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs transition cursor-pointer shadow-2xs">
-                        取消
-                      </button>
-                      <button type="button" @click="saveInlineCollection(col.id)" :disabled="savingInlineCollection"
-                              class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer shadow-2xs flex items-center gap-1">
-                        <span v-if="savingInlineCollection" class="inline-block w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                        <span>{{ savingInlineCollection ? '保存中…' : '保存' }}</span>
-                      </button>
-                    </div>
                   </div>
                 </div>
-
-                <div v-if="inlineEditingCollectionId !== col.id" class="pt-2 border-t border-slate-200/60 space-y-2.5">
-                  <div class="collection-kv-grid grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-[11px]">
-                    <div v-for="field in getCollectionBusinessFields(col)" :key="field.key" :class="['min-w-0 flex items-baseline gap-1.5', field.gridSpan || '']">
-                      <span class="text-slate-500 shrink-0">{{ field.label }}</span>
-                      <span :class="['font-medium break-words', field.className || 'text-slate-800']">{{ field.value }}</span>
-                    </div>
+                <div v-if="inlineEditingCollectionId !== selectedCollectionTab.col.id" class="collection-kv-grid text-[11px]">
+                  <div v-for="field in getCollectionBusinessFields(selectedCollectionTab.col)" :key="field.key" :class="['min-w-0 flex items-baseline gap-1.5', field.wide ? 'collection-kv-wide' : '']">
+                    <span class="text-slate-500 shrink-0">{{ field.label }}</span>
+                    <span :class="['font-medium break-words', field.wide ? 'whitespace-pre-wrap leading-relaxed' : '', field.className || 'text-slate-800']">{{ field.value }}</span>
                   </div>
                 </div>
-
-                <form v-else @submit.prevent="saveInlineCollection(col.id)" class="pt-2 border-t border-slate-200/60">
-                  <div class="collection-edit-grid grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-[11px]">
-                    <!-- 所属平台 -->
-                    <div class="flex items-center min-w-0 gap-2">
-                      <span class="text-slate-500 shrink-0">所属平台:</span>
-                      <select v-model="inlineCollectionForm.platform" @pointerdown="prepareInlineSelect" @change="onInlineCollectionPlatformChange" required class="seamless-inline-input min-w-0 flex-1 font-bold collection-field--platform">
-                        <option v-for="option in collectionPlatformOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-                      </select>
-                    </div>
-
-                    <!-- 发行区服 -->
-                    <div class="flex items-center min-w-0 gap-2">
-                      <span class="text-slate-500 shrink-0">发行区服:</span>
-                      <select v-model="inlineCollectionForm.region" @pointerdown="prepareInlineSelect" required class="seamless-inline-input min-w-0 flex-1 font-bold collection-field--region">
-                        <option v-for="option in collectionRegionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-                      </select>
-                    </div>
-
-                    <!-- 介质版本 -->
-                    <div class="flex items-center min-w-0 gap-2">
-                      <span class="text-slate-500 shrink-0">介质版本:</span>
-                      <select v-model="inlineCollectionForm.media_type" @pointerdown="prepareInlineSelect" required class="seamless-inline-input min-w-0 flex-1 font-bold collection-field--media">
-                        <option v-for="media in getMediaTypesForPlatform(inlineCollectionForm.platform)" :key="media.value" :value="media.value">{{ media.label }}</option>
-                      </select>
-                    </div>
-
-                    <!-- 入手日期 -->
-                    <div class="flex items-center min-w-0 gap-2">
-                      <span class="text-slate-500 shrink-0">入手日期:</span>
-                      <input v-model="inlineCollectionForm.purchase_date" type="date" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800">
-                    </div>
-
-                    <!-- 入手渠道 -->
-                    <div class="flex items-center min-w-0 gap-2">
-                      <span class="text-slate-500 shrink-0">入手渠道:</span>
-                      <select v-model="inlineCollectionForm.purchase_platform" @pointerdown="prepareInlineSelect" class="seamless-inline-input min-w-0 flex-1 font-semibold collection-field--channel">
-                        <optgroup v-for="group in getChannelsForPlatform(inlineCollectionForm.platform)" :key="group.group" :label="group.group">
-                          <option v-for="option in group.options" :key="option.value" :value="option.value">{{ option.label }}</option>
-                        </optgroup>
-                      </select>
-                    </div>
-
-                    <!-- 参考价格 -->
-                    <div class="flex items-center min-w-0 gap-2">
-                      <span class="text-slate-500 shrink-0">参考价格:</span>
-                      <div class="flex items-center min-w-0 flex-1 gap-1">
-                        <span class="text-emerald-600 font-mono font-bold text-[11px] shrink-0">{{ inlineCollectionForm.purchase_currency || 'CNY' }}</span>
-                        <input v-model.number="inlineCollectionForm.reference_price" min="0" step="0.01" type="number" class="seamless-inline-input font-mono font-bold collection-field--price">
-                      </div>
-                    </div>
-
-                    <!-- 交易币种 -->
-                    <div class="flex items-center min-w-0 gap-2">
-                      <span class="text-slate-500 shrink-0">交易币种:</span>
-                      <select v-model="inlineCollectionForm.purchase_currency" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800">
-                        <option value="CNY">CNY</option>
-                        <option value="HKD">HKD</option>
-                        <option value="JPY">JPY</option>
-                        <option value="USD">USD</option>
-                      </select>
-                    </div>
-
-                    <!-- 游玩状态 -->
-                    <div class="flex items-center min-w-0 gap-2">
-                      <span class="text-slate-500 shrink-0">游玩状态:</span>
-                      <select v-model="inlineCollectionForm.status" class="seamless-inline-input min-w-0 flex-1 font-bold" :class="getPlayStatusColor(inlineCollectionForm.status)">
-                        <option value="unplayed">⚪ 未开始</option>
-                        <option value="playing">🟢 游玩中</option>
-                        <option value="completed">✅ 已通关</option>
-                        <option value="platinum">🏆 已白金 / 全成就</option>
-                        <option value="abandoned">⏸️ 已弃坑</option>
-                        <option value="sold">💸 已出售</option>
-                      </select>
-                    </div>
-
-                    <!-- 游玩时长 -->
-                    <div class="flex items-center min-w-0 gap-2">
-                      <span class="text-slate-500 shrink-0">游玩时长:</span>
-                      <div class="flex items-center min-w-0 flex-1 gap-1">
-                        <input v-model.number="inlineCollectionForm.play_hours" min="0" step="0.1" type="number" class="seamless-inline-input font-bold collection-field--hours">
-                        <span class="text-slate-500 text-[11px] shrink-0">小时</span>
-                      </div>
-                    </div>
-
-                    <!-- 实体卡收纳盒位 -->
-                    <div class="flex items-center min-w-0 gap-2">
-                      <span class="text-slate-500 shrink-0">实体卡收纳盒位:</span>
-                      <input v-model.trim="inlineCollectionForm.storage_box" type="text" placeholder="未记录" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800">
-                    </div>
-
-                    <!-- 评语 / 备忘录 -->
-                    <div class="flex items-center min-w-0 min-[420px]:col-span-1 sm:col-span-2 gap-2">
-                      <span class="text-slate-500 shrink-0">评语 / 备忘录:</span>
-                      <input v-model.trim="inlineCollectionForm.notes" type="text" placeholder="未记录" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800">
-                    </div>
+                <form v-else @submit.prevent="saveInlineCollection(selectedCollectionTab.col.id)">
+                  <div class="collection-edit-grid grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-6 gap-y-2 text-[11px]">
+                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">所属平台:</span><select v-model="inlineCollectionForm.platform" @pointerdown="prepareInlineSelect" @change="onInlineCollectionPlatformChange" required class="seamless-inline-input min-w-0 flex-1 font-bold collection-field--platform"><option v-for="option in collectionPlatformOptions" :key="option.value" :value="option.value">{{ option.label }}</option></select></div>
+                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">发行区服:</span><select v-model="inlineCollectionForm.region" @pointerdown="prepareInlineSelect" required class="seamless-inline-input min-w-0 flex-1 font-bold collection-field--region"><option v-for="option in collectionRegionOptions" :key="option.value" :value="option.value">{{ option.label }}</option></select></div>
+                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">介质版本:</span><select v-model="inlineCollectionForm.media_type" @pointerdown="prepareInlineSelect" required class="seamless-inline-input min-w-0 flex-1 font-bold collection-field--media"><option v-for="media in getMediaTypesForPlatform(inlineCollectionForm.platform)" :key="media.value" :value="media.value">{{ media.label }}</option></select></div>
+                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">入手日期:</span><input v-model="inlineCollectionForm.purchase_date" type="date" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800"></div>
+                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">入手渠道:</span><select v-model="inlineCollectionForm.purchase_platform" @pointerdown="prepareInlineSelect" class="seamless-inline-input min-w-0 flex-1 font-semibold collection-field--channel"><optgroup v-for="group in getChannelsForPlatform(inlineCollectionForm.platform)" :key="group.group" :label="group.group"><option v-for="option in group.options" :key="option.value" :value="option.value">{{ option.label }}</option></optgroup></select></div>
+                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">参考价格:</span><div class="flex items-center min-w-0 flex-1 gap-1"><span class="text-emerald-600 font-mono font-bold text-[11px] shrink-0">{{ inlineCollectionForm.purchase_currency || 'CNY' }}</span><input v-model.number="inlineCollectionForm.reference_price" min="0" step="0.01" type="number" class="seamless-inline-input font-mono font-bold collection-field--price"></div></div>
+                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">交易币种:</span><select v-model="inlineCollectionForm.purchase_currency" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800"><option value="CNY">CNY</option><option value="HKD">HKD</option><option value="JPY">JPY</option><option value="USD">USD</option></select></div>
+                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">游玩状态:</span><select v-model="inlineCollectionForm.status" class="seamless-inline-input min-w-0 flex-1 font-bold" :class="getPlayStatusColor(inlineCollectionForm.status)"><option value="unplayed">⚪ 未开始</option><option value="playing">🟢 游玩中</option><option value="completed">✅ 已通关</option><option value="platinum">🏆 已白金 / 全成就</option><option value="abandoned">⏸️ 已弃坑</option><option value="sold">💸 已出售</option></select></div>
+                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">游玩时长:</span><div class="flex items-center min-w-0 flex-1 gap-1"><input v-model.number="inlineCollectionForm.play_hours" min="0" step="0.1" type="number" class="seamless-inline-input font-bold collection-field--hours"><span class="text-slate-500 text-[11px] shrink-0">小时</span></div></div>
+                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">收纳盒位:</span><input v-model.trim="inlineCollectionForm.storage_box" placeholder="未记录" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800"></div>
+                    <div class="flex items-center min-w-0 collection-kv-wide gap-2"><span class="text-slate-500 shrink-0">评语/备忘:</span><input v-model.trim="inlineCollectionForm.notes" placeholder="未记录" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800"></div>
                   </div>
                 </form>
-              </div>
-
-              <hr v-if="otherPlatformCollectionEntries.length" class="detail-collection-list-divider" aria-hidden="true">
-
-              <div v-for="entry in otherPlatformCollectionEntries" :key="`${entry.game.id}-${entry.col.id}`"
-                   @click="openGameDetail(entry.game)"
-                   class="detail-collection-card p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 transition space-y-2 text-xs cursor-pointer">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="inline-flex items-center shrink-0" aria-hidden="true">
-                    <svg class="collection-version-star" viewBox="0 0 24 24" aria-hidden="true">
-                      <path fill="none" stroke="#c2410c" stroke-width="2" stroke-linejoin="round" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                    </svg>
-                  </span>
-                  <span :class="['px-2 py-0.5 rounded-lg text-xs font-bold border shrink-0', getPlatformBadgeClass(entry.col.platform)]">
-                    {{ entry.col.platform }}
-                  </span>
-                </div>
-                <div class="pt-2 border-t border-slate-200/60 space-y-2.5">
-                  <div class="collection-kv-grid grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-[11px]">
-                    <div v-for="field in getCollectionBusinessFields(entry.col)" :key="field.key" :class="['min-w-0 flex items-baseline gap-1.5', field.gridSpan || '']">
-                      <span class="text-slate-500 shrink-0">{{ field.label }}</span>
-                      <span :class="['font-medium break-words', field.className || 'text-slate-800']">{{ field.value }}</span>
-                    </div>
+              </template>
+              <template v-else>
+                <div class="collection-kv-grid text-[11px]">
+                  <div v-for="field in getCollectionBusinessFields(selectedCollectionTab.col)" :key="field.key" :class="['min-w-0 flex items-baseline gap-1.5', field.wide ? 'collection-kv-wide' : '']">
+                    <span class="text-slate-500 shrink-0">{{ field.label }}</span>
+                    <span :class="['font-medium break-words', field.wide ? 'whitespace-pre-wrap leading-relaxed' : '', field.className || 'text-slate-800']">{{ field.value }}</span>
                   </div>
                 </div>
-              </div>
+                <div class="mt-3 text-right">
+                  <button type="button" @click="openGameDetail(selectedCollectionTab.game)" class="text-[11px] font-bold text-slate-700 hover:text-blue-600 cursor-pointer">打开该平台详情</button>
+                </div>
+              </template>
             </div>
           </div>
-
         </div>
 
+        <div class="lg:col-span-7 p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
+          <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">攻略</h3>
+              <p v-if="guideSharedAcrossPlatforms" class="text-[10px] font-medium text-slate-400 mt-0.5">同名游戏共享</p>
+            </div>
+            <button type="button" @click="openGuideScrapeDrawer" class="btn-toolbar btn-toolbar--scrape">
+              <i data-lucide="scan-search" class="w-3.5 h-3.5"></i>
+              <span>刮削攻略</span>
+            </button>
+          </div>
+          <div v-if="guidesLoading" class="py-10 text-center text-xs text-slate-400">正在读取已录入攻略…</div>
+          <div v-else-if="!gameGuides.length" class="py-10 text-center">
+            <p class="text-sm text-slate-500">还没有录入攻略</p>
+            <p v-if="guideSharedAcrossPlatforms" class="mt-1 text-[11px] text-slate-400">任意同名平台录入后，这里都会看到</p>
+          </div>
+          <div v-else class="pt-2.5 space-y-2.5">
+            <div class="flex flex-wrap gap-1.5">
+              <button v-if="guideTypeCounts.article" type="button" @click="guideTypeFilter = 'article'" :class="['px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer', guideTypeFilter === 'article' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200']">图文 · {{ guideTypeCounts.article }}</button>
+              <button v-if="guideTypeCounts.video" type="button" @click="guideTypeFilter = 'video'" :class="['px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer', guideTypeFilter === 'video' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200']">视频 · {{ guideTypeCounts.video }}</button>
+              <button v-if="guideTypeCounts.other" type="button" @click="guideTypeFilter = 'other'" :class="['px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer', guideTypeFilter === 'other' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200']">其他 · {{ guideTypeCounts.other }}</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button v-for="item in visibleGuides" :key="item.id" type="button" class="detail-guide-card text-left" @click="openGuideLink(item)">
+                <div class="thumb" :class="getGuideCoverTone(item.source)">
+                  <div class="guide-cover-fallback" aria-hidden="true">
+                    <span>{{ getGuideSourceLabel(item.source) }}</span>
+                  </div>
+                  <img v-if="guideCoverSrc(item)" :src="guideCoverSrc(item)" alt="" referrerpolicy="no-referrer" loading="lazy" @error="onGuideCoverError">
+                </div>
+                <div class="body">
+                  <div class="title">{{ guideDisplayTitle(item) }}</div>
+                  <div class="stat">
+                    <span :class="['guide-source', getGuideSourceClass(item.source)]">{{ getGuideSourceLabel(item.source) }}</span>
+                    <span :class="['guide-tag', getGuideCategoryClass(item.category)]">{{ item.category }}</span>
+                    <span>{{ item.author || '未知作者' }}</span>
+                    <span v-if="item.like_count">{{ formatGuideCount(item.like_count) }} 赞</span>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
     </div>
@@ -1822,6 +1703,72 @@
                 class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-bold text-white disabled:opacity-50 cursor-pointer">
           {{ calibrationSaving ? '校准中...' : '应用校准' }}
         </button>
+      </div>
+    </aside>
+  </transition>
+
+  <transition name="drawer-backdrop">
+    <div v-if="showGuideScrapeDrawer" @click="closeAllDrawers" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs"></div>
+  </transition>
+  <transition name="drawer">
+    <aside v-if="showGuideScrapeDrawer" class="fixed inset-y-0 right-0 z-50 w-full max-w-xl bg-white shadow-2xl border-l border-slate-200 flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="scan-search" class="w-5 h-5 text-blue-600"></i>
+          <div>
+            <h3 class="font-bold text-sm text-slate-900">刮削攻略</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">同名游戏共享一份攻略。来源：B 站、Steam、游民星空、3DM。搜索候选需勾选后才入库。点击一律跳原站。</p>
+          </div>
+        </div>
+        <button type="button" @click="closeAllDrawers" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="flex-1 overflow-y-auto no-scrollbar p-6 space-y-4">
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" @click="guideScrapeType = 'all'" :class="['px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer', guideScrapeType === 'all' ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600']">全部</button>
+            <button type="button" @click="guideScrapeType = 'video'" :class="['px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer', guideScrapeType === 'video' ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600']">视频</button>
+            <button type="button" @click="guideScrapeType = 'article'" :class="['px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer', guideScrapeType === 'article' ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600']">图文</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" @click="guideScrapeCategory = ''" :class="['px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer', !guideScrapeCategory ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600']">不限分类</button>
+            <button v-for="cat in GUIDE_CATEGORIES" :key="cat" type="button" @click="guideScrapeCategory = cat" :class="['px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer', guideScrapeCategory === cat ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600']">{{ cat }}</button>
+          </div>
+          <div class="flex gap-2">
+            <input v-model.trim="guideScrapeKeyword" @keydown.enter.prevent="searchGameGuides" type="text" placeholder="游戏名 关键词，空格分隔，如：艾尔登法环 老迪" class="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-blue-500">
+            <button @click="searchGameGuides" :disabled="guideScrapeLoading || !guideScrapeKeyword" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-bold text-white disabled:opacity-50 cursor-pointer">{{ guideScrapeLoading ? '搜索中...' : '搜索' }}</button>
+          </div>
+        </div>
+        <div v-if="guideScrapeWarning && !guideScrapeLoading" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">{{ guideScrapeWarning }}</div>
+        <div v-else-if="guideScrapeSearched && !guideScrapeResults.length && !guideScrapeLoading" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">没有找到合适的攻略候选，换个关键词试试。</div>
+        <div v-for="item in guideScrapeResults" :key="item.source + item.source_id" :class="['guide-scrape-card', item.already_imported ? 'is-imported' : '', guideScrapeSelected[item.source + ':' + item.source_id] ? 'is-selected' : '']">
+          <button type="button" class="guide-scrape-card__main" @click="toggleGuideCandidate(item)" :disabled="item.already_imported">
+            <div class="guide-scrape-card__thumb" :class="getGuideCoverTone(item.source)">
+              <div class="guide-cover-fallback" aria-hidden="true">
+                <span>{{ getGuideSourceLabel(item.source) }}</span>
+              </div>
+              <img v-if="guideCoverSrc(item)" :src="guideCoverSrc(item)" alt="" referrerpolicy="no-referrer" loading="lazy" @error="onGuideCoverError">
+              <span :class="['guide-source', getGuideSourceClass(item.source)]">{{ getGuideSourceLabel(item.source) }}</span>
+            </div>
+            <div class="guide-scrape-card__body">
+              <div class="guide-scrape-card__title">{{ guideDisplayTitle(item) }}</div>
+              <div class="guide-scrape-card__stat">
+                <span :class="['guide-source', getGuideSourceClass(item.source)]">{{ getGuideSourceLabel(item.source) }}</span>
+                <span :class="['guide-tag', getGuideCategoryClass(item.suggested_category || item.category)]">{{ item.suggested_category || item.category }}</span>
+                <span>{{ item.author || '未知作者' }}</span>
+                <span v-if="item.like_count">{{ formatGuideCount(item.like_count) }} 赞</span>
+                <span v-if="item.already_imported" class="guide-tag guide-tag--other">已录入</span>
+              </div>
+            </div>
+          </button>
+          <button type="button" class="guide-scrape-card__open" @click.stop="openGuideLink(item)" :disabled="!item.canonical_url" title="打开原站预览">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            <span>查看</span>
+          </button>
+        </div>
+      </div>
+      <div class="px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+        <button @click="closeAllDrawers" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">取消</button>
+        <button @click="importSelectedGuides" :disabled="!Object.keys(guideScrapeSelected).length" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-bold text-white disabled:opacity-50 cursor-pointer">录入选中 ({{ Object.keys(guideScrapeSelected).length }})</button>
       </div>
     </aside>
   </transition>

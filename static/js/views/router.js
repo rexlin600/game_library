@@ -295,6 +295,7 @@ export function createRouter(state) {
     showAddHardwareDrawer,
     showAllScrapeResults,
     showGameCalibrationDrawer,
+    showGuideScrapeDrawer,
     showHardwareCalibrationDrawer,
     showHardwareStatusDropdown,
     showNextDetailScreenshot,
@@ -583,7 +584,7 @@ onMounted(async () => {
     if (e.key === 'Escape') {
       if (previewImageUrl.value) {
         previewImageUrl.value = null;
-      } else if (showAddDrawer.value || showAddHardwareDrawer.value || showGameCalibrationDrawer.value || showHardwareCalibrationDrawer.value) {
+      } else if (showAddDrawer.value || showAddHardwareDrawer.value || showGameCalibrationDrawer.value || showHardwareCalibrationDrawer.value || showGuideScrapeDrawer.value) {
         closeAllDrawers();
       } else if (showPlatformSyncModal.value) {
         closePlatformSyncModal();

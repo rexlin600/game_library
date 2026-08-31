@@ -1,6 +1,6 @@
 -- Game Library MySQL 初始化脚本
 -- 由 backup.sh 根据当前数据库自动生成（可重复执行）
--- 生成时间: 2026-08-31 09:44:03
+-- 生成时间: 2026-08-31 17:15:09
 -- 数据库: game_library
 -- 用法：mysql -u root -p --default-character-set=utf8mb4 < sql/schema.sql
 
@@ -25,6 +25,44 @@ USE `game_library`;
 /*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+
+--
+-- Table structure for table `game_guide_item`
+--
+
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `game_guide_item` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `game_repo_id` int(11) NOT NULL,
+  `item_type` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `category` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `source` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `source_id` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `title` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `author` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `canonical_url` varchar(800) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `cover_url` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `cover_local_path` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `duration_sec` int(11) DEFAULT NULL,
+  `play_count` bigint(20) NOT NULL,
+  `like_count` bigint(20) NOT NULL,
+  `share_count` bigint(20) NOT NULL,
+  `favorite_count` bigint(20) NOT NULL,
+  `is_pinned` int(11) NOT NULL,
+  `is_hidden` int(11) NOT NULL,
+  `origin` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `fetched_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  `is_deleted` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_game_guide_item_source` (`game_repo_id`,`source`,`source_id`),
+  KEY `ix_game_guide_item_game_repo_id` (`game_repo_id`),
+  KEY `ix_game_guide_item_list` (`game_repo_id`,`item_type`,`is_hidden`,`is_deleted`),
+  CONSTRAINT `game_guide_item_ibfk_1` FOREIGN KEY (`game_repo_id`) REFERENCES `game_repo` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 
 --
 -- Table structure for table `game_hardware`

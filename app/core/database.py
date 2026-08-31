@@ -32,6 +32,7 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 async def init_db():
     # 导入所有模型以确保注册到 Base.metadata
     from app.models.game import GameRepo, GameUserRepo  # noqa: F401
+    from app.models.guide import GameGuideItem  # noqa: F401
     from app.models.hardware import GameHardware, GameUserHardware  # noqa: F401
 
     async with engine.begin() as conn:

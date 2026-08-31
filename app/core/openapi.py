@@ -8,9 +8,10 @@ DOCS_URL = "/docs"
 OPENAPI_URL = "/openapi.json"
 
 OPENAPI_TAGS = [
-    {"name": "公共选项", "description": "公共枚举与下拉选项，供前端缓存使用"},
+    {"name": "公共选项", "description": "公共枚举、下拉选项与外链图片代理"},
     {"name": "刮削搜索", "description": "游戏与硬件元数据在线刮削搜索"},
     {"name": "游戏与藏品", "description": "游戏主档、海报墙列表与个人藏品"},
+    {"name": "游戏攻略", "description": "游戏攻略元数据搜索候选与勾选录入"},
     {"name": "硬件设备", "description": "硬件设备档案与单品资产管理"},
     {"name": "Steam 库同步", "description": "Steam OpenID 授权与游戏库同步"},
     {"name": "多平台数字同步", "description": "PSN / Xbox / Nintendo / Epic / Steam 数字库同步"},
