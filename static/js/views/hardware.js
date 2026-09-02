@@ -125,6 +125,9 @@ export function createHardware(state) {
     xboxConnecting
   } = state;
 
+  // fetchStats 由 games 模块后置挂到 state，保存/删除时再取，避免初始化时未定义。
+  const fetchStats = (...args) => state.fetchStats(...args);
+
 // ==================== 硬件资产管理模块 (Hardware Assets) ====================
 const hardwareCategoryOptions = computed(() => (
   commonCatalog.value?.hardware_categories?.length
@@ -648,11 +651,24 @@ const cancelInlineHardwareAssetEdit = () => {
 };
 
 const saveInlineHardwareAsset = async (assetId) => {
-  if (!inlineHardwareAssetForm.value || Number(inlineHardwareAssetForm.value.purchase_price) < 0) return showToast('请填写合法的入手价格', 'warning');
+  const form = inlineHardwareAssetForm.value;
+  const price = Number(form?.purchase_price);
+  if (!form || !Number.isFinite(price) || price < 0) return showToast('请填写合法的入手价格', 'warning');
   savingInlineHardwareAsset.value = true;
   try {
-    const payload = { ...inlineHardwareAssetForm.value, purchase_price: Number(inlineHardwareAssetForm.value.purchase_price), purchase_date: inlineHardwareAssetForm.value.purchase_date || null };
-    payload.purchase_platform = inlineSelectedHwChannel.value === '其他' ? (inlineCustomHwChannel.value.trim() || '其他') : inlineSelectedHwChannel.value;
+    const payload = {
+      condition: form.condition,
+      purchase_price: price,
+      purchase_currency: form.purchase_currency || 'CNY',
+      purchase_platform: inlineSelectedHwChannel.value === '其他'
+        ? (inlineCustomHwChannel.value.trim() || '其他')
+        : inlineSelectedHwChannel.value,
+      purchase_date: form.purchase_date || null,
+      serial_number: form.serial_number || null,
+      status: form.status,
+      storage_location: form.storage_location || null,
+      notes: form.notes || null
+    };
     const res = await axios.patch(`${API_BASE}/hardware/${activeHardware.value.id}/assets/${assetId}`, payload);
     const index = activeHardware.value.assets.findIndex(asset => asset.id === assetId);
     if (index !== -1) activeHardware.value.assets[index] = res.data;
@@ -661,7 +677,7 @@ const saveInlineHardwareAsset = async (assetId) => {
     showToast('硬件资产已保存', 'success');
     refreshIcons();
   } catch (e) {
-    showToast('保存硬件资产失败，请检查输入', 'error');
+    showToast(apiFailMsg(e, '保存硬件资产失败，请检查输入'), 'error');
   } finally {
     savingInlineHardwareAsset.value = false;
   }

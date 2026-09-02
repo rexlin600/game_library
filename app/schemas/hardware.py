@@ -1,6 +1,6 @@
 from datetime import date, datetime
-from typing import Optional, List
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Any, Optional, List
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from app.common.enums import (
     HardwareCategoryEnum,
     HardwareStatusEnum,
@@ -8,6 +8,16 @@ from app.common.enums import (
     CurrencyEnum,
 )
 from app.common.consts import DEFAULT_HARDWARE_PURCHASE_CHANNEL, DEFAULT_SOURCE
+
+
+def _coerce_blank_strings(data: Any) -> Any:
+    """把空字符串当成未填写，避免 date / enum 等字段被 '' 打成 422。"""
+    if not isinstance(data, dict):
+        return data
+    return {
+        key: (None if isinstance(value, str) and not value.strip() else value)
+        for key, value in data.items()
+    }
 
 
 class ScrapedHardwareItem(BaseModel):
@@ -33,6 +43,11 @@ class ScrapedHardwareItem(BaseModel):
 class HardwareAssetBase(BaseModel):
     model_config = ConfigDict(title="硬件资产基础字段")
 
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_blank_strings(cls, data: Any) -> Any:
+        return _coerce_blank_strings(data)
+
     condition: HardwareConditionEnum = Field(default=HardwareConditionEnum.BRAND_NEW, description="成色")
     purchase_price: float = Field(default=0.0, ge=0.0, description="入手价格")
     purchase_currency: CurrencyEnum = Field(default=CurrencyEnum.CNY, description="币种")
@@ -43,6 +58,13 @@ class HardwareAssetBase(BaseModel):
     storage_location: Optional[str] = Field(None, description="收纳 / 摆放位置")
     notes: Optional[str] = Field(None, description="体验评语 / 备忘")
 
+    @field_validator("purchase_platform", mode="before")
+    @classmethod
+    def normalize_purchase_platform(cls, value: Any) -> Any:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return DEFAULT_HARDWARE_PURCHASE_CHANNEL
+        return value
+
 
 class HardwareAssetCreate(HardwareAssetBase):
     model_config = ConfigDict(title="新增硬件资产入参")
@@ -50,6 +72,11 @@ class HardwareAssetCreate(HardwareAssetBase):
 
 class HardwareAssetUpdate(BaseModel):
     model_config = ConfigDict(title="更新硬件资产入参")
+
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_blank_strings(cls, data: Any) -> Any:
+        return _coerce_blank_strings(data)
 
     condition: Optional[HardwareConditionEnum] = Field(None, description="成色")
     purchase_price: Optional[float] = Field(None, ge=0.0, description="入手价格")
@@ -60,8 +87,6 @@ class HardwareAssetUpdate(BaseModel):
     status: Optional[HardwareStatusEnum] = Field(None, description="服役状态")
     storage_location: Optional[str] = Field(None, description="收纳 / 摆放位置")
     notes: Optional[str] = Field(None, description="体验评语 / 备忘")
-    source: Optional[str] = Field(None, description="资料来源")
-    source_id: Optional[str] = Field(None, description="来源侧设备 ID")
 
 
 class HardwareAssetRead(HardwareAssetBase):

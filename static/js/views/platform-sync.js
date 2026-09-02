@@ -57,6 +57,10 @@ export function createPlatformSync(state) {
     writeJsonCache
   } = state;
 
+  // fetchGames / fetchStats 由后续 games 模块挂到 state，同步完成回调里再取。
+  const fetchGames = (...args) => state.fetchGames(...args);
+  const fetchStats = (...args) => state.fetchStats(...args);
+
 // ==================== 多主机与 PC 数字版游戏库增量对账同步模块 ====================
 const showPlatformSyncModal = ref(false);
 const platformSyncModalLoading = ref(false);

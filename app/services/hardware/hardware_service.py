@@ -19,9 +19,28 @@ from app.schemas.hardware import (
 from app.services.common.image_service import image_service
 from app.utils.enum_util import EnumUtil
 from app.utils.game.metadata_util import LOCKED_HARDWARE_ORIGINAL_FIELDS, GameMetadataUtil
+from app.utils.game.payload_util import PayloadUtil
 
 
 class HardwareService:
+    _ASSET_UPDATE_FIELDS = frozenset({
+        "condition",
+        "purchase_price",
+        "purchase_currency",
+        "purchase_platform",
+        "purchase_date",
+        "serial_number",
+        "status",
+        "storage_location",
+        "notes",
+    })
+    _ASSET_NULLABLE_FIELDS = frozenset({
+        "purchase_date",
+        "serial_number",
+        "storage_location",
+        "notes",
+    })
+
     async def list_hardware(
         self,
         db: AsyncSession,
@@ -236,15 +255,21 @@ class HardwareService:
         self, db: AsyncSession, hardware_id: int, asset_id: int, payload: HardwareAssetUpdate
     ) -> HardwareAssetRead:
         asset = await self._require_asset(db, hardware_id, asset_id, include_deleted=False)
-        update_data = payload.model_dump(exclude_unset=True)
-        for field in ("purchase_currency", "condition", "status"):
-            if field in update_data:
-                update_data[field] = EnumUtil.unwrap(update_data[field])
-        for key, value in update_data.items():
+        for key, value in self._iter_asset_updates(payload):
             setattr(asset, key, value)
         await db.commit()
         await db.refresh(asset)
         return HardwareAssetRead.model_validate(asset)
+
+    @classmethod
+    def _iter_asset_updates(cls, payload: HardwareAssetUpdate):
+        update_data = PayloadUtil.normalize(payload.model_dump(exclude_unset=True))
+        for key, value in update_data.items():
+            if key not in cls._ASSET_UPDATE_FIELDS:
+                continue
+            if value is None and key not in cls._ASSET_NULLABLE_FIELDS:
+                continue
+            yield key, value
 
     async def delete_asset(self, db: AsyncSession, hardware_id: int, asset_id: int) -> dict:
         asset = await self._require_asset(db, hardware_id, asset_id, include_deleted=True)
