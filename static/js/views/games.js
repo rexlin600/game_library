@@ -1812,6 +1812,10 @@ const guideScrapeSearched = ref(false);
 const guideScrapeResults = ref([]);
 const guideScrapeSelected = ref({});
 const guideScrapeWarning = ref('');
+const guideScrapePage = ref(1);
+const guideScrapeHasMore = ref(false);
+const guideScrapeLoadingMore = ref(false);
+const GUIDE_SCRAPE_PAGE_SIZE = 20;
 
 const guideSharedAcrossPlatforms = computed(() => {
   const related = activeGame.value?.other_platform_games || [];
@@ -1841,6 +1845,7 @@ const formatGuideCount = (n) => {
 const applyGuideList = (data) => {
   gameGuides.value = data?.items || [];
   const counts = data?.counts || guideTypeCounts.value;
+  if (counts[guideTypeFilter.value]) return;
   if (counts.video) guideTypeFilter.value = 'video';
   else if (counts.article) guideTypeFilter.value = 'article';
   else if (counts.other) guideTypeFilter.value = 'other';
@@ -1873,34 +1878,82 @@ const openGuideScrapeDrawer = () => {
   guideScrapeSelected.value = {};
   guideScrapeSearched.value = false;
   guideScrapeWarning.value = '';
+  guideScrapePage.value = 1;
+  guideScrapeHasMore.value = false;
+  guideScrapeLoadingMore.value = false;
   showGuideScrapeDrawer.value = true;
   refreshIcons();
   searchGameGuides();
 };
 
-const searchGameGuides = async () => {
+const searchGameGuides = async (options) => {
+  const append = !!(options && options.append);
   if (!activeGame.value || !guideScrapeKeyword.value.trim()) return;
-  guideScrapeLoading.value = true;
-  guideScrapeSearched.value = true;
+  if (append && (guideScrapeLoading.value || guideScrapeLoadingMore.value || !guideScrapeHasMore.value)) return;
+  const page = append ? guideScrapePage.value + 1 : 1;
+  if (append) guideScrapeLoadingMore.value = true;
+  else {
+    guideScrapeLoading.value = true;
+    guideScrapeSearched.value = true;
+  }
   try {
     const res = await axios.get(`${API_BASE}/games/${activeGame.value.id}/guides/search`, {
       params: {
         q: guideScrapeKeyword.value.trim(),
         item_type: guideScrapeType.value,
         category: guideScrapeCategory.value || undefined,
+        page,
+        page_size: GUIDE_SCRAPE_PAGE_SIZE,
       },
     });
-    guideScrapeResults.value = res.data?.items || [];
-    guideScrapeSelected.value = {};
+    const items = res.data?.items || [];
+    if (append) {
+      const seen = new Set((guideScrapeResults.value || []).map((row) => `${row.source}:${row.source_id}`));
+      guideScrapeResults.value = [
+        ...guideScrapeResults.value,
+        ...items.filter((row) => !seen.has(`${row.source}:${row.source_id}`)),
+      ];
+    } else {
+      guideScrapeResults.value = items;
+      guideScrapeSelected.value = {};
+    }
+    guideScrapePage.value = page;
+    guideScrapeHasMore.value = !!res.data?.has_more;
     guideScrapeWarning.value = res.data?.warning || '';
   } catch (e) {
-    guideScrapeResults.value = [];
+    if (!append) {
+      guideScrapeResults.value = [];
+      guideScrapeHasMore.value = false;
+    }
     guideScrapeWarning.value = '';
-    showToast(apiFailMsg(e, '搜索攻略失败'), 'error');
+    showToast(apiFailMsg(e, append ? '加载更多攻略失败' : '搜索攻略失败'), 'error');
   } finally {
     guideScrapeLoading.value = false;
+    guideScrapeLoadingMore.value = false;
     refreshIcons();
   }
+};
+
+const loadMoreGuideScrape = () => searchGameGuides({ append: true });
+
+const onGuideScrapeScroll = (event) => {
+  const el = event?.target;
+  if (!el || guideScrapeLoading.value || guideScrapeLoadingMore.value || !guideScrapeHasMore.value) return;
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 96) {
+    loadMoreGuideScrape();
+  }
+};
+
+const setGuideScrapeType = (type) => {
+  if (guideScrapeType.value === type) return;
+  guideScrapeType.value = type;
+  if (guideScrapeKeyword.value.trim()) searchGameGuides();
+};
+
+const setGuideScrapeCategory = (category) => {
+  if (guideScrapeCategory.value === category) return;
+  guideScrapeCategory.value = category;
+  if (guideScrapeKeyword.value.trim()) searchGameGuides();
 };
 
 const guideCoverSrc = (item) => {
@@ -1959,6 +2012,39 @@ const openGuideLink = (item) => {
   window.open(item.canonical_url, '_blank', 'noopener');
 };
 
+const markGuideCandidateRemoved = (item) => {
+  const itemId = item?.id || item?.imported_id;
+  guideScrapeResults.value = (guideScrapeResults.value || []).map((row) => {
+    const same = (itemId && row.imported_id === itemId)
+      || (item.source && item.source_id && row.source === item.source && row.source_id === item.source_id);
+    if (!same) return row;
+    return { ...row, already_imported: false, imported_id: null };
+  });
+  const key = item?.source && item?.source_id ? `${item.source}:${item.source_id}` : '';
+  if (key && guideScrapeSelected.value[key]) {
+    const next = { ...guideScrapeSelected.value };
+    delete next[key];
+    guideScrapeSelected.value = next;
+  }
+};
+
+const deleteGameGuide = async (item) => {
+  const itemId = item?.id || item?.imported_id;
+  if (!itemId || !activeGame.value) return;
+  if (!await requestConfirmation(`确定要移除攻略「${guideDisplayTitle(item)}」吗？移除后可重新刮削录入。`)) return;
+  try {
+    await axios.delete(`${API_BASE}/games/${activeGame.value.id}/guides/${itemId}`);
+    const res = await axios.get(`${API_BASE}/games/${activeGame.value.id}/guides`);
+    applyGuideList(res.data);
+    markGuideCandidateRemoved(item);
+    showToast('已移除攻略', 'success');
+  } catch (e) {
+    showToast(apiFailMsg(e, '移除攻略失败'), 'error');
+  } finally {
+    refreshIcons();
+  }
+};
+
 const onSelectAuthPlatform = (p) => {
   if (isPlatformBindingInProgress.value) return;
   if (authPlatformTab.value === p) return;
@@ -1971,6 +2057,6 @@ const onSelectAuthPlatform = (p) => {
 
 
   return {
-    applyGameCalibration, archiveValue, backToHome, cachedStats, calibrationKeyword, calibrationLoading, calibrationResults, calibrationSaving, calibrationSearched, calibrationSource, canDeleteHeroImage, cancelEditGameTitle, cancelInlineCollectionEdit, clearSearch, collectionPlatformOptions, collectionRegionOptions, collectionTabs, confirmDeleteScreenshot, copiedText, copyText, currentAvailableMediaTypes, currentAvailablePurchaseChannels, currentDetailScreenshotIndex, currentGamesQueryKey, currentHeroGallery, currentPage, currentSortLabel, customPurchaseChannel, debounceSearch, deleteGame, detailGalleryMode, detailScreenshotLoading, detailScreenshotPending, editingGameTitle, extractCnyPrice, fetchGameCounts, fetchGameGuides, fetchGames, fetchHardwareCounts, fetchSeq, fetchSidebarCounts, fetchStats, formData, formatCoverSource, formatGuideCount, getGuideCategoryClass, getGuideCoverTone, getGuideSourceClass, getGuideSourceLabel, guideDisplayTitle, gameDetailNeedsMediaRefresh, gameGuides, guideSharedAcrossPlatforms, gameListScrollTop, gameTitleDraft, getCardRatingBadgeClass, getChannelsForPlatform, getCollectionBusinessFields, getCollectionTabTone, getDisplayCollection, getGameMaps, getGamePlatformStyle, getGameScreenshots, guideCoverSrc, getHeroBanner, getHeroGallery, getMediaTypeIcon, getMediaTypesForPlatform, getPlatformAvatarBgClass, getPlatformBadgeClass, getPlatformBadgeLabel, getPlatformCount, getPlatformIcon, getPlayStatusColor, getPlayStatusLabel, getRatingBadgeClass, getRegionFlag, getScrapeSourceBadgeClass, getScrapeSourceLabel, GUIDE_CATEGORIES, guideScrapeCategory, guideScrapeKeyword, guideScrapeLoading, guideScrapeResults, guideScrapeSearched, guideScrapeSelected, guideScrapeType, guideScrapeWarning, guidesLoading, guideTypeCounts, guideTypeFilter, handleContainerScroll, handleScrapeKeydown, handleSearchKeydown, hasMore, importSelectedGuides, initFormData, inlineCollectionForm, inlineEditingCollectionId, instantSearch, isAllGamesNav, isDetailScreenshotLoading, isGamePassCollection, isPsPlusCollection, lastGamesQueryKey, loadMoreGames, loadingMore, markDetailScreenshotLoaded, mediaFilterOptions, observer, onGuideCoverError, onInlineCollectionPlatformChange, onMediaTypeChange, onPlatformChange, onPurchaseChannelSelectChange, onSelectAllGames, onSelectAuthPlatform, onSelectPlatform, onSortDropdownChange, openAddDrawer, openGameCalibrationDrawer, openGameDetail, openGuideLink, openGuideScrapeDrawer, openPreviewImage, otherPlatformCollectionEntries, pageSize, platformDistributionTotal, platformTabs, prepareInlineSelect, refreshActiveGameDetail, refreshAll, refreshCurrentView, saveGameTitle, saveInlineCollection, savingGameTitle, savingInlineCollection, scheduleDetailMediaRefresh, scrapeKeyword, scrapeLoading, scrapeResults, scrapeSearched, scrapeSource, scrapeSourceOptions, scrollContainer, scrollSentinel, searchCalibrationGames, searchGameGuides, searchScrape, searchTimer, selectCollectionTab, selectMediaFilter, selectScrapeItem, selectSort, selectedCalibrationItem, selectedCollectionTab, selectedCollectionTabKey, selectedDetailScreenshot, selectedHeroImage, selectedPurchaseChannel, selectedScrapeItem, setupIntersectionObserver, showAllScrapeResults, showGuideScrapeDrawer, showNextDetailScreenshot, showPreviousDetailScreenshot, showSortDropdown, sidebarGamesTotal, sortOptions, startEditGameTitle, startInlineCollectionEdit, stats, statsDefaults, submitCreateGame, submitting, switchDetailGalleryMode, switchDetailScreenshot, toastTimer, toggleGuideCandidate, toggleSortDropdown, totalGames, totalPages, validateAndCorrectChannel, visibleGuides
+    applyGameCalibration, archiveValue, backToHome, cachedStats, calibrationKeyword, calibrationLoading, calibrationResults, calibrationSaving, calibrationSearched, calibrationSource, canDeleteHeroImage, cancelEditGameTitle, cancelInlineCollectionEdit, clearSearch, collectionPlatformOptions, collectionRegionOptions, collectionTabs, confirmDeleteScreenshot, copiedText, copyText, currentAvailableMediaTypes, currentAvailablePurchaseChannels, currentDetailScreenshotIndex, currentGamesQueryKey, currentHeroGallery, currentPage, currentSortLabel, customPurchaseChannel, debounceSearch, deleteGame, deleteGameGuide, detailGalleryMode, detailScreenshotLoading, detailScreenshotPending, editingGameTitle, extractCnyPrice, fetchGameCounts, fetchGameGuides, fetchGames, fetchHardwareCounts, fetchSeq, fetchSidebarCounts, fetchStats, formData, formatCoverSource, formatGuideCount, getGuideCategoryClass, getGuideCoverTone, getGuideSourceClass, getGuideSourceLabel, guideDisplayTitle, gameDetailNeedsMediaRefresh, gameGuides, guideSharedAcrossPlatforms, gameListScrollTop, gameTitleDraft, getCardRatingBadgeClass, getChannelsForPlatform, getCollectionBusinessFields, getCollectionTabTone, getDisplayCollection, getGameMaps, getGamePlatformStyle, getGameScreenshots, guideCoverSrc, getHeroBanner, getHeroGallery, getMediaTypeIcon, getMediaTypesForPlatform, getPlatformAvatarBgClass, getPlatformBadgeClass, getPlatformBadgeLabel, getPlatformCount, getPlatformIcon, getPlayStatusColor, getPlayStatusLabel, getRatingBadgeClass, getRegionFlag, getScrapeSourceBadgeClass, getScrapeSourceLabel, GUIDE_CATEGORIES, guideScrapeCategory, guideScrapeHasMore, guideScrapeKeyword, guideScrapeLoading, guideScrapeLoadingMore, guideScrapeResults, guideScrapeSearched, guideScrapeSelected, guideScrapeType, guideScrapeWarning, guidesLoading, guideTypeCounts, guideTypeFilter, handleContainerScroll, handleScrapeKeydown, handleSearchKeydown, hasMore, importSelectedGuides, loadMoreGuideScrape, onGuideScrapeScroll, initFormData, inlineCollectionForm, inlineEditingCollectionId, instantSearch, isAllGamesNav, isDetailScreenshotLoading, isGamePassCollection, isPsPlusCollection, lastGamesQueryKey, loadMoreGames, loadingMore, markDetailScreenshotLoaded, mediaFilterOptions, observer, onGuideCoverError, onInlineCollectionPlatformChange, onMediaTypeChange, onPlatformChange, onPurchaseChannelSelectChange, onSelectAllGames, onSelectAuthPlatform, onSelectPlatform, onSortDropdownChange, openAddDrawer, openGameCalibrationDrawer, openGameDetail, openGuideLink, openGuideScrapeDrawer, openPreviewImage, otherPlatformCollectionEntries, pageSize, platformDistributionTotal, platformTabs, prepareInlineSelect, refreshActiveGameDetail, refreshAll, refreshCurrentView, saveGameTitle, saveInlineCollection, savingGameTitle, savingInlineCollection, scheduleDetailMediaRefresh, scrapeKeyword, scrapeLoading, scrapeResults, scrapeSearched, scrapeSource, scrapeSourceOptions, scrollContainer, scrollSentinel, searchCalibrationGames, searchGameGuides, searchScrape, searchTimer, selectCollectionTab, selectMediaFilter, selectScrapeItem, selectSort, selectedCalibrationItem, selectedCollectionTab, selectedCollectionTabKey, selectedDetailScreenshot, selectedHeroImage, selectedPurchaseChannel, selectedScrapeItem, setGuideScrapeCategory, setGuideScrapeType, setupIntersectionObserver, showAllScrapeResults, showGuideScrapeDrawer, showNextDetailScreenshot, showPreviousDetailScreenshot, showSortDropdown, sidebarGamesTotal, sortOptions, startEditGameTitle, startInlineCollectionEdit, stats, statsDefaults, submitCreateGame, submitting, switchDetailGalleryMode, switchDetailScreenshot, toastTimer, toggleGuideCandidate, toggleSortDropdown, totalGames, totalPages, validateAndCorrectChannel, visibleGuides
   };
 }

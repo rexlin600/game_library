@@ -56,6 +56,7 @@ class GuideCandidateOut(BaseModel):
     share_count: int = 0
     favorite_count: int = 0
     already_imported: bool = False
+    imported_id: Optional[int] = None
     category: str = DEFAULT_GUIDE_CATEGORY
 
 
@@ -65,6 +66,9 @@ class GuideSearchOut(BaseModel):
     q: str
     items: List[GuideCandidateOut] = Field(default_factory=list)
     warning: Optional[str] = None
+    page: int = 1
+    page_size: int = 20
+    has_more: bool = False
 
 
 class GuideCreateIn(BaseModel):

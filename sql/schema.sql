@@ -1,6 +1,6 @@
 -- Game Library MySQL 初始化脚本
 -- 由 backup.sh 根据当前数据库自动生成（可重复执行）
--- 生成时间: 2026-08-31 17:15:09
+-- 生成时间: 2026-09-03 11:02:32
 -- 数据库: game_library
 -- 用法：mysql -u root -p --default-character-set=utf8mb4 < sql/schema.sql
 
@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS `game_guide_item` (
   KEY `ix_game_guide_item_game_repo_id` (`game_repo_id`),
   KEY `ix_game_guide_item_list` (`game_repo_id`,`item_type`,`is_hidden`,`is_deleted`),
   CONSTRAINT `game_guide_item_ibfk_1` FOREIGN KEY (`game_repo_id`) REFERENCES `game_repo` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=38 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -99,7 +99,7 @@ CREATE TABLE IF NOT EXISTS `game_hardware` (
   KEY `ix_game_hardware_category` (`category`),
   KEY `ix_game_hardware_brand` (`brand`),
   KEY `ix_game_hardware_is_deleted` (`is_deleted`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公共硬件设备档案信息表';
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公共硬件设备档案信息表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -143,7 +143,7 @@ CREATE TABLE IF NOT EXISTS `game_repo` (
   KEY `ix_game_repo_is_deleted` (`is_deleted`),
   KEY `ix_game_repo_title_is_deleted` (`title`,`is_deleted`),
   KEY `ix_game_repo_is_deleted_id` (`is_deleted`,`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=713 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公共游戏档案信息表';
+) ENGINE=InnoDB AUTO_INCREMENT=714 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公共游戏档案信息表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -172,7 +172,7 @@ CREATE TABLE IF NOT EXISTS `game_user_hardware` (
   KEY `ix_game_user_hardware_status` (`status`),
   KEY `ix_game_user_hardware_is_deleted` (`is_deleted`),
   CONSTRAINT `fk_game_user_hardware_hardware_id` FOREIGN KEY (`game_hardware_id`) REFERENCES `game_hardware` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户拥有的硬件资产与设备表';
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户拥有的硬件资产与设备表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -211,7 +211,7 @@ CREATE TABLE IF NOT EXISTS `game_user_repo` (
   KEY `ix_game_user_repo_platform_sync_external_id` (`platform`,`sync_external_id`),
   KEY `ix_game_user_repo_game_repo_id_is_deleted` (`game_repo_id`,`is_deleted`),
   CONSTRAINT `fk_game_user_repo_game_repo_id` FOREIGN KEY (`game_repo_id`) REFERENCES `game_repo` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=715 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户的游戏藏品与游玩记录表';
+) ENGINE=InnoDB AUTO_INCREMENT=716 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户的游戏藏品与游玩记录表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --

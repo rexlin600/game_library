@@ -180,6 +180,65 @@ def is_blacklisted(text: str) -> bool:
     return any(word.lower() in hay for word in BLACKLIST_WORDS)
 
 
+def category_matches(title: str, suggested_category: str = "", category: str = "") -> bool:
+    wanted = (category or "").strip()
+    if not wanted:
+        return True
+    if (suggested_category or "").strip() == wanted:
+        return True
+    hay = (title or "").lower()
+    if wanted.lower() in hay:
+        return True
+    for words, label in _CATEGORY_HINTS:
+        if label != wanted:
+            continue
+        if any(word.lower() in hay for word in words):
+            return True
+    return False
+
+
+def guide_relevance_score(
+    title: str,
+    description: str = "",
+    *,
+    game_title: str = "",
+    original_title: str = "",
+    keyword: str = "",
+    extra_keywords: Optional[list[str]] = None,
+    author: str = "",
+    category: str = "",
+    suggested_category: str = "",
+) -> int:
+    """标题 / 作者 / 分类命中越高，越应排在候选最前。"""
+    title_text = (title or "").lower()
+    author_text = (author or "").lower()
+    hay = f"{title_text} {description or ''} {author_text}"
+    score = 0
+    for token in name_tokens(game_title, original_title, keyword):
+        if title_text.startswith(token):
+            score += 50
+        elif token in title_text:
+            score += 35
+        elif token in hay:
+            score += 12
+    extras = [str(item).strip().lower() for item in (extra_keywords or []) if str(item).strip()]
+    for extra in extras:
+        if extra == author_text or extra in author_text:
+            score += 90
+        if extra in title_text:
+            score += 70
+        elif extra in hay:
+            score += 25
+    if category:
+        if (suggested_category or "").strip() == category:
+            score += 55
+        elif category_matches(title, suggested_category, category):
+            score += 40
+    if has_intent_word(title_text):
+        score += 8
+    return score
+
+
 def is_relevant_guide(
     title: str,
     description: str = "",

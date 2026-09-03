@@ -166,7 +166,7 @@ def _extract_results(payload: Any) -> list[dict]:
     return []
 
 
-async def search_type(keyword: str, search_type: str, page_size: int = 50) -> list[dict]:
+async def search_type(keyword: str, search_type: str, page: int = 1, page_size: int = 20) -> list[dict]:
     if not await _acquire_rate_slot():
         raise BilibiliGuideError("B 站搜索过于频繁，请稍后再试")
     img_key, sub_key = await _load_wbi_keys()
@@ -174,8 +174,8 @@ async def search_type(keyword: str, search_type: str, page_size: int = 50) -> li
         {
             "search_type": search_type,
             "keyword": keyword,
-            "page": 1,
-            "page_size": page_size,
+            "page": max(int(page or 1), 1),
+            "page_size": min(max(int(page_size or 20), 1), 50),
             "order": "totalrank",
         },
         img_key,
@@ -196,9 +196,9 @@ async def search_type(keyword: str, search_type: str, page_size: int = 50) -> li
     return parsed
 
 
-async def search_videos(keyword: str) -> list[dict]:
-    return await search_type(keyword, "video")
+async def search_videos(keyword: str, page: int = 1, page_size: int = 20) -> list[dict]:
+    return await search_type(keyword, "video", page=page, page_size=page_size)
 
 
-async def search_articles(keyword: str) -> list[dict]:
-    return await search_type(keyword, "article")
+async def search_articles(keyword: str, page: int = 1, page_size: int = 20) -> list[dict]:
+    return await search_type(keyword, "article", page=page, page_size=page_size)

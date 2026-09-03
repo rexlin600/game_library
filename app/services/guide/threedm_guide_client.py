@@ -53,26 +53,14 @@ def parse_guide_cards(html: str) -> list[dict]:
     return items
 
 
-async def search_guides(keyword: str, limit: int = 50) -> list[dict]:
+async def search_guides(keyword: str, page: int = 1, page_size: int = 20) -> list[dict]:
     query = (keyword or "").strip()
     if not query:
         return []
-    items: list[dict] = []
-    seen: set[str] = set()
-    for page in range(1, 5):
-        html = await request_text(
-            "GET",
-            SEARCH_URL,
-            params={"keyword": query, "subsearch": "1", "type": "8", "page": page},
-            headers={"Referer": "https://www.3dmgame.com/"},
-        )
-        added = 0
-        for item in parse_guide_cards(html or ""):
-            if item["source_id"] in seen:
-                continue
-            seen.add(item["source_id"])
-            items.append(item)
-            added += 1
-        if added == 0 or len(items) >= limit:
-            break
-    return items[:limit]
+    html = await request_text(
+        "GET",
+        SEARCH_URL,
+        params={"keyword": query, "subsearch": "1", "type": "8", "page": max(int(page or 1), 1)},
+        headers={"Referer": "https://www.3dmgame.com/"},
+    )
+    return parse_guide_cards(html or "")[: min(max(int(page_size or 20), 1), 50)]

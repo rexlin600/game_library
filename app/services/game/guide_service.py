@@ -42,6 +42,8 @@ from app.services.guide import (
     threedm_guide_client,
 )
 from app.services.guide.guide_taxonomy import (
+    category_matches,
+    guide_relevance_score,
     has_intent_word,
     is_relevant_guide,
     suggest_category,
@@ -200,6 +202,8 @@ class GuideService:
             items=[GuideItemOut.model_validate(item) for item in items],
         )
 
+    PAGE_SIZE = 20
+
     async def search_guides(
         self,
         db: AsyncSession,
@@ -208,6 +212,8 @@ class GuideService:
         item_type: Optional[str] = None,
         category: Optional[str] = None,
         sort: Optional[str] = None,
+        page: int = 1,
+        page_size: int = PAGE_SIZE,
     ) -> GuideSearchOut:
         game = await self._require_game(db, game_id)
         group_games = await self._title_group_games(db, game)
@@ -215,7 +221,8 @@ class GuideService:
         game_query, extras = self._parse_search_query(keyword, game)
         want_video = item_type in (None, "", "all", "video")
         want_article = item_type in (None, "", "all", "article")
-        has_playstation = any(self._has_playstation_collection(sibling) for sibling in group_games)
+        page = max(int(page or 1), 1)
+        page_size = min(max(int(page_size or self.PAGE_SIZE), 1), 50)
         video_queries, article_queries = self._build_search_queries(
             game,
             game_query,
@@ -223,19 +230,18 @@ class GuideService:
             category,
             want_video,
             want_article,
-            has_playstation=has_playstation,
         )
         tasks = []
         labels: list[str] = []
         for query in video_queries:
-            tasks.append(bilibili_guide_client.search_videos(query))
+            tasks.append(bilibili_guide_client.search_videos(query, page=page, page_size=page_size))
             labels.append("bilibili_video")
         for query in article_queries:
-            tasks.append(bilibili_guide_client.search_articles(query))
+            tasks.append(bilibili_guide_client.search_articles(query, page=page, page_size=page_size))
             labels.append("bilibili_article")
         focused_q = " ".join(part for part in (game_query, " ".join(extras), category) if part).strip()
         steam_app_id = None
-        if want_article:
+        if want_article and page == 1:
             for sibling in group_games:
                 steam_app_id = resolve_steam_app_id(sibling)
                 if steam_app_id:
@@ -244,9 +250,9 @@ class GuideService:
             tasks.append(steam_guide_client.search_guides(steam_app_id, focused_q))
             labels.append("steam")
         if want_article:
-            tasks.append(gamersky_guide_client.search_guides(focused_q))
+            tasks.append(gamersky_guide_client.search_guides(focused_q, page=page, page_size=page_size))
             labels.append("gamersky")
-            tasks.append(threedm_guide_client.search_guides(focused_q))
+            tasks.append(threedm_guide_client.search_guides(focused_q, page=page, page_size=page_size))
             labels.append("threedm")
 
         results = await asyncio.gather(*tasks, return_exceptions=True) if tasks else []
@@ -256,6 +262,7 @@ class GuideService:
         require_intent = not bool(category) and not extras and not has_intent_word(game_query)
         source_ok: dict[str, int] = {}
         source_failed: dict[str, int] = {}
+        source_full = False
         for label, result in zip(labels, results):
             family = str(label).split("_", 1)[0]
             if isinstance(result, Exception):
@@ -263,6 +270,8 @@ class GuideService:
                 source_failed[family] = source_failed.get(family, 0) + 1
                 continue
             source_ok[family] = source_ok.get(family, 0) + 1
+            if family != "steam" and len(result or []) >= page_size:
+                source_full = True
             for raw in result or []:
                 key = (str(raw.get("source") or ""), str(raw.get("source_id") or ""))
                 if not key[1] or key in seen:
@@ -287,8 +296,29 @@ class GuideService:
         if source_failed.get("threedm") and not source_ok.get("threedm"):
             warnings.append("3DM 暂不可用")
 
-        imported = await self._imported_keys(db, [sibling.id for sibling in group_games])
-        mixed = self._mix_by_source(merged)
+        if category:
+            matched = [
+                raw
+                for raw in merged
+                if category_matches(
+                    raw.get("title") or "",
+                    raw.get("suggested_category") or raw.get("category") or "",
+                    category,
+                )
+            ]
+            if matched:
+                merged = matched
+
+        imported = await self._imported_map(db, [sibling.id for sibling in group_games])
+        ranked = self._rank_candidates(
+            merged,
+            game_title=game.title or "",
+            original_title=game.original_title or "",
+            keyword=game_query,
+            extras=extras,
+            category=category,
+            sort=sort,
+        )
         items = [
             GuideCandidateOut(
                 source=raw["source"],
@@ -307,11 +337,20 @@ class GuideService:
                 share_count=int(raw.get("share_count") or 0),
                 favorite_count=int(raw.get("favorite_count") or 0),
                 already_imported=(raw["source"], raw["source_id"]) in imported,
+                imported_id=imported.get((raw["source"], raw["source_id"])),
             )
-            for raw in mixed
+            for raw in ranked
         ]
         warning = "，".join(unique_keep_order(warnings)) or None
-        return GuideSearchOut(q=keyword, items=items, warning=warning)
+        has_more = source_full or len(ranked) > page_size
+        return GuideSearchOut(
+            q=keyword,
+            items=items[:page_size],
+            warning=warning,
+            page=page,
+            page_size=page_size,
+            has_more=has_more,
+        )
 
     def _build_search_queries(
         self,
@@ -325,23 +364,10 @@ class GuideService:
     ) -> tuple[list[str], list[str]]:
         extra = " ".join(item for item in (extras or []) if item).strip()
         base = " ".join(part for part in (game_query.strip(), extra, (category or "").strip()) if part).strip()
-        video_queries: list[str] = []
-        article_queries: list[str] = []
-        if extra or category or has_intent_word(game_query):
-            if want_video:
-                video_queries.append(base)
-            if want_article:
-                article_queries.append(base)
-            return unique_keep_order(video_queries), unique_keep_order(article_queries)
-        if want_video:
-            video_queries.extend((f"{base} 攻略", f"{base} 流程"))
-            if has_playstation or self._has_playstation_collection(game):
-                video_queries.append(f"{base} 白金")
-        if want_article:
-            article_queries.append(f"{base} 攻略")
-        if want_video and want_article:
-            video_queries = video_queries[:2]
-        return unique_keep_order(video_queries)[:3], unique_keep_order(article_queries)[:1]
+        query = base if extra or category or has_intent_word(game_query) else f"{base} 攻略"
+        video_queries = [query] if want_video and query else []
+        article_queries = [query] if want_article and query else []
+        return unique_keep_order(video_queries), unique_keep_order(article_queries)
 
     @staticmethod
     def _parse_search_query(raw: str, game: GameRepo) -> tuple[str, List[str]]:
@@ -376,56 +402,34 @@ class GuideService:
             return game_query, extras
         return game_query, [part for part in remainder.split() if part]
 
-    _LIKE_REQUIRED_SOURCES = frozenset({"BILIBILI", "STEAM"})
-    _MIN_LIKES = 1000
-
     @classmethod
-    def _keep_candidate(cls, item: dict) -> bool:
-        source = str(item.get("source") or "")
-        if source in cls._LIKE_REQUIRED_SOURCES:
-            return int(item.get("like_count") or 0) >= cls._MIN_LIKES
-        return True
-
-    @classmethod
-    def _mix_by_source(cls, items: list[dict], per_source: int = 50, featured_likes: int = 100000) -> list[dict]:
-        qualified = [item for item in items if cls._keep_candidate(item)]
-        buckets: dict[str, list[dict]] = {}
-        for item in qualified:
-            source = str(item.get("source") or "OTHER")
-            buckets.setdefault(source, []).append(item)
-        for source, bucket in buckets.items():
-            bucket.sort(
-                key=lambda row: (
-                    int(row.get("like_count") or 0),
-                    int(row.get("play_count") or 0),
-                ),
-                reverse=True,
+    def _rank_candidates(
+        cls,
+        items: list[dict],
+        *,
+        game_title: str,
+        original_title: str,
+        keyword: str,
+        extras: Optional[List[str]],
+        category: Optional[str],
+        sort: Optional[str] = None,
+    ) -> list[dict]:
+        extras = extras or []
+        ranked = list(items)
+        for item in ranked:
+            item["_relevance"] = guide_relevance_score(
+                item.get("title") or "",
+                item.get("description") or "",
+                game_title=game_title,
+                original_title=original_title,
+                keyword=keyword,
+                extra_keywords=extras,
+                author=item.get("author") or "",
+                category=category or "",
+                suggested_category=item.get("suggested_category") or item.get("category") or "",
             )
-            buckets[source] = bucket[:per_source]
-
-        featured: list[dict] = []
-        rest_bili: list[dict] = []
-        for item in buckets.get("BILIBILI") or []:
-            if int(item.get("like_count") or 0) >= featured_likes:
-                featured.append(item)
-            else:
-                rest_bili.append(item)
-        if rest_bili:
-            buckets["BILIBILI"] = rest_bili
-        else:
-            buckets.pop("BILIBILI", None)
-
-        rotate = [source for source in ("BILIBILI", "GAMERSKY", "3DM", "STEAM") if buckets.get(source)]
-        for source in buckets:
-            if source not in rotate:
-                rotate.append(source)
-        mixed = list(featured)
-        while any(buckets.get(source) for source in rotate):
-            for source in rotate:
-                bucket = buckets.get(source) or []
-                if bucket:
-                    mixed.append(bucket.pop(0))
-        return mixed
+        ranked.sort(key=lambda row: int(row.get("_relevance") or 0), reverse=True)
+        return ranked
 
     @staticmethod
     def _has_playstation_collection(game: GameRepo) -> bool:
@@ -435,14 +439,17 @@ class GuideService:
                 return True
         return False
 
-    async def _imported_keys(self, db: AsyncSession, game_ids: List[int]) -> set[tuple[str, str]]:
+    async def _imported_map(self, db: AsyncSession, game_ids: List[int]) -> dict[tuple[str, str], int]:
         if not game_ids:
-            return set()
-        stmt = select(GameGuideItem.source, GameGuideItem.source_id).where(
+            return {}
+        stmt = select(GameGuideItem.source, GameGuideItem.source_id, GameGuideItem.id).where(
             GameGuideItem.game_repo_id.in_(game_ids),
             GameGuideItem.is_deleted == 0,
         )
-        return {(row[0], row[1]) for row in (await db.execute(stmt)).all()}
+        return {(row[0], row[1]): int(row[2]) for row in (await db.execute(stmt)).all()}
+
+    async def _imported_keys(self, db: AsyncSession, game_ids: List[int]) -> set[tuple[str, str]]:
+        return set((await self._imported_map(db, game_ids)).keys())
 
     async def create_manual(self, db: AsyncSession, game_id: int, payload: GuideCreateIn) -> GuideItemOut:
         game = await self._require_game(db, game_id)

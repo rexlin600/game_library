@@ -22,10 +22,14 @@ async def search_game_guides(
     q: Optional[str] = Query(None, description="关键词，默认游戏名"),
     item_type: Optional[str] = Query(None, description="video / article / all"),
     category: Optional[str] = Query(None, description="分类，空为不限"),
-    sort: Optional[str] = Query("play", description="play / like / share / favorite"),
+    page: int = Query(1, ge=1, description="页码，从 1 开始"),
+    page_size: int = Query(20, ge=1, le=50, description="每页条数"),
+    sort: Optional[str] = Query(None, description="已忽略，按关键词相关性返回"),
     db: AsyncSession = Depends(get_db),
 ):
-    return ApiResponse.ok(await guide_service.search_guides(db, game_id, q or "", item_type, category, sort))
+    return ApiResponse.ok(
+        await guide_service.search_guides(db, game_id, q or "", item_type, category, sort, page, page_size)
+    )
 
 
 @router.post("/{game_id}/guides", response_model=ApiResponse[GuideItemOut], summary="手动粘贴攻略")

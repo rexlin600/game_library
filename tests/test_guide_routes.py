@@ -45,10 +45,26 @@ class GuideRouteTests(unittest.TestCase):
             new_callable=AsyncMock,
             return_value=payload,
         ) as mocked:
-            res = self.client.get("/api/games/12/guides/search", params={"q": "艾尔登法环"})
+            res = self.client.get("/api/games/12/guides/search", params={"q": "艾尔登法环", "page": 2, "page_size": 20})
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.json()["data"]["items"], [])
+        data = res.json()["data"]
+        self.assertEqual(data["items"], [])
+        self.assertEqual(data["page"], 1)
+        self.assertFalse(data["has_more"])
         mocked.assert_awaited()
+        self.assertEqual(mocked.await_args.args[6], 2)
+        self.assertEqual(mocked.await_args.args[7], 20)
+
+    def test_delete_guide_returns_ok(self):
+        with patch(
+            "app.api.endpoints.guides.guide_service.delete_item",
+            new_callable=AsyncMock,
+            return_value={"ok": True},
+        ) as mocked:
+            res = self.client.delete("/api/games/12/guides/9")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["data"]["ok"], True)
+        mocked.assert_awaited_once()
 
     def test_create_manual_guide(self):
         item = GuideItemOut(

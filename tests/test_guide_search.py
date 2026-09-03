@@ -10,7 +10,7 @@ from app.services.game.guide_service import (
 )
 from app.services.guide.bilibili_guide_client import _parse_article, _parse_video, sign_wbi
 from app.services.guide.gamersky_guide_client import parse_guide_cards as parse_gamersky_cards
-from app.services.guide.guide_taxonomy import is_relevant_guide, parse_duration, to_int
+from app.services.guide.guide_taxonomy import guide_relevance_score, is_relevant_guide, parse_duration, to_int
 from app.api.endpoints.common import _allowed_image_url
 from app.services.guide.steam_guide_client import parse_guide_cards, resolve_steam_app_id
 from app.services.guide.threedm_guide_client import parse_guide_cards as parse_threedm_cards
@@ -81,6 +81,19 @@ class GuideTaxonomyTests(unittest.TestCase):
                 require_intent=False,
             )
         )
+        targeted = guide_relevance_score(
+            "艾尔登法环 全流程",
+            author="老迪",
+            game_title="艾尔登法环",
+            extra_keywords=["老迪"],
+        )
+        popular = guide_relevance_score(
+            "艾尔登法环 全流程攻略",
+            author="路人甲",
+            game_title="艾尔登法环",
+            extra_keywords=["老迪"],
+        )
+        self.assertGreater(targeted, popular)
 
 
 class BilibiliClientTests(unittest.TestCase):
@@ -235,7 +248,7 @@ class SearchGuidesServiceTests(unittest.IsolatedAsyncioTestCase):
         service = GuideService()
         service._require_game = AsyncMock(return_value=game)
         service._title_group_games = AsyncMock(return_value=[game])
-        service._imported_keys = AsyncMock(return_value={("BILIBILI", "BV1")})
+        service._imported_map = AsyncMock(return_value={("BILIBILI", "BV1"): 11})
         videos = [
             _candidate(source_id="BV1", title="艾尔登法环 全流程攻略", play_count=100, canonical_url="https://www.bilibili.com/video/BV1"),
             _candidate(source_id="BV2", title="艾尔登法环 无伤攻略", play_count=300, canonical_url="https://www.bilibili.com/video/BV2"),
@@ -249,9 +262,14 @@ class SearchGuidesServiceTests(unittest.IsolatedAsyncioTestCase):
         ):
             out = await service.search_guides(MagicMock(), 12, "艾尔登法环", "all", None)
 
-        self.assertEqual([item.source_id for item in out.items], ["BV2", "BV1"])
-        self.assertTrue(out.items[1].already_imported)
-        self.assertFalse(out.items[0].already_imported)
+        self.assertEqual({item.source_id for item in out.items}, {"BV1", "BV2"})
+        imported = next(item for item in out.items if item.source_id == "BV1")
+        self.assertTrue(imported.already_imported)
+        self.assertEqual(imported.imported_id, 11)
+        self.assertFalse(next(item for item in out.items if item.source_id == "BV2").already_imported)
+        self.assertEqual(out.page, 1)
+        self.assertEqual(out.page_size, 20)
+        self.assertFalse(out.has_more)
         self.assertIsNone(out.warning)
 
     async def test_search_warns_when_bilibili_fails(self):
@@ -266,7 +284,7 @@ class SearchGuidesServiceTests(unittest.IsolatedAsyncioTestCase):
         service = GuideService()
         service._require_game = AsyncMock(return_value=game)
         service._title_group_games = AsyncMock(return_value=[game])
-        service._imported_keys = AsyncMock(return_value=set())
+        service._imported_map = AsyncMock(return_value={})
         with (
             patch("app.services.game.guide_service.bilibili_guide_client.search_videos", new=AsyncMock(side_effect=RuntimeError("-352"))),
             patch("app.services.game.guide_service.bilibili_guide_client.search_articles", new=AsyncMock(side_effect=RuntimeError("-352"))),
@@ -286,12 +304,18 @@ class TitleGroupGuideTests(unittest.IsolatedAsyncioTestCase):
         items = GuideService._dedupe_items([first, second, other])
         self.assertEqual([item.id for item in items], [1, 3])
 
-    def test_platinum_query_when_title_group_has_playstation(self):
+    def test_default_query_uses_single_keyword(self):
         game = SimpleNamespace(title="艾尔登法环", collections=[])
-        videos, _ = GuideService()._build_search_queries(
-            game, "艾尔登法环", [], None, True, False, has_playstation=True
+        videos, articles = GuideService()._build_search_queries(
+            game, "艾尔登法环", [], None, True, False
         )
-        self.assertIn("艾尔登法环 白金", videos)
+        self.assertEqual(videos, ["艾尔登法环 攻略"])
+        self.assertEqual(articles, [])
+        videos, articles = GuideService()._build_search_queries(
+            game, "艾尔登法环", ["老迪"], None, True, True
+        )
+        self.assertEqual(videos, ["艾尔登法环 老迪"])
+        self.assertEqual(articles, ["艾尔登法环 老迪"])
 
     async def test_list_guides_reads_title_group_items(self):
         game = SimpleNamespace(id=2, title="艾尔登法环")
@@ -347,7 +371,7 @@ class TitleGroupGuideTests(unittest.IsolatedAsyncioTestCase):
         service = GuideService()
         service._require_game = AsyncMock(return_value=switch)
         service._title_group_games = AsyncMock(return_value=[steam, switch])
-        service._imported_keys = AsyncMock(return_value={("STEAM", "3791117832")})
+        service._imported_map = AsyncMock(return_value={("STEAM", "3791117832"): 88})
         steam_item = {
             "source": "STEAM",
             "source_id": "3791117832",
@@ -376,8 +400,9 @@ class TitleGroupGuideTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(steam_search.await_args.args[0], "1245620")
         self.assertEqual(out.items[0].source_id, "3791117832")
         self.assertTrue(out.items[0].already_imported)
-        service._imported_keys.assert_awaited_once()
-        self.assertEqual(service._imported_keys.await_args.args[1], [1, 2])
+        self.assertEqual(out.items[0].imported_id, 88)
+        service._imported_map.assert_awaited_once()
+        self.assertEqual(service._imported_map.await_args.args[1], [1, 2])
 
     async def test_search_merges_site_articles_and_warns_partial_failure(self):
         game = SimpleNamespace(
@@ -391,7 +416,7 @@ class TitleGroupGuideTests(unittest.IsolatedAsyncioTestCase):
         service = GuideService()
         service._require_game = AsyncMock(return_value=game)
         service._title_group_games = AsyncMock(return_value=[game])
-        service._imported_keys = AsyncMock(return_value=set())
+        service._imported_map = AsyncMock(return_value={})
         site_item = {
             "source": "GAMERSKY",
             "source_id": "1461277",
@@ -432,7 +457,7 @@ class TitleGroupGuideTests(unittest.IsolatedAsyncioTestCase):
         service = GuideService()
         service._require_game = AsyncMock(return_value=game)
         service._title_group_games = AsyncMock(return_value=[game])
-        service._imported_keys = AsyncMock(return_value=set())
+        service._imported_map = AsyncMock(return_value={})
         hit = _candidate(source_id="BV9", title="艾尔登法环 全流程", author="老迪")
         with (
             patch("app.services.game.guide_service.bilibili_guide_client.search_videos", new=AsyncMock(return_value=[hit])) as bili,
@@ -448,43 +473,202 @@ class TitleGroupGuideTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sky.await_args.args[0], "艾尔登法环 老迪")
         self.assertEqual(out.items[0].author, "老迪")
 
-    def test_mix_by_source_features_hot_bilibili_then_rotates(self):
-        videos = [
-            {"source": "BILIBILI", "source_id": f"BV{i}", "like_count": likes, "play_count": likes}
-            for i, likes in enumerate([250000, 180000, 90000, 80000, 70000, 60000, 50000, 40000, 30000, 20000, 10000, 5000])
-        ]
-        articles = [
-            {"source": "GAMERSKY", "source_id": f"g{i}", "like_count": 0, "play_count": 0}
-            for i in range(12)
-        ] + [
-            {"source": "3DM", "source_id": f"d{i}", "like_count": 0, "play_count": 0}
-            for i in range(12)
-        ]
-        mixed = GuideService._mix_by_source(videos + articles, per_source=10)
-        self.assertEqual([item["source_id"] for item in mixed[:2]], ["BV0", "BV1"])
-        self.assertEqual(sum(1 for item in mixed if item["source"] == "BILIBILI"), 10)
-        self.assertEqual(sum(1 for item in mixed if item["source"] == "GAMERSKY"), 10)
-        self.assertEqual(sum(1 for item in mixed if item["source"] == "3DM"), 10)
-        self.assertEqual(mixed[2]["source"], "BILIBILI")
-        self.assertEqual(mixed[3]["source"], "GAMERSKY")
-        self.assertEqual(mixed[4]["source"], "3DM")
-        many = [
-            {"source": "BILIBILI", "source_id": f"BV{i}", "like_count": 2000 + i, "play_count": i}
-            for i in range(60)
-        ]
-        self.assertEqual(len(GuideService._mix_by_source(many)), 50)
-        mixed = GuideService._mix_by_source(
-            [
-                {"source": "BILIBILI", "source_id": "low", "like_count": 999},
-                {"source": "BILIBILI", "source_id": "ok", "like_count": 1000},
-            ]
+    async def test_search_ranks_author_keyword_ahead_of_hotter_video(self):
+        game = SimpleNamespace(
+            id=12,
+            title="艾尔登法环",
+            original_title="Elden Ring",
+            source="IGDB",
+            source_id="1",
+            collections=[],
         )
-        self.assertEqual([item["source_id"] for item in mixed], ["ok"])
-        sparse = [
-            {"source": "BILIBILI", "source_id": f"BV{i}", "like_count": 2000}
-            for i in range(8)
+        service = GuideService()
+        service._require_game = AsyncMock(return_value=game)
+        service._title_group_games = AsyncMock(return_value=[game])
+        service._imported_map = AsyncMock(return_value={})
+        videos = [
+            _candidate(source_id="BV_hot", title="艾尔登法环 全流程攻略", author="路人甲", like_count=99000),
+            _candidate(source_id="BV_di", title="艾尔登法环 全流程", author="老迪", like_count=1600),
         ]
-        self.assertEqual(len(GuideService._mix_by_source(sparse)), 8)
+        with (
+            patch("app.services.game.guide_service.bilibili_guide_client.search_videos", new=AsyncMock(return_value=videos)),
+            patch("app.services.game.guide_service.bilibili_guide_client.search_articles", new=AsyncMock(return_value=[])),
+            patch("app.services.game.guide_service.steam_guide_client.search_guides", new=AsyncMock(return_value=[])),
+            patch("app.services.game.guide_service.gamersky_guide_client.search_guides", new=AsyncMock(return_value=[])),
+            patch("app.services.game.guide_service.threedm_guide_client.search_guides", new=AsyncMock(return_value=[])),
+        ):
+            out = await service.search_guides(MagicMock(), 12, "艾尔登法环 老迪", "all", None)
+        self.assertEqual([item.source_id for item in out.items], ["BV_di"])
+
+    async def test_search_keeps_selected_category_first(self):
+        game = SimpleNamespace(
+            id=12,
+            title="艾尔登法环",
+            original_title="Elden Ring",
+            source="IGDB",
+            source_id="1",
+            collections=[],
+        )
+        service = GuideService()
+        service._require_game = AsyncMock(return_value=game)
+        service._title_group_games = AsyncMock(return_value=[game])
+        service._imported_map = AsyncMock(return_value={})
+        videos = [
+            _candidate(
+                source_id="BV_flow",
+                title="艾尔登法环 全流程攻略",
+                suggested_category="全流程",
+                category="全流程",
+                like_count=88000,
+            ),
+            _candidate(
+                source_id="BV_boss",
+                title="艾尔登法环 碎星玛丽尼亚无伤",
+                suggested_category="无伤",
+                category="无伤",
+                like_count=1800,
+            ),
+        ]
+        with (
+            patch("app.services.game.guide_service.bilibili_guide_client.search_videos", new=AsyncMock(return_value=videos)),
+            patch("app.services.game.guide_service.bilibili_guide_client.search_articles", new=AsyncMock(return_value=[])),
+            patch("app.services.game.guide_service.steam_guide_client.search_guides", new=AsyncMock(return_value=[])),
+            patch("app.services.game.guide_service.gamersky_guide_client.search_guides", new=AsyncMock(return_value=[])),
+            patch("app.services.game.guide_service.threedm_guide_client.search_guides", new=AsyncMock(return_value=[])),
+        ):
+            out = await service.search_guides(MagicMock(), 12, "艾尔登法环", "all", "无伤")
+        self.assertEqual([item.source_id for item in out.items], ["BV_boss"])
+
+    async def test_video_search_only_queries_bilibili(self):
+        game = SimpleNamespace(
+            id=12,
+            title="艾尔登法环",
+            original_title="Elden Ring",
+            source="STEAM",
+            source_id="1245620",
+            collections=[SimpleNamespace(platform="PC / Steam", sync_external_id="1245620")],
+        )
+        service = GuideService()
+        service._require_game = AsyncMock(return_value=game)
+        service._title_group_games = AsyncMock(return_value=[game])
+        service._imported_map = AsyncMock(return_value={})
+        with (
+            patch("app.services.game.guide_service.bilibili_guide_client.search_videos", new=AsyncMock(return_value=[_candidate()])) as videos,
+            patch("app.services.game.guide_service.bilibili_guide_client.search_articles", new=AsyncMock(return_value=[])) as articles,
+            patch("app.services.game.guide_service.steam_guide_client.search_guides", new=AsyncMock(return_value=[])) as steam,
+            patch("app.services.game.guide_service.gamersky_guide_client.search_guides", new=AsyncMock(return_value=[])) as sky,
+            patch("app.services.game.guide_service.threedm_guide_client.search_guides", new=AsyncMock(return_value=[])) as threedm,
+        ):
+            await service.search_guides(MagicMock(), 12, "艾尔登法环", "video", None)
+        videos.assert_awaited()
+        self.assertEqual(videos.await_args.kwargs.get("page"), 1)
+        self.assertEqual(videos.await_args.kwargs.get("page_size"), 20)
+        articles.assert_not_awaited()
+        steam.assert_not_awaited()
+        sky.assert_not_awaited()
+        threedm.assert_not_awaited()
+
+    async def test_article_search_queries_text_sites(self):
+        game = SimpleNamespace(
+            id=12,
+            title="艾尔登法环",
+            original_title="Elden Ring",
+            source="IGDB",
+            source_id="1",
+            collections=[],
+        )
+        service = GuideService()
+        service._require_game = AsyncMock(return_value=game)
+        service._title_group_games = AsyncMock(return_value=[game])
+        service._imported_map = AsyncMock(return_value={})
+        with (
+            patch("app.services.game.guide_service.bilibili_guide_client.search_videos", new=AsyncMock(return_value=[])) as videos,
+            patch("app.services.game.guide_service.bilibili_guide_client.search_articles", new=AsyncMock(return_value=[])) as articles,
+            patch("app.services.game.guide_service.steam_guide_client.search_guides", new=AsyncMock(return_value=[])),
+            patch("app.services.game.guide_service.gamersky_guide_client.search_guides", new=AsyncMock(return_value=[])) as sky,
+            patch("app.services.game.guide_service.threedm_guide_client.search_guides", new=AsyncMock(return_value=[])) as threedm,
+        ):
+            await service.search_guides(MagicMock(), 12, "艾尔登法环", "article", None)
+        videos.assert_not_awaited()
+        articles.assert_awaited()
+        sky.assert_awaited()
+        threedm.assert_awaited()
+        self.assertEqual(sky.await_args.kwargs.get("page"), 1)
+        self.assertEqual(threedm.await_args.kwargs.get("page"), 1)
+
+    async def test_search_keeps_low_like_keyword_hits_and_pages(self):
+        game = SimpleNamespace(
+            id=12,
+            title="艾尔登法环",
+            original_title="Elden Ring",
+            source="IGDB",
+            source_id="1",
+            collections=[],
+        )
+        service = GuideService()
+        service._require_game = AsyncMock(return_value=game)
+        service._title_group_games = AsyncMock(return_value=[game])
+        service._imported_map = AsyncMock(return_value={})
+        videos = [
+            _candidate(source_id=f"BV{i}", title=f"艾尔登法环 全流程攻略 {i}", like_count=10 + i)
+            for i in range(25)
+        ]
+        with (
+            patch("app.services.game.guide_service.bilibili_guide_client.search_videos", new=AsyncMock(return_value=videos)) as bili,
+            patch("app.services.game.guide_service.bilibili_guide_client.search_articles", new=AsyncMock(return_value=[])),
+            patch("app.services.game.guide_service.steam_guide_client.search_guides", new=AsyncMock(return_value=[])),
+            patch("app.services.game.guide_service.gamersky_guide_client.search_guides", new=AsyncMock(return_value=[])),
+            patch("app.services.game.guide_service.threedm_guide_client.search_guides", new=AsyncMock(return_value=[])),
+        ):
+            first = await service.search_guides(MagicMock(), 12, "艾尔登法环", "video", None, None, 1, 20)
+            second = await service.search_guides(MagicMock(), 12, "艾尔登法环", "video", None, None, 2, 20)
+        self.assertEqual(len(first.items), 20)
+        self.assertTrue(first.has_more)
+        self.assertNotEqual(first.items[0].source_id, "BV24")
+        self.assertEqual(first.items[0].like_count, 10)
+        self.assertEqual(second.page, 2)
+        self.assertEqual(bili.await_args.kwargs.get("page"), 2)
+        self.assertEqual(bili.await_args.kwargs.get("page_size"), 20)
+
+    def test_rank_candidates_puts_author_keyword_first(self):
+        ranked = GuideService._rank_candidates(
+            [
+                _candidate(source_id="BV_hot", title="艾尔登法环 全流程攻略", author="路人甲", like_count=99000),
+                _candidate(source_id="BV_di", title="艾尔登法环 全流程", author="老迪", like_count=1600),
+            ],
+            game_title="艾尔登法环",
+            original_title="Elden Ring",
+            keyword="艾尔登法环",
+            extras=["老迪"],
+            category=None,
+        )
+        self.assertEqual([item["source_id"] for item in ranked], ["BV_di", "BV_hot"])
+
+    def test_rank_candidates_puts_selected_category_first(self):
+        ranked = GuideService._rank_candidates(
+            [
+                _candidate(
+                    source_id="BV_flow",
+                    title="艾尔登法环 全流程攻略",
+                    suggested_category="全流程",
+                    category="全流程",
+                    like_count=88000,
+                ),
+                _candidate(
+                    source_id="BV_boss",
+                    title="艾尔登法环 碎星玛丽尼亚无伤",
+                    suggested_category="无伤",
+                    category="无伤",
+                    like_count=1800,
+                ),
+            ],
+            game_title="艾尔登法环",
+            original_title="Elden Ring",
+            keyword="艾尔登法环",
+            extras=[],
+            category="无伤",
+        )
+        self.assertEqual([item["source_id"] for item in ranked], ["BV_boss", "BV_flow"])
 
     def test_parse_search_query_splits_extra_keywords(self):
         game = SimpleNamespace(title="艾尔登法环", original_title="Elden Ring")
