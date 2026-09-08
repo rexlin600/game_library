@@ -66,8 +66,18 @@ app.add_middleware(
 
 register_exception_handlers(app)
 
+class NoCacheStaticFiles(StaticFiles):
+    """前端 JS/CSS 随页面一起更新，避免 HTML 已刷新但模块仍用旧缓存。"""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if str(path).endswith((".js", ".mjs", ".css", ".html")):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+
 # 挂载静态资源目录 (前端页面、图标、海报缓存)
-app.mount("/static", StaticFiles(directory=settings.STATIC_DIR), name="static")
+app.mount("/static", NoCacheStaticFiles(directory=settings.STATIC_DIR), name="static")
 
 # 挂载 Scalar 文档与 API 路由
 app.include_router(docs_router)

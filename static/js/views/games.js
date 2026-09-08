@@ -1275,23 +1275,45 @@ const submitCreateGame = async () => {
   }
 };
 
-const deleteGame = async (id) => {
-  if (!await requestConfirmation('确定要删除这款游戏的全部资产记录和本地缓存吗？此操作不可逆！')) return;
+const deleteCollection = async (collectionId) => {
+  if (!activeGame.value?.id || !collectionId) return;
+  const remainingCurrent = (activeGame.value.collections || []).filter(
+    (col) => !col.is_deleted && col.id !== collectionId
+  );
+  const tabLabel = selectedCollectionTab.value?.label || '该平台';
+  const message = remainingCurrent.length
+    ? `确定要删除「${tabLabel}」这个版本吗？此操作不可逆！`
+    : `「${tabLabel}」是该游戏的最后一个版本，删除后游戏档案也会一并移除。确定继续吗？`;
+  if (!await requestConfirmation(message)) return;
+
+  const gameId = activeGame.value.id;
   const previousGames = games.value;
   const previousTotal = totalGames.value;
+  savingInlineCollection.value = true;
   try {
-    games.value = games.value.filter(g => g.id !== id);
-    if (totalGames.value > 0) totalGames.value -= 1;
-    activeGame.value = null;
-    await axios.delete(`${API_BASE}/games/${id}`);
-    backToHome();
+    await axios.delete(`${API_BASE}/games/${gameId}/collections/${collectionId}`);
+    cancelInlineCollectionEdit();
+    if (!remainingCurrent.length) {
+      games.value = games.value.filter(g => g.id !== gameId);
+      if (totalGames.value > 0) totalGames.value -= 1;
+      activeGame.value = null;
+      backToHome();
+      void fetchSidebarCounts();
+      void fetchStats();
+      return;
+    }
+    await refreshActiveGameDetail(gameId);
+    await Promise.all([fetchGames(), fetchStats()]);
     void fetchSidebarCounts();
   } catch (e) {
     games.value = previousGames;
     totalGames.value = previousTotal;
-    showToast('删除失败', 'error');
+    showToast('删除版本失败', 'error');
+  } finally {
+    savingInlineCollection.value = false;
   }
 };
+state.deleteCollection = deleteCollection;
 
 const openAddDrawer = () => {
   closeAllDrawers();
@@ -2057,6 +2079,6 @@ const onSelectAuthPlatform = (p) => {
 
 
   return {
-    applyGameCalibration, archiveValue, backToHome, cachedStats, calibrationKeyword, calibrationLoading, calibrationResults, calibrationSaving, calibrationSearched, calibrationSource, canDeleteHeroImage, cancelEditGameTitle, cancelInlineCollectionEdit, clearSearch, collectionPlatformOptions, collectionRegionOptions, collectionTabs, confirmDeleteScreenshot, copiedText, copyText, currentAvailableMediaTypes, currentAvailablePurchaseChannels, currentDetailScreenshotIndex, currentGamesQueryKey, currentHeroGallery, currentPage, currentSortLabel, customPurchaseChannel, debounceSearch, deleteGame, deleteGameGuide, detailGalleryMode, detailScreenshotLoading, detailScreenshotPending, editingGameTitle, extractCnyPrice, fetchGameCounts, fetchGameGuides, fetchGames, fetchHardwareCounts, fetchSeq, fetchSidebarCounts, fetchStats, formData, formatCoverSource, formatGuideCount, getGuideCategoryClass, getGuideCoverTone, getGuideSourceClass, getGuideSourceLabel, guideDisplayTitle, gameDetailNeedsMediaRefresh, gameGuides, guideSharedAcrossPlatforms, gameListScrollTop, gameTitleDraft, getCardRatingBadgeClass, getChannelsForPlatform, getCollectionBusinessFields, getCollectionTabTone, getDisplayCollection, getGameMaps, getGamePlatformStyle, getGameScreenshots, guideCoverSrc, getHeroBanner, getHeroGallery, getMediaTypeIcon, getMediaTypesForPlatform, getPlatformAvatarBgClass, getPlatformBadgeClass, getPlatformBadgeLabel, getPlatformCount, getPlatformIcon, getPlayStatusColor, getPlayStatusLabel, getRatingBadgeClass, getRegionFlag, getScrapeSourceBadgeClass, getScrapeSourceLabel, GUIDE_CATEGORIES, guideScrapeCategory, guideScrapeHasMore, guideScrapeKeyword, guideScrapeLoading, guideScrapeLoadingMore, guideScrapeResults, guideScrapeSearched, guideScrapeSelected, guideScrapeType, guideScrapeWarning, guidesLoading, guideTypeCounts, guideTypeFilter, handleContainerScroll, handleScrapeKeydown, handleSearchKeydown, hasMore, importSelectedGuides, loadMoreGuideScrape, onGuideScrapeScroll, initFormData, inlineCollectionForm, inlineEditingCollectionId, instantSearch, isAllGamesNav, isDetailScreenshotLoading, isGamePassCollection, isPsPlusCollection, lastGamesQueryKey, loadMoreGames, loadingMore, markDetailScreenshotLoaded, mediaFilterOptions, observer, onGuideCoverError, onInlineCollectionPlatformChange, onMediaTypeChange, onPlatformChange, onPurchaseChannelSelectChange, onSelectAllGames, onSelectAuthPlatform, onSelectPlatform, onSortDropdownChange, openAddDrawer, openGameCalibrationDrawer, openGameDetail, openGuideLink, openGuideScrapeDrawer, openPreviewImage, otherPlatformCollectionEntries, pageSize, platformDistributionTotal, platformTabs, prepareInlineSelect, refreshActiveGameDetail, refreshAll, refreshCurrentView, saveGameTitle, saveInlineCollection, savingGameTitle, savingInlineCollection, scheduleDetailMediaRefresh, scrapeKeyword, scrapeLoading, scrapeResults, scrapeSearched, scrapeSource, scrapeSourceOptions, scrollContainer, scrollSentinel, searchCalibrationGames, searchGameGuides, searchScrape, searchTimer, selectCollectionTab, selectMediaFilter, selectScrapeItem, selectSort, selectedCalibrationItem, selectedCollectionTab, selectedCollectionTabKey, selectedDetailScreenshot, selectedHeroImage, selectedPurchaseChannel, selectedScrapeItem, setGuideScrapeCategory, setGuideScrapeType, setupIntersectionObserver, showAllScrapeResults, showGuideScrapeDrawer, showNextDetailScreenshot, showPreviousDetailScreenshot, showSortDropdown, sidebarGamesTotal, sortOptions, startEditGameTitle, startInlineCollectionEdit, stats, statsDefaults, submitCreateGame, submitting, switchDetailGalleryMode, switchDetailScreenshot, toastTimer, toggleGuideCandidate, toggleSortDropdown, totalGames, totalPages, validateAndCorrectChannel, visibleGuides
+    applyGameCalibration, archiveValue, backToHome, cachedStats, calibrationKeyword, calibrationLoading, calibrationResults, calibrationSaving, calibrationSearched, calibrationSource, canDeleteHeroImage, cancelEditGameTitle, cancelInlineCollectionEdit, clearSearch, collectionPlatformOptions, collectionRegionOptions, collectionTabs, confirmDeleteScreenshot, copiedText, copyText, currentAvailableMediaTypes, currentAvailablePurchaseChannels, currentDetailScreenshotIndex, currentGamesQueryKey, currentHeroGallery, currentPage, currentSortLabel, customPurchaseChannel, debounceSearch, deleteCollection, deleteGameGuide, detailGalleryMode, detailScreenshotLoading, detailScreenshotPending, editingGameTitle, extractCnyPrice, fetchGameCounts, fetchGameGuides, fetchGames, fetchHardwareCounts, fetchSeq, fetchSidebarCounts, fetchStats, formData, formatCoverSource, formatGuideCount, getGuideCategoryClass, getGuideCoverTone, getGuideSourceClass, getGuideSourceLabel, guideDisplayTitle, gameDetailNeedsMediaRefresh, gameGuides, guideSharedAcrossPlatforms, gameListScrollTop, gameTitleDraft, getCardRatingBadgeClass, getChannelsForPlatform, getCollectionBusinessFields, getCollectionTabTone, getDisplayCollection, getGameMaps, getGamePlatformStyle, getGameScreenshots, guideCoverSrc, getHeroBanner, getHeroGallery, getMediaTypeIcon, getMediaTypesForPlatform, getPlatformAvatarBgClass, getPlatformBadgeClass, getPlatformBadgeLabel, getPlatformCount, getPlatformIcon, getPlayStatusColor, getPlayStatusLabel, getRatingBadgeClass, getRegionFlag, getScrapeSourceBadgeClass, getScrapeSourceLabel, GUIDE_CATEGORIES, guideScrapeCategory, guideScrapeHasMore, guideScrapeKeyword, guideScrapeLoading, guideScrapeLoadingMore, guideScrapeResults, guideScrapeSearched, guideScrapeSelected, guideScrapeType, guideScrapeWarning, guidesLoading, guideTypeCounts, guideTypeFilter, handleContainerScroll, handleScrapeKeydown, handleSearchKeydown, hasMore, importSelectedGuides, loadMoreGuideScrape, onGuideScrapeScroll, initFormData, inlineCollectionForm, inlineEditingCollectionId, instantSearch, isAllGamesNav, isDetailScreenshotLoading, isGamePassCollection, isPsPlusCollection, lastGamesQueryKey, loadMoreGames, loadingMore, markDetailScreenshotLoaded, mediaFilterOptions, observer, onGuideCoverError, onInlineCollectionPlatformChange, onMediaTypeChange, onPlatformChange, onPurchaseChannelSelectChange, onSelectAllGames, onSelectAuthPlatform, onSelectPlatform, onSortDropdownChange, openAddDrawer, openGameCalibrationDrawer, openGameDetail, openGuideLink, openGuideScrapeDrawer, openPreviewImage, otherPlatformCollectionEntries, pageSize, platformDistributionTotal, platformTabs, prepareInlineSelect, refreshActiveGameDetail, refreshAll, refreshCurrentView, saveGameTitle, saveInlineCollection, savingGameTitle, savingInlineCollection, scheduleDetailMediaRefresh, scrapeKeyword, scrapeLoading, scrapeResults, scrapeSearched, scrapeSource, scrapeSourceOptions, scrollContainer, scrollSentinel, searchCalibrationGames, searchGameGuides, searchScrape, searchTimer, selectCollectionTab, selectMediaFilter, selectScrapeItem, selectSort, selectedCalibrationItem, selectedCollectionTab, selectedCollectionTabKey, selectedDetailScreenshot, selectedHeroImage, selectedPurchaseChannel, selectedScrapeItem, setGuideScrapeCategory, setGuideScrapeType, setupIntersectionObserver, showAllScrapeResults, showGuideScrapeDrawer, showNextDetailScreenshot, showPreviousDetailScreenshot, showSortDropdown, sidebarGamesTotal, sortOptions, startEditGameTitle, startInlineCollectionEdit, stats, statsDefaults, submitCreateGame, submitting, switchDetailGalleryMode, switchDetailScreenshot, toastTimer, toggleGuideCandidate, toggleSortDropdown, totalGames, totalPages, validateAndCorrectChannel, visibleGuides
   };
 }

@@ -19,7 +19,7 @@
     }
   }
   </script>
-  <script type="module" src="/static/js/main.js"></script>
+  <script type="module" src="/static/js/main.js?v=20260908-2"></script>
 </head>
 <body class="h-full bg-slate-100/70 text-slate-800 font-sans antialiased overflow-hidden selection:bg-blue-600 selection:text-white">
 
@@ -349,13 +349,6 @@
                 class="btn-toolbar btn-toolbar--calibrate shrink-0">
           <i data-lucide="scan-search" class="w-4 h-4"></i>
           <span>校准信息</span>
-        </button>
-        <button v-if="currentView === 'detail' && activeGame"
-                @click="deleteGame(activeGame.id)"
-                title="删除该游戏及其全部版本"
-                class="btn-toolbar btn-toolbar--danger shrink-0">
-          <i data-lucide="trash-2" class="w-4 h-4"></i>
-          <span>删除游戏</span>
         </button>
 
         <!-- 硬件详情公共资料校准入口与删除入口：与游戏详情保持一致 -->
@@ -698,9 +691,14 @@
           </div>
           <div v-if="selectedCollectionTab" :class="['detail-col-pane', 'detail-col-pane--' + selectedCollectionTab.tone]">
             <template v-if="selectedCollectionTab.editable">
-                <div class="flex items-center justify-end mb-2">
-                  <button v-if="inlineEditingCollectionId !== selectedCollectionTab.col.id" @click.stop="startInlineCollectionEdit(selectedCollectionTab.col)"
-                          class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-600 text-slate-600 hover:text-white border border-slate-200 font-bold text-xs transition cursor-pointer shadow-2xs">编辑</button>
+                <div class="flex items-center justify-end mb-2 gap-1.5">
+                  <template v-if="inlineEditingCollectionId !== selectedCollectionTab.col.id">
+                    <button type="button" @click.stop="startInlineCollectionEdit(selectedCollectionTab.col)"
+                            class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-600 text-slate-600 hover:text-white border border-slate-200 font-bold text-xs transition cursor-pointer shadow-2xs">编辑</button>
+                    <button type="button" @click.stop="deleteCollection(selectedCollectionTab.col.id)" :disabled="savingInlineCollection"
+                            title="仅删除当前选中的平台版本"
+                            class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 font-bold text-xs transition cursor-pointer shadow-2xs disabled:opacity-50">删除</button>
+                  </template>
                   <div v-else class="flex items-center gap-1.5">
                     <button type="button" @click="cancelInlineCollectionEdit" :disabled="savingInlineCollection" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-bold text-xs transition cursor-pointer shadow-2xs">取消</button>
                     <button type="button" @click="saveInlineCollection(selectedCollectionTab.col.id)" :disabled="savingInlineCollection" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer shadow-2xs flex items-center gap-1">

@@ -73,7 +73,7 @@ export function createRouter(state) {
     customPurchaseChannel,
     debounceSearch,
     defaultFilterTab,
-    deleteGame,
+    deleteCollection,
     deleteHardware,
     deleteInlineHardwareAsset,
     detailScreenshotLoading,

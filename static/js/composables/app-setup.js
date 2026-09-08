@@ -19,7 +19,7 @@ import { createUiShell } from './ui-shell.js';
 import { createCore } from './core.js';
 import { createPlatformSync } from '../views/platform-sync.js';
 import { createHardware } from '../views/hardware.js';
-import { createGames } from '../views/games.js';
+import { createGames } from '../views/games.js?v=20260908-2';
 import { createRouter } from '../views/router.js';
 
 export function createAppSetup() {
@@ -39,6 +39,48 @@ export function createAppSetup() {
   Object.assign(state, createHardware(state));
   Object.assign(state, createGames(state));
   Object.assign(state, createRouter(state));
+
+  const deleteCollection = async (collectionId) => {
+    if (typeof state.deleteCollection === 'function') {
+      return state.deleteCollection(collectionId);
+    }
+    const game = state.activeGame?.value;
+    if (!game?.id || !collectionId) return;
+    const remainingCurrent = (game.collections || []).filter(
+      (col) => !col.is_deleted && col.id !== collectionId
+    );
+    const tabLabel = state.selectedCollectionTab?.value?.label || '该平台';
+    const message = remainingCurrent.length
+      ? `确定要删除「${tabLabel}」这个版本吗？此操作不可逆！`
+      : `「${tabLabel}」是该游戏的最后一个版本，删除后游戏档案也会一并移除。确定继续吗？`;
+    if (!await state.requestConfirmation(message)) return;
+    const gameId = game.id;
+    const previousGames = state.games.value;
+    const previousTotal = state.totalGames.value;
+    state.savingInlineCollection.value = true;
+    try {
+      await axios.delete(`${API_BASE}/games/${gameId}/collections/${collectionId}`);
+      state.cancelInlineCollectionEdit();
+      if (!remainingCurrent.length) {
+        state.games.value = state.games.value.filter((item) => item.id !== gameId);
+        if (state.totalGames.value > 0) state.totalGames.value -= 1;
+        state.activeGame.value = null;
+        state.backToHome();
+        void state.fetchSidebarCounts();
+        void state.fetchStats();
+        return;
+      }
+      await state.refreshActiveGameDetail(gameId);
+      await Promise.all([state.fetchGames(), state.fetchStats()]);
+      void state.fetchSidebarCounts();
+    } catch (e) {
+      state.games.value = previousGames;
+      state.totalGames.value = previousTotal;
+      state.showToast('删除版本失败', 'error');
+    } finally {
+      state.savingInlineCollection.value = false;
+    }
+  };
 
   return {
     games: state.games,
@@ -91,6 +133,7 @@ export function createAppSetup() {
     getChannelsForPlatform: state.getChannelsForPlatform,
     startInlineCollectionEdit: state.startInlineCollectionEdit,
     cancelInlineCollectionEdit: state.cancelInlineCollectionEdit,
+    deleteCollection,
     onInlineCollectionPlatformChange: state.onInlineCollectionPlatformChange,
     prepareInlineSelect: state.prepareInlineSelect,
     saveInlineCollection: state.saveInlineCollection,
@@ -155,7 +198,6 @@ export function createAppSetup() {
     showNextDetailScreenshot: state.showNextDetailScreenshot,
     openGameDetail: state.openGameDetail,
     backToHome: state.backToHome,
-    deleteGame: state.deleteGame,
     deleteGameGuide: state.deleteGameGuide,
     openAddDrawer: state.openAddDrawer,
     searchScrape: state.searchScrape,

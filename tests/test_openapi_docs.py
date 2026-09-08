@@ -129,3 +129,9 @@ class OpenApiDocsTests(unittest.TestCase):
         }
         for (method, path), summary in expected_summaries.items():
             self.assertEqual(paths[path][method]["summary"], summary, f"{method.upper()} {path}")
+
+    def test_frontend_js_is_not_cached(self):
+        response = self.client.get("/static/js/composables/app-setup.js")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("cache-control"), "no-store")
+        self.assertIn("const deleteCollection =", response.text)

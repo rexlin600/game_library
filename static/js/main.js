@@ -1,7 +1,7 @@
 import { createApp } from 'vue';
 import axios from 'axios';
 import { configureAxios } from './lib/api.js';
-import { createAppSetup } from './composables/app-setup.js';
+import { createAppSetup } from './composables/app-setup.js?v=20260908-2';
 
 configureAxios(axios);
 
