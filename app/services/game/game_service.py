@@ -3,6 +3,7 @@ from typing import Optional
 
 from fastapi import HTTPException
 from sqlalchemy import desc, exists, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import FilterTabEnum
@@ -413,13 +414,53 @@ class GameService:
             raise HTTPException(status_code=404, detail="藏品记录未找到")
         return col
 
+    async def _release_deleted_sync_identity(
+        self, db: AsyncSession, collection: GameUserRepo
+    ) -> None:
+        """改平台等身份字段时，让出已被软删记录占用的同步唯一键。"""
+        platform = (collection.platform or "").strip()
+        sync_id = (collection.sync_external_id or "").strip()
+        entry_type = (collection.entry_type or "").strip()
+        if not platform or not sync_id or not entry_type:
+            return
+        others = list(
+            (
+                await db.execute(
+                    select(GameUserRepo).where(
+                        GameUserRepo.id != collection.id,
+                        GameUserRepo.platform == platform,
+                        GameUserRepo.sync_external_id == sync_id,
+                        GameUserRepo.entry_type == entry_type,
+                    )
+                )
+            ).scalars().all()
+        )
+        if any(not row.is_deleted for row in others):
+            raise HTTPException(
+                status_code=409,
+                detail="该平台已存在同一同步版本，无法改成这个平台。请先删除已有版本，或改回原平台。",
+            )
+        for row in others:
+            row.sync_external_id = None
+
     async def update_collection(
         self, db: AsyncSession, game_id: int, collection_id: int, payload: CollectionUpdate
     ):
         col = await self._require_collection(db, game_id, collection_id)
-        for field, val in PayloadUtil.normalize(payload.model_dump(exclude_unset=True)).items():
+        updates = PayloadUtil.normalize(payload.model_dump(exclude_unset=True))
+        identity_changed = any(field in updates for field in ("platform", "sync_external_id", "entry_type"))
+        for field, val in updates.items():
             setattr(col, field, val)
-        await db.commit()
+        if identity_changed:
+            await self._release_deleted_sync_identity(db, col)
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="该平台已存在同一同步版本，无法改成这个平台。请先删除已有版本，或改回原平台。",
+            )
         await db.refresh(col)
         return col
 

@@ -826,7 +826,7 @@ const saveInlineCollection = async (collectionId) => {
     cancelInlineCollectionEdit();
     refreshIcons();
   } catch (e) {
-    showToast('保存藏品版本失败，请检查输入', 'error');
+    showToast(apiFailMsg(e, '保存藏品版本失败，请检查输入'), 'error');
   } finally {
     savingInlineCollection.value = false;
   }
