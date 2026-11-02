@@ -19,7 +19,7 @@ import { createUiShell } from './ui-shell.js';
 import { createCore } from './core.js';
 import { createPlatformSync } from '../views/platform-sync.js';
 import { createHardware } from '../views/hardware.js';
-import { createGames } from '../views/games.js?v=20261102-1';
+import { createGames } from '../views/games.js?v=20261102-3';
 import { createRouter } from '../views/router.js';
 
 export function createAppSetup() {
