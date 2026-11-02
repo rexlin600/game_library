@@ -20,29 +20,47 @@ echo " Game Library 本地启动"
 echo "=========================================="
 echo ""
 
-# 选择 Python 解释器（优先 python3）
-if command -v python3 >/dev/null 2>&1; then
-  PYTHON=python3
-elif command -v python >/dev/null 2>&1; then
-  PYTHON=python
-else
-  echo "错误: 未找到 python3 / python，请先安装 Python 3.11+"
-  exit 1
-fi
+# 选择 Python 解释器（legendary-gl 依赖要求 Python >= 3.10）
+py_ok() { "$1" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; }
 
-# 激活本地虚拟环境（若存在）
-if [[ -f "$ROOT_DIR/.venv/bin/activate" ]]; then
-  # shellcheck disable=SC1091
-  source "$ROOT_DIR/.venv/bin/activate"
-  echo "已激活虚拟环境: .venv"
-elif [[ -f "$ROOT_DIR/venv/bin/activate" ]]; then
-  # shellcheck disable=SC1091
-  source "$ROOT_DIR/venv/bin/activate"
-  echo "已激活虚拟环境: venv"
-else
-  echo "提示: 未检测到 .venv / venv，将使用系统 Python"
-  echo "      建议先执行: $PYTHON -m venv .venv && source .venv/bin/activate"
+# 优先使用本地虚拟环境中的解释器：按绝对路径调用，不依赖 activate，
+# 避免项目目录迁移后 activate 内的旧路径失效、回退到系统 Python
+PYTHON=""
+for VENV_DIR in "$ROOT_DIR/.venv" "$ROOT_DIR/venv"; do
+  if [[ -d "$VENV_DIR" ]]; then
+    if py_ok "$VENV_DIR/bin/python"; then
+      PYTHON="$VENV_DIR/bin/python"
+      echo "使用虚拟环境: $VENV_DIR"
+      break
+    fi
+    echo "警告: $VENV_DIR 已损坏（解释器不可用或 Python 版本低于 3.10），正在重建 ..."
+    rm -rf "$VENV_DIR"
+  fi
+done
+
+# 没有可用虚拟环境时，寻找 >= 3.10 的解释器自动创建
+if [[ -z "$PYTHON" ]]; then
+  FOUND_PY=""
+  for candidate in python3.13 python3.12 python3.11 python3.10 python3 python; do
+    if command -v "$candidate" >/dev/null 2>&1 && py_ok "$candidate"; then
+      FOUND_PY="$candidate"
+      break
+    fi
+  done
+  if [[ -n "$FOUND_PY" ]]; then
+    echo "未检测到虚拟环境，使用 $FOUND_PY 创建 .venv ..."
+    "$FOUND_PY" -m venv "$ROOT_DIR/.venv"
+  elif command -v uv >/dev/null 2>&1; then
+    echo "未检测到虚拟环境与 >= 3.10 的系统 Python，使用 uv 创建 .venv ..."
+    uv venv --python 3.12 --seed "$ROOT_DIR/.venv"
+  else
+    echo "错误: 未找到 Python >= 3.10（legendary-gl 依赖要求），请安装 Python 3.10+ 或 uv 后重试"
+    exit 1
+  fi
+  PYTHON="$ROOT_DIR/.venv/bin/python"
+  echo "已创建虚拟环境: .venv"
 fi
+echo "Python: $("$PYTHON" --version 2>&1)"
 
 # 确保 .env 存在
 if [[ ! -f "$ROOT_DIR/.env" ]]; then
