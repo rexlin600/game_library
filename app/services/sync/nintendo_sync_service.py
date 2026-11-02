@@ -29,7 +29,7 @@ from app.services.game.price_service import (
     usable_official_price,
 )
 from app.services.scrape.store_price_service import resolve_official_store_price
-from app.services.sync.reconciliation import remove_stale_synced_digital_collections
+from app.services.sync.reconciliation import merge_duplicate_sync_collections, remove_stale_synced_digital_collections
 from app.utils.game.metadata_util import GameMetadataUtil
 from app.utils.sync.reconciliation_util import SyncReconciliationUtil
 from app.core.sync_logging import log_sync_failure
@@ -714,6 +714,11 @@ class NintendoSyncService:
                         )
 
                 await asyncio.gather(*(process_one_nintendo_title(item) for item in titles))
+
+                self._sync_state["current_title"] = "正在合并 Nintendo 重复的同步记录..."
+                self._sync_state["merged"] = await merge_duplicate_sync_collections(
+                    db, platforms=collection_platforms_for_sync(SyncPlatformEnum.NINTENDO.value)
+                )
 
                 self._sync_state["current_title"] = "正在核对 Nintendo 同步记录..."
                 self._sync_state["removed"] = await remove_stale_synced_digital_collections(

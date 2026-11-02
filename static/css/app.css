@@ -880,7 +880,22 @@
       flex-shrink: 0 !important;
     }
 
-    /* 游戏/硬件海报墙：每行 8 个（每页 3 行共 24 个） */
+    /* 游玩状态图标配色（卡片第三行左侧，Lucide 风格内联 SVG） */
+    .play-status-ico--unplayed { color: #94a3b8; }
+    .play-status-ico--playing { color: #2563eb; }
+    .play-status-ico--completed { color: #16a34a; }
+    .play-status-ico--platinum { color: #d97706; }
+    .play-status-ico--abandoned { color: #64748b; }
+    .play-status-ico--sold { color: #e11d48; }
+
+    /* 游戏卡片游玩时长配色：占比/时长越长颜色越深（淡蓝→蓝→橙→紫） */
+    .play-hours-tone--none { color: #94a3b8; }
+    .play-hours-tone--light { color: #38bdf8; }
+    .play-hours-tone--blue { color: #2563eb; }
+    .play-hours-tone--orange { color: #ea580c; }
+    .play-hours-tone--purple { color: #7c3aed; }
+
+    /* 游戏海报墙：每行 8 个（每页 3 行共 24 个） */
     .poster-grid {
       display: grid;
       grid-template-columns: repeat(8, minmax(0, 1fr));

@@ -29,7 +29,7 @@ from app.services.game.price_service import (
 )
 from app.services.scrape.store_price_service import resolve_official_store_price
 from app.utils.game.metadata_util import GameMetadataUtil
-from app.services.sync.reconciliation import remove_stale_synced_digital_collections
+from app.services.sync.reconciliation import merge_duplicate_sync_collections, remove_stale_synced_digital_collections
 from app.utils.sync.reconciliation_util import SyncReconciliationUtil
 from app.core.sync_logging import log_sync_failure
 from app.utils.sync.xbox_presence_util import XboxPresenceUtil
@@ -731,6 +731,11 @@ class XboxSyncService:
 
                 # 并发执行所有游戏处理任务
                 await asyncio.gather(*(process_one_title(t) for t in titles))
+
+                self._sync_state["current_title"] = "正在合并 Xbox 重复的同步记录..."
+                self._sync_state["merged"] = await merge_duplicate_sync_collections(
+                    db, platforms=collection_platforms_for_sync(SyncPlatformEnum.XBOX.value)
+                )
 
                 self._sync_state["current_title"] = "正在清理 Xbox 已失效的同步记录..."
                 self._sync_state["removed"] = await remove_stale_synced_digital_collections(

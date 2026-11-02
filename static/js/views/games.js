@@ -166,6 +166,7 @@ export function createGames(state) {
     selectedMedia,
     selectedPlatform,
     selectedSort,
+    selectedSubTab,
     setPlatformSyncFailure,
     setupHardwareIntersectionObserver,
     showAddDrawer,
@@ -280,6 +281,44 @@ const mediaFilterOptions = computed(() => {
     { label: '数字版', value: '数字版' },
     { label: '典藏限定', value: '典藏限定' }
   ];
+});
+
+// 平台内二级 Tab：PSN 区分 PS4/PS5/Plus+ 会员库，Switch 区分 NS/NS2 机型
+const SUB_TAB_RESOLVERS = {
+  PS4: { label: 'PS4', value: 'PS4', platform: 'PlayStation 4' },
+  PS5: { label: 'PS5', value: 'PS5', platform: 'PlayStation 5' },
+  Plus: { label: 'Plus+', value: 'Plus', channel: 'PlayStation Plus' },
+  XB_OWNED: { label: '已购买', value: 'Owned', channel: 'Xbox Store' },
+  XGP: { label: 'XGP', value: 'XGP', channel: 'Xbox Game Pass' },
+  NS: { label: 'NS', value: 'NS', platform: 'Nintendo Switch' },
+  NS2: { label: 'NS2', value: 'NS2', platform: 'Nintendo Switch 2' }
+};
+
+const subTabOptions = computed(() => {
+  const tab = resolveFilterTab(selectedPlatform.value || '');
+  if (tab === 'PSN') {
+    return [
+      { label: '全部', value: '' },
+      SUB_TAB_RESOLVERS.PS4,
+      SUB_TAB_RESOLVERS.PS5,
+      SUB_TAB_RESOLVERS.Plus
+    ];
+  }
+  if (tab === 'Xbox') {
+    return [
+      { label: '全部', value: '' },
+      SUB_TAB_RESOLVERS.XB_OWNED,
+      SUB_TAB_RESOLVERS.XGP
+    ];
+  }
+  if (tab === 'Switch') {
+    return [
+      { label: '全部', value: '' },
+      SUB_TAB_RESOLVERS.NS,
+      SUB_TAB_RESOLVERS.NS2
+    ];
+  }
+  return [];
 });
 
 const copiedText = ref('');
@@ -398,11 +437,22 @@ const selectMediaFilter = (val) => {
   fetchGames();
 };
 
+const selectSubTab = (val) => {
+  closeAllDrawers();
+  selectedSubTab.value = val;
+  currentPage.value = 1;
+  const viewChanged = currentView.value === 'detail';
+  if (viewChanged) currentView.value = 'home';
+  state.syncRouteHash(viewChanged);
+  fetchGames();
+};
+
 const onSelectPlatform = (platform) => {
   closeAllDrawers();
   const viewChanged = currentView.value !== 'home';
   selectedPlatform.value = platform || defaultFilterTab();
   selectedMedia.value = '';
+  selectedSubTab.value = '';
   searchQuery.value = '';
   selectedHardwareCategory.value = '';
   selectedHardwareStatus.value = '';
@@ -418,6 +468,7 @@ const onSelectAllGames = () => {
   const viewChanged = currentView.value !== 'home';
   selectedPlatform.value = '';
   selectedMedia.value = '';
+  selectedSubTab.value = '';
   searchQuery.value = '';
   selectedHardwareCategory.value = '';
   selectedHardwareStatus.value = '';
@@ -632,10 +683,51 @@ const getPlayStatusLabel = (status) => {
   }[status] || status || '未记录');
 };
 
+// 卡片上的游玩状态图标：Lucide 风格内联 SVG（stroke 描边，颜色由 play-status-ico--* 类控制）
+const PLAY_STATUS_ICONS = {
+  unplayed: '<circle cx="12" cy="12" r="9" stroke-dasharray="1 3"/>',
+  playing: '<circle cx="12" cy="12" r="9"/><path d="m10.5 8.5 5.5 3.5-5.5 3.5z" fill="currentColor" stroke="none"/>',
+  completed: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
+  platinum: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  abandoned: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6"/><path d="M14 9v6"/>',
+  sold: '<circle cx="12" cy="12" r="9"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 6v2"/><path d="M12 16v2"/>'
+};
+
+const getPlayStatusIconSvg = (status) => (
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PLAY_STATUS_ICONS[status] || PLAY_STATUS_ICONS.unplayed}</svg>`
+);
+
+const getPlayStatusIconClass = (status) => `play-status-ico--${status || 'unplayed'}`;
+
 const getPlayStatusColor = (status) => ({
   unplayed: 'collection-status--unplayed', playing: 'collection-status--playing', completed: 'collection-status--completed',
   platinum: 'collection-status--platinum', abandoned: 'collection-status--abandoned', sold: 'collection-status--sold'
 }[status] || 'text-slate-800');
+
+// 解析主线时长文案（"约 10 小时" / "约 20-30 小时"）为小时数，范围取中值
+const parseStoryHours = (storyDuration) => {
+  if (!storyDuration) return null;
+  const nums = String(storyDuration).match(/\d+(?:\.\d+)?/g);
+  if (!nums || !nums.length) return null;
+  const values = nums.map(Number);
+  return values.length > 1 ? (values[0] + values[values.length - 1]) / 2 : values[0];
+};
+
+// 卡片游玩时长配色：有主线时长按 游玩/主线 占比分档（<50% 淡蓝、<100% 蓝、<200% 橙、≥200% 紫）；
+// 无主线时长（多为联机游戏）按绝对时长分档（<10h、<30h、<100h、≥100h）
+const getPlayHoursToneClass = (game) => {
+  const col = typeof getDisplayCollection === 'function' ? getDisplayCollection(game) : null;
+  if (!col) return 'play-hours-tone--none';
+  const hours = Number(col.play_hours || 0);
+  const story = parseStoryHours(game.story_duration);
+  const byRatio = !!(story && story > 0);
+  const value = byRatio ? hours / story : hours;
+  const tiers = byRatio ? [0.5, 1, 2] : [10, 30, 100];
+  if (value < tiers[0]) return 'play-hours-tone--light';
+  if (value < tiers[1]) return 'play-hours-tone--blue';
+  if (value < tiers[2]) return 'play-hours-tone--orange';
+  return 'play-hours-tone--purple';
+};
 
 const getEntryTypeLabel = (entryType) => {
   if (entryType === 'sync') return '平台同步';
@@ -652,10 +744,7 @@ const getCollectionBusinessFields = (col) => [
   { key: 'reference_price', label: '参考价格:', value: `${col.purchase_currency || 'CNY'} ${Number(col.reference_price || 0).toFixed(2)}`, className: 'collection-field--price' },
   { key: 'purchase_currency', label: '交易币种:', value: col.purchase_currency || '未记录' },
   { key: 'status', label: '游玩状态:', value: getPlayStatusLabel(col.status), className: getPlayStatusColor(col.status) },
-  { key: 'play_hours', label: '游玩时长:', value: `${Number(col.play_hours || 0)} 小时`, className: 'collection-field--hours' },
-  { key: 'storage_box', label: '收纳盒位:', value: col.storage_box || '未记录' },
-  { key: 'entry_type', label: '入库方式:', value: getEntryTypeLabel(col.entry_type) },
-  { key: 'notes', label: '评语/备忘:', value: col.notes || '未记录', wide: true }
+  { key: 'play_hours', label: '游玩时长:', value: `${Number(col.play_hours || 0)} 小时`, className: 'collection-field--hours' }
 ];
 
 const otherPlatformCollectionEntries = computed(() => {
@@ -940,6 +1029,7 @@ let lastGamesQueryKey = '';
 const currentGamesQueryKey = () => [
   selectedPlatform.value || '',
   selectedMedia.value || '',
+  selectedSubTab.value || '',
   selectedSort.value || '',
   (searchQuery.value || '').trim()
 ].join('|');
@@ -970,6 +1060,18 @@ const fetchGames = async (isAppend = false) => {
     }
     if (selectedMedia.value && selectedMedia.value.trim()) {
       params.media_type = selectedMedia.value.trim();
+    }
+    const subValue = (selectedSubTab.value || '').trim();
+    const subTab = subValue
+      ? Object.values(SUB_TAB_RESOLVERS).find(resolver => resolver.value === subValue)
+      : null;
+    if (subTab) {
+      if (subTab.channel) {
+        params.purchase_channel = subTab.channel;
+      } else if (subTab.platform) {
+        params.platform = subTab.platform;
+        params.platform_exact = 'true';
+      }
     }
     if (selectedSort.value && selectedSort.value.trim()) {
       params.sort_by = selectedSort.value.trim();
@@ -2079,6 +2181,6 @@ const onSelectAuthPlatform = (p) => {
 
 
   return {
-    applyGameCalibration, archiveValue, backToHome, cachedStats, calibrationKeyword, calibrationLoading, calibrationResults, calibrationSaving, calibrationSearched, calibrationSource, canDeleteHeroImage, cancelEditGameTitle, cancelInlineCollectionEdit, clearSearch, collectionPlatformOptions, collectionRegionOptions, collectionTabs, confirmDeleteScreenshot, copiedText, copyText, currentAvailableMediaTypes, currentAvailablePurchaseChannels, currentDetailScreenshotIndex, currentGamesQueryKey, currentHeroGallery, currentPage, currentSortLabel, customPurchaseChannel, debounceSearch, deleteCollection, deleteGameGuide, detailGalleryMode, detailScreenshotLoading, detailScreenshotPending, editingGameTitle, extractCnyPrice, fetchGameCounts, fetchGameGuides, fetchGames, fetchHardwareCounts, fetchSeq, fetchSidebarCounts, fetchStats, formData, formatCoverSource, formatGuideCount, getGuideCategoryClass, getGuideCoverTone, getGuideSourceClass, getGuideSourceLabel, guideDisplayTitle, gameDetailNeedsMediaRefresh, gameGuides, guideSharedAcrossPlatforms, gameListScrollTop, gameTitleDraft, getCardRatingBadgeClass, getChannelsForPlatform, getCollectionBusinessFields, getCollectionTabTone, getDisplayCollection, getGameMaps, getGamePlatformStyle, getGameScreenshots, guideCoverSrc, getHeroBanner, getHeroGallery, getMediaTypeIcon, getMediaTypesForPlatform, getPlatformAvatarBgClass, getPlatformBadgeClass, getPlatformBadgeLabel, getPlatformCount, getPlatformIcon, getPlayStatusColor, getPlayStatusLabel, getRatingBadgeClass, getRegionFlag, getScrapeSourceBadgeClass, getScrapeSourceLabel, GUIDE_CATEGORIES, guideScrapeCategory, guideScrapeHasMore, guideScrapeKeyword, guideScrapeLoading, guideScrapeLoadingMore, guideScrapeResults, guideScrapeSearched, guideScrapeSelected, guideScrapeType, guideScrapeWarning, guidesLoading, guideTypeCounts, guideTypeFilter, handleContainerScroll, handleScrapeKeydown, handleSearchKeydown, hasMore, importSelectedGuides, loadMoreGuideScrape, onGuideScrapeScroll, initFormData, inlineCollectionForm, inlineEditingCollectionId, instantSearch, isAllGamesNav, isDetailScreenshotLoading, isGamePassCollection, isPsPlusCollection, lastGamesQueryKey, loadMoreGames, loadingMore, markDetailScreenshotLoaded, mediaFilterOptions, observer, onGuideCoverError, onInlineCollectionPlatformChange, onMediaTypeChange, onPlatformChange, onPurchaseChannelSelectChange, onSelectAllGames, onSelectAuthPlatform, onSelectPlatform, onSortDropdownChange, openAddDrawer, openGameCalibrationDrawer, openGameDetail, openGuideLink, openGuideScrapeDrawer, openPreviewImage, otherPlatformCollectionEntries, pageSize, platformDistributionTotal, platformTabs, prepareInlineSelect, refreshActiveGameDetail, refreshAll, refreshCurrentView, saveGameTitle, saveInlineCollection, savingGameTitle, savingInlineCollection, scheduleDetailMediaRefresh, scrapeKeyword, scrapeLoading, scrapeResults, scrapeSearched, scrapeSource, scrapeSourceOptions, scrollContainer, scrollSentinel, searchCalibrationGames, searchGameGuides, searchScrape, searchTimer, selectCollectionTab, selectMediaFilter, selectScrapeItem, selectSort, selectedCalibrationItem, selectedCollectionTab, selectedCollectionTabKey, selectedDetailScreenshot, selectedHeroImage, selectedPurchaseChannel, selectedScrapeItem, setGuideScrapeCategory, setGuideScrapeType, setupIntersectionObserver, showAllScrapeResults, showGuideScrapeDrawer, showNextDetailScreenshot, showPreviousDetailScreenshot, showSortDropdown, sidebarGamesTotal, sortOptions, startEditGameTitle, startInlineCollectionEdit, stats, statsDefaults, submitCreateGame, submitting, switchDetailGalleryMode, switchDetailScreenshot, toastTimer, toggleGuideCandidate, toggleSortDropdown, totalGames, totalPages, validateAndCorrectChannel, visibleGuides
+    applyGameCalibration, archiveValue, backToHome, cachedStats, calibrationKeyword, calibrationLoading, calibrationResults, calibrationSaving, calibrationSearched, calibrationSource, canDeleteHeroImage, cancelEditGameTitle, cancelInlineCollectionEdit, clearSearch, collectionPlatformOptions, collectionRegionOptions, collectionTabs, confirmDeleteScreenshot, copiedText, copyText, currentAvailableMediaTypes, currentAvailablePurchaseChannels, currentDetailScreenshotIndex, currentGamesQueryKey, currentHeroGallery, currentPage, currentSortLabel, customPurchaseChannel, debounceSearch, deleteCollection, deleteGameGuide, detailGalleryMode, detailScreenshotLoading, detailScreenshotPending, editingGameTitle, extractCnyPrice, fetchGameCounts, fetchGameGuides, fetchGames, fetchHardwareCounts, fetchSeq, fetchSidebarCounts, fetchStats, formData, formatCoverSource, formatGuideCount, getGuideCategoryClass, getGuideCoverTone, getGuideSourceClass, getGuideSourceLabel, guideDisplayTitle, gameDetailNeedsMediaRefresh, gameGuides, guideSharedAcrossPlatforms, gameListScrollTop, gameTitleDraft, getCardRatingBadgeClass, getChannelsForPlatform, getCollectionBusinessFields, getCollectionTabTone, getDisplayCollection, getGameMaps, getGamePlatformStyle, getGameScreenshots, guideCoverSrc, getHeroBanner, getHeroGallery, getMediaTypeIcon, getMediaTypesForPlatform, getPlatformAvatarBgClass, getPlatformBadgeClass, getPlatformBadgeLabel, getPlatformCount, getPlatformIcon, getPlayHoursToneClass, getPlayStatusColor, getPlayStatusIconClass, getPlayStatusIconSvg, getPlayStatusLabel, getRatingBadgeClass, getRegionFlag, getScrapeSourceBadgeClass, getScrapeSourceLabel, GUIDE_CATEGORIES, guideScrapeCategory, guideScrapeHasMore, guideScrapeKeyword, guideScrapeLoading, guideScrapeLoadingMore, guideScrapeResults, guideScrapeSearched, guideScrapeSelected, guideScrapeType, guideScrapeWarning, guidesLoading, guideTypeCounts, guideTypeFilter, handleContainerScroll, handleScrapeKeydown, handleSearchKeydown, hasMore, importSelectedGuides, loadMoreGuideScrape, onGuideScrapeScroll, initFormData, inlineCollectionForm, inlineEditingCollectionId, instantSearch, isAllGamesNav, isDetailScreenshotLoading, isGamePassCollection, isPsPlusCollection, lastGamesQueryKey, loadMoreGames, loadingMore, selectSubTab, subTabOptions, markDetailScreenshotLoaded, mediaFilterOptions, observer, onGuideCoverError, onInlineCollectionPlatformChange, onMediaTypeChange, onPlatformChange, onPurchaseChannelSelectChange, onSelectAllGames, onSelectAuthPlatform, onSelectPlatform, onSortDropdownChange, openAddDrawer, openGameCalibrationDrawer, openGameDetail, openGuideLink, openGuideScrapeDrawer, openPreviewImage, otherPlatformCollectionEntries, pageSize, platformDistributionTotal, platformTabs, prepareInlineSelect, refreshActiveGameDetail, refreshAll, refreshCurrentView, saveGameTitle, saveInlineCollection, savingGameTitle, savingInlineCollection, scheduleDetailMediaRefresh, scrapeKeyword, scrapeLoading, scrapeResults, scrapeSearched, scrapeSource, scrapeSourceOptions, scrollContainer, scrollSentinel, searchCalibrationGames, searchGameGuides, searchScrape, searchTimer, selectCollectionTab, selectMediaFilter, selectScrapeItem, selectSort, selectedCalibrationItem, selectedCollectionTab, selectedCollectionTabKey, selectedDetailScreenshot, selectedHeroImage, selectedPurchaseChannel, selectedScrapeItem, setGuideScrapeCategory, setGuideScrapeType, setupIntersectionObserver, showAllScrapeResults, showGuideScrapeDrawer, showNextDetailScreenshot, showPreviousDetailScreenshot, showSortDropdown, sidebarGamesTotal, sortOptions, startEditGameTitle, startInlineCollectionEdit, stats, statsDefaults, submitCreateGame, submitting, switchDetailGalleryMode, switchDetailScreenshot, toastTimer, toggleGuideCandidate, toggleSortDropdown, totalGames, totalPages, validateAndCorrectChannel, visibleGuides
   };
 }

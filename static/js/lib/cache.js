@@ -19,7 +19,9 @@ export const buildGamesNavQuery = (nav) => {
   const params = new URLSearchParams();
   const platform = String((nav && nav.platform) || '').trim();
   const media = String((nav && nav.media) || '').trim();
+  const sub = String((nav && nav.sub) || '').trim();
   if (platform) params.set('platform', platform);
   if (media) params.set('media', media);
+  if (sub) params.set('sub', sub);
   return params.toString();
 };

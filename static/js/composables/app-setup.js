@@ -19,7 +19,7 @@ import { createUiShell } from './ui-shell.js';
 import { createCore } from './core.js';
 import { createPlatformSync } from '../views/platform-sync.js';
 import { createHardware } from '../views/hardware.js';
-import { createGames } from '../views/games.js?v=20260908-2';
+import { createGames } from '../views/games.js?v=20261102-1';
 import { createRouter } from '../views/router.js';
 
 export function createAppSetup() {
@@ -91,6 +91,7 @@ export function createAppSetup() {
     searchQuery: state.searchQuery,
     selectedPlatform: state.selectedPlatform,
     selectedMedia: state.selectedMedia,
+    selectedSubTab: state.selectedSubTab,
     selectedSort: state.selectedSort,
     currentPage: state.currentPage,
     pageSize: state.pageSize,
@@ -102,6 +103,7 @@ export function createAppSetup() {
     loadMoreGames: state.loadMoreGames,
     platformTabs: state.platformTabs,
     mediaFilterOptions: state.mediaFilterOptions,
+    subTabOptions: state.subTabOptions,
     currentView: state.currentView,
     showAddDrawer: state.showAddDrawer,
     showGameCalibrationDrawer: state.showGameCalibrationDrawer,
@@ -129,6 +131,9 @@ export function createAppSetup() {
     otherPlatformCollectionEntries: state.otherPlatformCollectionEntries,
     getPlayStatusColor: state.getPlayStatusColor,
     getPlayStatusLabel: state.getPlayStatusLabel,
+    getPlayStatusIconSvg: state.getPlayStatusIconSvg,
+    getPlayStatusIconClass: state.getPlayStatusIconClass,
+    getPlayHoursToneClass: state.getPlayHoursToneClass,
     getMediaTypesForPlatform: state.getMediaTypesForPlatform,
     getChannelsForPlatform: state.getChannelsForPlatform,
     startInlineCollectionEdit: state.startInlineCollectionEdit,
@@ -164,6 +169,7 @@ export function createAppSetup() {
     isAllGamesNav: state.isAllGamesNav,
     onSortDropdownChange: state.onSortDropdownChange,
     selectMediaFilter: state.selectMediaFilter,
+    selectSubTab: state.selectSubTab,
     instantSearch: state.instantSearch,
     clearSearch: state.clearSearch,
     refreshAll: state.refreshAll,

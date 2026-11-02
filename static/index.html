@@ -19,7 +19,7 @@
     }
   }
   </script>
-  <script type="module" src="/static/js/main.js?v=20260908-2"></script>
+  <script type="module" src="/static/js/main.js?v=20261102-1"></script>
 </head>
 <body class="h-full bg-slate-100/70 text-slate-800 font-sans antialiased overflow-hidden selection:bg-blue-600 selection:text-white">
 
@@ -322,6 +322,21 @@
             <!-- 内嵌细分割线 -->
             <div class="h-3.5 w-px bg-slate-200 shrink-0"></div>
 
+            <!-- 平台内二级 Tab（PSN: 全部/PS4/PS5/Plus+，Switch: 全部/NS/NS2） -->
+            <div v-if="subTabOptions && subTabOptions.length" class="flex items-center gap-1">
+              <button v-for="opt in subTabOptions" :key="'sub-' + opt.value"
+                      @click="selectSubTab(opt.value)"
+                      :class="[
+                        'px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0',
+                        (selectedSubTab || '') === opt.value
+                          ? 'bg-white text-blue-600 font-bold shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      ]">
+                {{ opt.label }}
+              </button>
+            </div>
+            <div v-if="subTabOptions && subTabOptions.length" class="h-3.5 w-px bg-slate-200 shrink-0"></div>
+
             <!-- 右侧快速筛选标签 (全部介质 / 实体光盘 / 实体卡带 / 数字版 / 典藏限定) -->
             <div class="flex items-center gap-1">
               <button v-for="opt in mediaFilterOptions" :key="opt.value"
@@ -459,7 +474,7 @@
         <button @click="openAddDrawer" class="px-4 py-2 rounded-xl bg-blue-600 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">立即录入游戏</button>
       </div>
 
-      <!-- 游戏卡片网格 (每排8个：海报大图 + 右下角评分 + 标题与年份在海报下方) -->
+      <!-- 游戏卡片网格 (每排8个：海报大图 + 右下角评分 + 名称/发售时间/价格/平台/游玩时长在海报下方) -->
       <div v-else class="space-y-6">
         <div class="poster-grid">
           <div v-for="game in games" :key="game.id" 
@@ -530,14 +545,18 @@
               </div>
             </div>
 
-            <!-- 海报下方信息 (标题与年份/信息) -->
+            <!-- 海报下方信息：第一行名称；第二行发售时间(左)+价格(右)；第三行平台(左)+游玩时长(右) -->
             <div class="space-y-0.5 px-0.5">
               <h3 class="text-xs sm:text-[13px] font-semibold text-slate-800 group-hover:text-blue-600 transition line-clamp-1" :title="game.title">
                 {{ game.title }}
               </h3>
               <div class="flex items-center justify-between text-[11px] text-slate-600 font-mono">
-                <span>{{ game.release_date ? game.release_date.split('-')[0] : (game.developer || '官方出品') }}</span>
+                <span>{{ game.release_date || (game.developer || '官方出品') }}</span>
                 <span v-if="getDisplayCollection(game)" class="text-emerald-600 font-semibold">¥{{ getDisplayCollection(game).reference_price }}</span>
+              </div>
+              <div v-if="getDisplayCollection(game)" class="flex items-center justify-between text-[11px] font-mono">
+                <span class="inline-flex items-center" :class="getPlayStatusIconClass(getDisplayCollection(game).status)" :title="getPlayStatusLabel(getDisplayCollection(game).status)" v-html="getPlayStatusIconSvg(getDisplayCollection(game).status)"></span>
+                <span :class="getPlayHoursToneClass(game)" class="font-semibold" :title="game.story_duration ? `主线时长 ${game.story_duration}` : '暂无主线时长，按绝对时长分档'">⏱ {{ Number(getDisplayCollection(game).play_hours || 0) }} 小时</span>
               </div>
             </div>
 
@@ -722,10 +741,8 @@
                     <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">入手渠道:</span><select v-model="inlineCollectionForm.purchase_platform" @pointerdown="prepareInlineSelect" class="seamless-inline-input min-w-0 flex-1 font-semibold collection-field--channel"><optgroup v-for="group in getChannelsForPlatform(inlineCollectionForm.platform)" :key="group.group" :label="group.group"><option v-for="option in group.options" :key="option.value" :value="option.value">{{ option.label }}</option></optgroup></select></div>
                     <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">参考价格:</span><div class="flex items-center min-w-0 flex-1 gap-1"><span class="text-emerald-600 font-mono font-bold text-[11px] shrink-0">{{ inlineCollectionForm.purchase_currency || 'CNY' }}</span><input v-model.number="inlineCollectionForm.reference_price" min="0" step="0.01" type="number" class="seamless-inline-input font-mono font-bold collection-field--price"></div></div>
                     <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">交易币种:</span><select v-model="inlineCollectionForm.purchase_currency" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800"><option value="CNY">CNY</option><option value="HKD">HKD</option><option value="JPY">JPY</option><option value="USD">USD</option></select></div>
-                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">游玩状态:</span><select v-model="inlineCollectionForm.status" class="seamless-inline-input min-w-0 flex-1 font-bold" :class="getPlayStatusColor(inlineCollectionForm.status)"><option value="unplayed">⚪ 未开始</option><option value="playing">🟢 游玩中</option><option value="completed">✅ 已通关</option><option value="platinum">🏆 已白金 / 全成就</option><option value="abandoned">⏸️ 已弃坑</option><option value="sold">💸 已出售</option></select></div>
+                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">游玩状态:</span><span class="inline-flex items-center shrink-0" :class="getPlayStatusIconClass(inlineCollectionForm.status)" v-html="getPlayStatusIconSvg(inlineCollectionForm.status)"></span><select v-model="inlineCollectionForm.status" class="seamless-inline-input min-w-0 flex-1 font-bold" :class="getPlayStatusColor(inlineCollectionForm.status)"><option value="unplayed">未开始</option><option value="playing">游玩中</option><option value="completed">已通关</option><option value="platinum">已白金 / 全成就</option><option value="abandoned">已弃坑</option><option value="sold">已出售</option></select></div>
                     <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">游玩时长:</span><div class="flex items-center min-w-0 flex-1 gap-1"><input v-model.number="inlineCollectionForm.play_hours" min="0" step="0.1" type="number" class="seamless-inline-input font-bold collection-field--hours"><span class="text-slate-500 text-[11px] shrink-0">小时</span></div></div>
-                    <div class="flex items-center min-w-0 gap-2"><span class="text-slate-500 shrink-0">收纳盒位:</span><input v-model.trim="inlineCollectionForm.storage_box" placeholder="未记录" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800"></div>
-                    <div class="flex items-center min-w-0 collection-kv-wide gap-2"><span class="text-slate-500 shrink-0">评语/备忘:</span><input v-model.trim="inlineCollectionForm.notes" placeholder="未记录" class="seamless-inline-input min-w-0 flex-1 font-medium text-slate-800"></div>
                   </div>
                 </form>
               </template>

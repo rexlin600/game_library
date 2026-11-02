@@ -29,11 +29,12 @@ from app.services.game.price_service import (
 )
 from app.services.scrape.store_price_service import resolve_official_store_price
 from app.utils.game.metadata_util import GameMetadataUtil
-from app.services.sync.reconciliation import remove_stale_synced_digital_collections
+from app.services.sync.reconciliation import merge_duplicate_sync_collections, remove_stale_synced_digital_collections
 from app.utils.sync.reconciliation_util import SyncReconciliationUtil
 from app.core.sync_logging import log_sync_failure
 from app.utils.sync.psn_profile_util import PsnProfileUtil
 from app.services.sync.session_store import sync_session_store
+from app.utils.text_util import TextUtil
 
 AUTH_RETRY_HINT = "请在弹窗重新授权。"
 
@@ -329,6 +330,60 @@ class PSNSyncService:
             hours += float(s_match.group(1)) / 3600.0
         return round(hours, 1)
 
+    @staticmethod
+    def _merge_duplicate_titles(parsed_list: List[dict]) -> List[dict]:
+        """把同平台同名的多条 PSN 记录合并成一条。
+
+        PSN 会按权益分别下发同一款游戏：商店购买的 SKU 一条、PS+ 会员库
+        权益再一条，两者名称一致但 titleId 不同。按 titleId 对账会入库成
+        两张重复卡片，必须在拉取层按（平台 + 规范标题）归并：
+        - 身份保留非 PS+ 的商店 SKU（拥有关系比订阅权益更稳定）；
+        - 游玩时长累加（时长分散记录在各 SKU 上）；
+        - 仅当全部条目都是 PS+ 时才标记 PS+ 渠道。
+        """
+        if len(parsed_list) < 2:
+            return parsed_list
+
+        grouped: Dict[Tuple[str, str], List[dict]] = {}
+        ordered_keys: List[Tuple[str, str]] = []
+        for item in parsed_list:
+            key = (
+                (item.get("platform") or "").strip(),
+                TextUtil.normalize_title_key(item.get("name") or ""),
+            )
+            if key not in grouped:
+                grouped[key] = []
+                ordered_keys.append(key)
+            grouped[key].append(item)
+
+        merged_list: List[dict] = []
+        for key in ordered_keys:
+            items = grouped[key]
+            if len(items) == 1:
+                merged_list.append(items[0])
+                continue
+
+            preferred = next(
+                (i for i in items if not i.get("is_ps_plus") and str(i.get("title_id") or "").strip()),
+                items[0],
+            )
+            merged = dict(preferred)
+            merged["play_hours"] = round(sum(float(i.get("play_hours") or 0.0) for i in items), 1)
+            merged["is_ps_plus"] = all(bool(i.get("is_ps_plus")) for i in items)
+            if not merged.get("image_url"):
+                merged["image_url"] = next((i.get("image_url") for i in items if i.get("image_url")), "")
+            if not merged.get("official_price"):
+                merged["official_price"] = next((i.get("official_price") for i in items if i.get("official_price")), None)
+
+            first_played = [i.get("first_played") for i in items if i.get("first_played")]
+            last_played = [i.get("last_played") for i in items if i.get("last_played")]
+            if first_played:
+                merged["first_played"] = min(first_played)
+            if last_played:
+                merged["last_played"] = max(last_played)
+            merged_list.append(merged)
+        return merged_list
+
     async def fetch_psn_titles(self, access_token: str, limit: int = 200) -> List[dict]:
         """获取 PSN 账号中购买和游玩的所有数字版游戏列表及游玩时长（自动过滤媒体播放器 App）"""
         url = f"https://web.np.playstation.com/api/gamelist/v2/users/me/titles?limit={limit}"
@@ -375,7 +430,7 @@ class PSNSyncService:
                                 "first_played": t.get("firstPlayedDateTime"),
                                 "last_played": t.get("lastPlayedDateTime")
                             })
-                        return parsed_list
+                        return self._merge_duplicate_titles(parsed_list)
             except Exception:
                 continue
         return []
@@ -641,6 +696,11 @@ class PSNSyncService:
 
                 # 并发执行所有游戏处理任务
                 await asyncio.gather(*(process_one_title(t) for t in titles))
+
+                self._sync_state["current_title"] = "正在合并 PlayStation 重复的同步记录..."
+                self._sync_state["merged"] = await merge_duplicate_sync_collections(
+                    db, platforms=collection_platforms_for_sync(SyncPlatformEnum.PSN.value)
+                )
 
                 self._sync_state["current_title"] = "正在清理 PlayStation 已失效的同步记录..."
                 remote_ids_by_platform: Dict[str, set[str]] = {}

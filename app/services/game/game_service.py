@@ -41,6 +41,24 @@ class GameService:
             return GameUserRepo.platform.in_(list(platforms))
         return GameUserRepo.platform == platform_str.strip()
 
+    @staticmethod
+    def _subquery_conditions(platform, *, platform_exact: bool, purchase_channel: Optional[str]) -> list:
+        """排序子查询的藏品过滤条件，须与列表过滤保持同一口径。"""
+        conditions = [GameUserRepo.game_repo_id == GameRepo.id, GameUserRepo.is_deleted == 0]
+        if platform and platform.strip():
+            if platform_exact:
+                conditions.append(GameUserRepo.platform == platform.strip())
+            else:
+                platforms = collection_platforms_for_filter(platform)
+                conditions.append(
+                    GameUserRepo.platform.in_(list(platforms))
+                    if platforms
+                    else GameUserRepo.platform == platform.strip()
+                )
+        if purchase_channel and purchase_channel.strip():
+            conditions.append(GameUserRepo.purchase_platform == purchase_channel.strip())
+        return conditions
+
     async def list_games(
         self,
         db: AsyncSession,
@@ -51,16 +69,25 @@ class GameService:
         region: Optional[str],
         q: Optional[str],
         sort_by: str,
+        platform_exact: bool = False,
+        purchase_channel: Optional[str] = None,
     ) -> dict:
         game_conditions = [GameRepo.is_deleted == 0]
         col_conditions = [GameUserRepo.is_deleted == 0]
 
         if platform and platform.strip():
-            col_conditions.append(self._platform_condition(platform))
+            # platform_exact 供二级 Tab 使用：PSN 全部/PS4/PS5、Switch 全部/NS/NS2
+            # 需要精确匹配机型，而不是展开成整个平台家族。
+            if platform_exact:
+                col_conditions.append(GameUserRepo.platform == platform.strip())
+            else:
+                col_conditions.append(self._platform_condition(platform))
         if media_type and media_type.strip():
             col_conditions.append(GameUserRepo.media_type == media_type.strip())
         if region and region.strip():
             col_conditions.append(GameUserRepo.region == region.strip())
+        if purchase_channel and purchase_channel.strip():
+            col_conditions.append(GameUserRepo.purchase_platform == purchase_channel.strip())
 
         if col_conditions:
             exists_clause = exists(
@@ -103,9 +130,7 @@ class GameService:
             stmt = stmt.where(*game_conditions)
 
         if sort_by in ["play_hours_desc", "play_hours"]:
-            subq_where = [GameUserRepo.game_repo_id == GameRepo.id, GameUserRepo.is_deleted == 0]
-            if platform and platform.strip():
-                subq_where.append(self._platform_condition(platform))
+            subq_where = self._subquery_conditions(platform, platform_exact=platform_exact, purchase_channel=purchase_channel)
             play_hours_subq = (
                 select(func.coalesce(func.sum(GameUserRepo.play_hours), 0.0))
                 .where(*subq_where)
@@ -118,9 +143,7 @@ class GameService:
         elif sort_by in ["title_desc", "name_desc"]:
             stmt = stmt.order_by(GameRepo.title.desc(), GameRepo.original_title.desc())
         elif sort_by in ["price_desc", "price"]:
-            subq_where = [GameUserRepo.game_repo_id == GameRepo.id, GameUserRepo.is_deleted == 0]
-            if platform and platform.strip():
-                subq_where.append(self._platform_condition(platform))
+            subq_where = self._subquery_conditions(platform, platform_exact=platform_exact, purchase_channel=purchase_channel)
             price_subq = (
                 select(func.coalesce(func.max(GameUserRepo.reference_price), 0.0))
                 .where(*subq_where)
@@ -129,9 +152,7 @@ class GameService:
             )
             stmt = stmt.order_by(desc(price_subq), desc(GameRepo.id))
         elif sort_by == "price_asc":
-            subq_where = [GameUserRepo.game_repo_id == GameRepo.id, GameUserRepo.is_deleted == 0]
-            if platform and platform.strip():
-                subq_where.append(self._platform_condition(platform))
+            subq_where = self._subquery_conditions(platform, platform_exact=platform_exact, purchase_channel=purchase_channel)
             price_subq = (
                 select(func.coalesce(func.max(GameUserRepo.reference_price), 0.0))
                 .where(*subq_where)

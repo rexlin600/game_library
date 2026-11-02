@@ -60,22 +60,23 @@ const getInitialRouteState = () => {
   const params = new URLSearchParams(queryPart);
   const tab = defaultFilterTab();
   const hwAll = hardwareCategoryAll();
+  const sub = params.get('sub') || '';
   if (hash.startsWith('#/stats') || hash === '#stats') {
-    return { view: 'stats_view', platform: tab, media: '', authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
+    return { view: 'stats_view', platform: tab, media: '', sub: '', authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
   }
   if (hash.startsWith('#/auth') || hash === '#auth') {
-    return { view: 'auth_view', platform: tab, media: '', authPlatform: params.get('platform') || tab, hardwareCategory: hwAll, hardwareStatus: '' };
+    return { view: 'auth_view', platform: tab, media: '', sub: '', authPlatform: params.get('platform') || tab, hardwareCategory: hwAll, hardwareStatus: '' };
   }
   if (hash.startsWith('#/game/') || hash.startsWith('#game-')) {
-    return { view: 'detail', platform: params.get('platform') || '', media: params.get('media') || '', authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
+    return { view: 'detail', platform: params.get('platform') || '', media: params.get('media') || '', sub, authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
   }
   if (hash.startsWith('#/hardware/') || hash.startsWith('#hardware-')) {
-    return { view: 'hardware_detail', platform: '', media: '', authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
+    return { view: 'hardware_detail', platform: '', media: '', sub: '', authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
   }
   if (hash.startsWith('#/hardware') || hash.startsWith('#hardware')) {
-    return { view: 'hardware_home', platform: '', media: '', authPlatform: tab, hardwareCategory: params.get('category') || hwAll, hardwareStatus: params.get('status') || '' };
+    return { view: 'hardware_home', platform: '', media: '', sub: '', authPlatform: tab, hardwareCategory: params.get('category') || hwAll, hardwareStatus: params.get('status') || '' };
   }
-  return { view: 'home', platform: params.get('platform') || '', media: params.get('media') || '', authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
+  return { view: 'home', platform: params.get('platform') || '', media: params.get('media') || '', sub, authPlatform: tab, hardwareCategory: hwAll, hardwareStatus: '' };
 };
 
 const initialRouteState = getInitialRouteState();
@@ -84,6 +85,8 @@ const initialRouteState = getInitialRouteState();
 const currentView = ref(initialRouteState.view);
 const selectedPlatform = ref(initialRouteState.platform);
 const selectedMedia = ref(initialRouteState.media);
+// 平台内二级 Tab（PSN: PS4/PS5/Plus+，Switch: NS/NS2），随路由 Hash 保持
+const selectedSubTab = ref(initialRouteState.sub || '');
 const selectedSort = ref(catalogDefault('sort_by', 'play_hours_desc'));
 const searchQuery = ref('');
 const authPlatformTab = ref(initialRouteState.authPlatform);
@@ -94,6 +97,6 @@ const previewImageUrl = ref(null);
 
 
   return {
-    activeGame, authPlatformTab, currentView, games, getInitialRouteState, initialRouteState, loading, previewImageUrl, refreshIcons, searchQuery, selectedMedia, selectedPlatform, selectedSort
+    activeGame, authPlatformTab, currentView, games, getInitialRouteState, initialRouteState, loading, previewImageUrl, refreshIcons, searchQuery, selectedMedia, selectedPlatform, selectedSort, selectedSubTab
   };
 }

@@ -288,6 +288,7 @@ export function createRouter(state) {
     selectedPurchaseChannel,
     selectedScrapeItem,
     selectedSort,
+    selectedSubTab,
     setPlatformSyncFailure,
     setupHardwareIntersectionObserver,
     setupIntersectionObserver,
@@ -375,6 +376,7 @@ const syncRouteHash = (isPush = false) => {
     const queryStr = buildGamesNavQuery({
       platform: selectedPlatform.value || '',
       media: selectedMedia.value || '',
+      sub: selectedSubTab.value || '',
     });
     hash = queryStr ? `#/game/${activeGame.value.id}?${queryStr}` : `#/game/${activeGame.value.id}`;
   } else if (currentView.value === 'hardware_detail' && activeHardware.value) {
@@ -399,6 +401,7 @@ const syncRouteHash = (isPush = false) => {
     const queryStr = buildGamesNavQuery({
       platform: selectedPlatform.value || '',
       media: selectedMedia.value || '',
+      sub: selectedSubTab.value || '',
     });
     hash = queryStr ? `#/games?${queryStr}` : '#/games';
   }
@@ -446,6 +449,7 @@ const handleHashRoute = async () => {
         const urlParams = new URLSearchParams(queryPart);
         selectedPlatform.value = urlParams.get('platform') || '';
         selectedMedia.value = urlParams.get('media') || '';
+        selectedSubTab.value = urlParams.get('sub') || '';
         currentView.value = 'detail';
         const found = games.value.find(g => g.id === gameId);
         if (found) {
@@ -491,6 +495,7 @@ const handleHashRoute = async () => {
       inlineEditingHardwareAssetId.value = null;
       selectedPlatform.value = '';
       selectedMedia.value = '';
+      selectedSubTab.value = '';
       const queryPart = hash.includes('?') ? hash.split('?')[1] : '';
       const urlParams = new URLSearchParams(queryPart);
       const rawCat = urlParams.get('category');
@@ -511,6 +516,7 @@ const handleHashRoute = async () => {
       const m = urlParams.get('media') || '';
       selectedPlatform.value = p;
       selectedMedia.value = m;
+      selectedSubTab.value = urlParams.get('sub') || '';
       selectedHardwareCategory.value = '';
       selectedHardwareStatus.value = '';
       await loadPageData('home');

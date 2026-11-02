@@ -32,10 +32,13 @@ async def list_games(
     region: Optional[str] = Query(None, description="区服筛选"),
     q: Optional[str] = Query(None, description="搜索关键字（标题/原名/开发商/发行商/系列/主角/标签）"),
     sort_by: str = Query(DEFAULT_SORT, description="排序方式: play_hours_desc (默认), created_at_desc, release_date_desc, price_desc, title_asc, title_desc, rating_desc"),
+    platform_exact: bool = Query(False, description="精确匹配机型（二级 Tab 用，如 PlayStation 5 / Nintendo Switch 2），默认按平台家族展开"),
+    purchase_channel: Optional[str] = Query(None, description="入手渠道精确筛选（二级 Tab 用，如 PlayStation Plus）"),
     db: AsyncSession = Depends(get_db),
 ):
     return ApiResponse.ok(await game_service.list_games(
-        db, page, page_size, platform, media_type, region, q, sort_by
+        db, page, page_size, platform, media_type, region, q, sort_by,
+        platform_exact=platform_exact, purchase_channel=purchase_channel,
     ))
 
 

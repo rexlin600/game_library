@@ -14,6 +14,7 @@ from app.models.game import GameRepo, GameUserRepo
 from app.core.database import AsyncSessionLocal
 from app.core.config import settings
 from app.common.consts import DEFAULT_CURRENCY, play_status_from_hours
+from app.common.platforms import collection_platforms_for_sync
 from app.common.enums import (
     EntryTypeEnum,
     MediaTypeEnum,
@@ -31,7 +32,7 @@ from app.services.game.price_service import (
     official_price_to_cny,
     sync_reference_price,
 )
-from app.services.sync.reconciliation import remove_stale_synced_digital_collections
+from app.services.sync.reconciliation import merge_duplicate_sync_collections, remove_stale_synced_digital_collections
 from app.utils.game.metadata_util import GameMetadataUtil
 from app.utils.sync.reconciliation_util import SyncReconciliationUtil
 from app.core.sync_logging import log_sync_failure
@@ -861,6 +862,11 @@ class SteamSyncService:
 
                 # 并发执行所有 Steam 游戏处理任务
                 await asyncio.gather(*(process_one_steam_game(item) for item in raw_games))
+
+                self._sync_state["current_title"] = "正在合并 Steam 重复的同步记录..."
+                self._sync_state["merged"] = await merge_duplicate_sync_collections(
+                    db, platforms=collection_platforms_for_sync(SyncPlatformEnum.STEAM.value)
+                )
 
                 self._sync_state["current_title"] = "正在清理 Steam 已失效的同步记录..."
                 self._sync_state["current_app_name"] = "正在清理 Steam 已失效的同步记录..."
